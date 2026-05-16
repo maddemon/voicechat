@@ -1,7 +1,8 @@
 # Phase 1：原生模块 — 前台 Service + MediaSession
 
 > 目标：实现能在后台存活的前台 Service，并创建 MediaSession 准备拦截按键。
-> 预估时间：3-5 天
+> 预估时间：4-6 天
+> **状态：⚠️ 骨架完成，需完善**
 
 ---
 
@@ -9,10 +10,9 @@
 
 ### 1.1.1 创建 VoiceChatService.kt
 
-- [ ] 继承 Service，实现 `startForeground()`
-- [ ] 创建通知栏通道（NotificationChannel）
+- [x] 继承 Service，实现 `onStartCommand()` 返回 `START_STICKY`
+- [ ] 实现 `startForeground()` 创建通知栏通道（NotificationChannel）
 - [ ] 通知显示"语音助手运行中" + 停止按钮
-- [ ] 返回 `START_STICKY`
 
 ### 1.1.2 注册 Service 到 AndroidManifest.xml
 
@@ -70,7 +70,7 @@
 ### 1.3.3 Provider 状态管理
 
 - [ ] VoiceChatServiceProvider 管理 Service 状态
-- [ ] RecordingProvider 管理录音状态
+- [ ] RecordingProvider 管理录音状态（已存在骨架）
 
 ---
 

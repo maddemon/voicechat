@@ -1,7 +1,8 @@
 # Phase 2：蓝牙按键拦截
 
 > 目标：实现蓝牙耳机按键触发录音，支持策略 A（MediaSession）+ 策略 B（无障碍服务）双保险。
-> 预估时间：3-5 天
+> 预估时间：4-6 天
+> **状态：⚠️ 骨架完成，需完善**
 
 ---
 
@@ -32,8 +33,8 @@
 
 ### 2.2.1 创建 VoiceChatAccessibilityService.kt
 
-- [ ] 继承 AccessibilityService
-- [ ] 重写 `onKeyEvent()`
+- [x] 继承 AccessibilityService
+- [x] 重写 `onKeyEvent()`
 - [ ] 拦截 KEYCODE_HEADSETHOOK 和 KEYCODE_MEDIA_PLAY_PAUSE
 
 ### 2.2.2 配置无障碍服务

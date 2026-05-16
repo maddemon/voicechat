@@ -6,42 +6,56 @@
 
 ---
 
-## 总体时间估算
+## 总体进度
 
-| 阶段                                   | 内容                                  | 预估时间 | 累计时间 | 风险系数                                |
-| -------------------------------------- | ------------------------------------- | -------- | -------- | --------------------------------------- |
-| [Phase 0](plan/phase-00-init.md)       | Flutter 项目初始化 + 基础 UI          | 2-3 天   | 2-3 天   | 低                                      |
-| [Phase 1](plan/phase-01-service.md)    | 原生模块：前台 Service + MediaSession | 4-6 天   | 6-9 天   | ⚠️ 中（首次 Kotlin + Flutter 原生通道） |
-| [Phase 2](plan/phase-02-bluetooth.md)  | 蓝牙按键拦截（策略 A + B）            | 4-6 天   | 10-15 天 | ⚠️ 中（无障碍服务 + MIUI 兼容性）       |
-| [Phase 3](plan/phase-03-voice-loop.md) | 录音 → ASR → LLM → TTS 链路           | 3-4 天   | 13-19 天 | 低                                      |
-| [Phase 4](plan/phase-04-project.md)    | Project 系统                          | 2-3 天   | 15-22 天 | 低                                      |
-| [Phase 5](plan/phase-05-background.md) | 息屏保活 + 白名单引导                 | 2-3 天   | 17-25 天 | 低                                      |
-| [Phase 6](plan/phase-06-polish.md)     | 自测打磨（按键模式）                  | 5-7 天   | 22-32 天 | 中（取决于前面质量）                    |
+| 阶段                                   | 内容                                  | 预估时间 | 当前状态       | 风险系数 |
+| -------------------------------------- | ------------------------------------- | -------- | -------------- | -------- |
+| [Phase 0](plan/phase-00-init.md)       | Flutter 项目初始化 + 基础 UI          | 2-3 天   | ✅ 基本完成     | 低       |
+| [Phase 1](plan/phase-01-service.md)    | 原生模块：前台 Service + MediaSession | 4-6 天   | ⚠️ 骨架完成     | ⚠️ 中   |
+| [Phase 2](plan/phase-02-bluetooth.md)  | 蓝牙按键拦截（策略 A + B）            | 4-6 天   | ⚠️ 骨架完成     | ⚠️ 中   |
+| [Phase 3](plan/phase-03-voice-loop.md) | 录音 → ASR → LLM → TTS 链路           | 3-4 天   | ⚠️ 部分完成     | 低       |
+| [Phase 4](plan/phase-04-project.md)    | Project 系统                          | 2-3 天   | ✅ 大部分完成   | 低       |
+| [Phase 5](plan/phase-05-background.md) | 息屏保活 + 白名单引导                 | 2-3 天   | ❌ 未开始       | 低       |
+| [Phase 6](plan/phase-06-polish.md)     | 自测打磨（按键模式）                  | 5-7 天   | ❌ 未开始       | 中       |
 
 **V0.1 总计：约 5-7 周（按键触发模式）**
 
-> 注：首次接触 Kotlin + Flutter 原生通道开发，Phase 1-2 建议预留缓冲时间。如果之前有 Android 原生经验，可缩短 30%。
-
 **V0.2 追加：约 3-4 周（VAD 免按键实验功能）**
 
-| 阶段                            | 内容           | 预估时间 | 风险系数                               |
-| ------------------------------- | -------------- | -------- | -------------------------------------- |
-| [Phase 7](plan/phase-07-vad.md) | VAD 免按键模式 | 3-4 周   | ⚠️ 高（NDK 编译 + FFI 调试不确定性高） |
+| 阶段                            | 内容           | 预估时间 | 当前状态 | 风险系数                               |
+| ------------------------------- | -------------- | -------- | -------- | -------------------------------------- |
+| [Phase 7](plan/phase-07-vad.md) | VAD 免按键模式 | 3-4 周   | ❌ 未开始 | ⚠️ 高（NDK 编译 + FFI 调试不确定性高） |
 
 ---
 
 ## 关键里程碑
 
 ```
-Week 1:   Phase 0 — Flutter 项目初始化，能打字聊天
-Week 2:   Phase 1 — 前台 Service + MediaSession（预留调试时间）
-Week 3-4:  Phase 2 — 蓝牙按键拦截（策略 A + B，MIUI 兼容性调试）
-Week 4-5:  Phase 3 — 核心语音闭环（录音 → ASR → LLM → TTS）
-Week 5-6:  Phase 4-5 — Project 系统 + 息屏保活
+Week 1:   Phase 0 ✅ — Flutter 项目初始化，能打字聊天（已实现）
+Week 1+:  Phase 4 ✅ — Project 系统（创建/切换/文档上传/提示词编辑）
+Week 2:   Phase 1 — 前台 Service + MediaSession（骨架已完成，需完善）
+Week 3-4:  Phase 2 — 蓝牙按键拦截（骨架已完成，需完善）
+Week 4-5:  Phase 3 — 核心语音闭环（LLM 已完成，ASR/TTS 需完善）
+Week 5-6:  Phase 5 — 息屏保活
 Week 6-7:  Phase 6 — 自测打磨，自己用爽（按键模式）
 
 Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 ```
+
+---
+
+## 各 Phase 详细进度
+
+| Phase | 内容 | 进度详情 |
+|-------|------|----------|
+| Phase 0 | Flutter 项目初始化 + 基础 UI | ✅ Drawer 导航、ChatScreen、ProjectListScreen、SettingsScreen 均完成 |
+| Phase 1 | 前台 Service + MediaSession | ⚠️ VoiceChatService.kt 骨架存在，缺通知栏、MediaSession、MethodChannel |
+| Phase 2 | 蓝牙按键拦截 | ⚠️ VoiceChatAccessibilityService.kt 骨架存在，缺按键逻辑 |
+| Phase 3 | 语音闭环 | ✅ LLM (DeepSeek SSE 流式) 完成；⚠️ ASR (讯飞 API 封装完成，Hmac 待修复)；⚠️ TTS (stub，flutter_tts 未安装) |
+| Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen（文档上传+提示词编辑）、Drawer 列表均完成。⚠️ drift 数据库层为 stub |
+| Phase 5 | 息屏保活 | ❌ 未开始 |
+| Phase 6 | 自测打磨 | ❌ 未开始 |
+| Phase 7 | VAD 免按键模式 | ❌ 未开始 |
 
 ---
 

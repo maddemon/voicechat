@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'app.dart';
+import 'providers/chat_provider.dart';
+import 'providers/project_provider.dart';
+import 'providers/recording_provider.dart';
+import 'providers/settings_provider.dart';
+import 'data/repositories/chat_repository.dart';
+import 'data/repositories/project_repository.dart';
+import 'database/daos/message_dao.dart';
+import 'database/database.dart';
+import 'services/llm_service.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const VoiceChatAppProvider());
+}
+
+class VoiceChatAppProvider extends StatefulWidget {
+  const VoiceChatAppProvider({super.key});
+
+  @override
+  State<VoiceChatAppProvider> createState() => _VoiceChatAppProviderState();
+}
+
+class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
+  late final AppDatabase _database;
+  late final MessageDao _messageDao;
+  late final ProjectRepository _projectRepository;
+  late final ChatRepository _chatRepository;
+
+  @override
+  void initState() {
+    super.initState();
+    _database = AppDatabase();
+    _messageDao = MessageDao(_database);
+    _projectRepository = ProjectRepository();
+    _chatRepository = ChatRepository(
+      llmService: LlmService(apiKey: ''),
+      messageDao: _messageDao,
+    );
+  }
+
+  @override
+  void dispose() {
+    _database.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider()..loadSettings(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ProjectProvider(repository: _projectRepository)..loadProjects(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ChatProvider(repository: _chatRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RecordingProvider(),
+        ),
+      ],
+      child: VoiceChatApp(),
+    );
+  }
+}

@@ -1,0 +1,58 @@
+import 'package:uuid/uuid.dart';
+
+class Project {
+  final String id;
+  final String name;
+  final String systemPrompt;
+  final String model;
+  final double temperature;
+  final List<String> documents;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  Project({
+    String? id,
+    required this.name,
+    this.systemPrompt = '',
+    this.model = 'deepseek-chat',
+    this.temperature = 0.7,
+    this.documents = const [],
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  })  : id = id ?? const Uuid().v4(),
+        createdAt = createdAt ?? DateTime.now(),
+        updatedAt = updatedAt ?? DateTime.now();
+
+  Project copyWith({
+    String? name,
+    String? systemPrompt,
+    String? model,
+    double? temperature,
+    List<String>? documents,
+  }) {
+    return Project(
+      id: id,
+      name: name ?? this.name,
+      systemPrompt: systemPrompt ?? this.systemPrompt,
+      model: model ?? this.model,
+      temperature: temperature ?? this.temperature,
+      documents: documents ?? this.documents,
+      createdAt: createdAt,
+      updatedAt: DateTime.now(),
+    );
+  }
+}
+
+class CreateProjectInput {
+  final String name;
+  final String? systemPrompt;
+  final String? model;
+  final double? temperature;
+
+  CreateProjectInput({
+    required this.name,
+    this.systemPrompt,
+    this.model,
+    this.temperature,
+  });
+}

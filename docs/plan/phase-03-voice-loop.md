@@ -2,6 +2,7 @@
 
 > 目标：跑通「录音 → ASR → LLM → TTS」完整链路。
 > 预估时间：3-4 天
+> **状态：⚠️ 部分完成（LLM ✅ / ASR ⚠️ / TTS ⚠️）**
 
 ---
 
@@ -15,9 +16,10 @@
 
 ### 3.1.2 实现 AsrService.dart
 
-- [ ] 封装讯飞一句话识别 REST API
-- [ ] 上传音频文件（base64），返回识别文字
-- [ ] 错误处理（网络超时、识别失败）
+- [x] 封装讯飞一句话识别 REST API（框架完成）
+- [x] 上传音频文件（base64），返回识别文字
+- [x] 错误处理
+- [ ] 修复 HMAC-SHA256 签名（当前为自定义实现，需换成 `dart:crypto` 标准库）
 
 ### 3.1.3 录音→ASR 自动串联
 
@@ -31,27 +33,27 @@
 
 ### 3.2.1 实现 LlmService.dart
 
-- [ ] 封装 DeepSeek Chat API（兼容 OpenAI 格式）
-- [ ] POST /chat/completions
-- [ ] 支持 stream: true（手写 SSE 解析）
+- [x] 封装 DeepSeek Chat API（兼容 OpenAI 格式）
+- [x] POST /chat/completions
+- [x] 支持 stream: true（SSE 解析）
 
 ### 3.2.2 实现 SSE 流式解析
 
-- [ ] 使用 dio 的 Stream 响应
-- [ ] 逐 token 解析，实时更新 UI
-- [ ] 处理连接断开、格式错误等异常
+- [x] 使用 dio 的 Stream 响应
+- [x] 逐 token 解析，实时更新 UI
+- [x] 处理连接断开、格式错误等异常
 
 ### 3.2.3 ASR→LLM 自动串联
 
-- [ ] ASR 完成后自动调用 LLM
-- [ ] 携带当前 Project 的 System Prompt
-- [ ] 携带最近 20 条历史消息作为上下文
+- [x] ASR 完成后自动调用 LLM（框架已串联）
+- [x] 携带当前 Project 的 System Prompt
+- [x] 携带最近 20 条历史消息作为上下文
 
 ### 3.2.4 流式 UI 更新
 
-- [ ] AI 回复逐字显示（打字机效果）
-- [ ] 流式完成前显示停止按钮
-- [ ] 支持手动停止生成
+- [x] AI 回复逐字显示（打字机效果）
+- [x] 流式完成前显示停止按钮
+- [x] 支持手动停止生成
 
 ---
 
@@ -59,14 +61,16 @@
 
 ### 3.3.1 集成 flutter_tts
 
+- [ ] 添加 flutter_tts 依赖到 pubspec.yaml
 - [ ] 配置 Android TTS 引擎
 - [ ] 设置中文语言（zh-CN）
 - [ ] 测试默认语音效果
 
 ### 3.3.2 实现 TtsService.dart
 
-- [ ] `speak(text)` — 朗读文字
-- [ ] `stop()` — 停止朗读
+- [x] TtsService 骨架已创建
+- [ ] `speak(text)` — 朗读文字（当前为 stub）
+- [ ] `stop()` — 停止朗读（当前为 stub）
 - [ ] 朗读状态回调（开始/完成/错误）
 
 ### 3.3.3 LLM→TTS 自动串联

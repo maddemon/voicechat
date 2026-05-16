@@ -18,6 +18,7 @@ class Projects extends Table {
   TextColumn get systemPrompt => text().withDefault(const Constant(''))();  // 系统指令
   TextColumn get model => text().withDefault(const Constant('deepseek-chat'))();  // 模型名称
   RealColumn get temperature => real().withDefault(const Constant(0.7))();  // 温度参数
+  TextColumn get documents => text().withDefault(const Constant('[]'))();   // 文档路径列表（JSON 数组）
   DateTimeColumn get createdAt => dateTime()();           // 创建时间
   DateTimeColumn get updatedAt => dateTime()();           // 更新时间
 
@@ -121,6 +122,7 @@ class Project {
   final String systemPrompt;
   final String model;
   final double temperature;
+  final List<String> documents;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -130,6 +132,7 @@ class Project {
     this.systemPrompt = '',
     this.model = 'deepseek-chat',
     this.temperature = 0.7,
+    this.documents = const [],
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -144,6 +147,7 @@ class Project {
       systemPrompt: row.systemPrompt,
       model: row.model,
       temperature: row.temperature,
+      documents: (row.documents as List).cast<String>(),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );
@@ -157,6 +161,7 @@ class Project {
       systemPrompt: Value(systemPrompt),
       model: Value(model),
       temperature: Value(temperature),
+      documents: Value(documents),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -167,6 +172,7 @@ class Project {
     String? systemPrompt,
     String? model,
     double? temperature,
+    List<String>? documents,
   }) {
     return Project(
       id: id,
@@ -174,6 +180,7 @@ class Project {
       systemPrompt: systemPrompt ?? this.systemPrompt,
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
+      documents: documents ?? this.documents,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );
@@ -186,12 +193,14 @@ class CreateProjectInput {
   final String? systemPrompt;
   final String? model;
   final double? temperature;
+  final List<String>? documents;
 
   CreateProjectInput({
     required this.name,
     this.systemPrompt,
     this.model,
     this.temperature,
+    this.documents,
   });
 }
 ```
@@ -519,6 +528,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
     String? systemPrompt,
     String? model,
     double? temperature,
+    List<String>? documents,
   }) async {
     final now = DateTime.now();
     await (update(projects)..where((t) => t.id.equals(id))).write(
@@ -527,6 +537,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
         systemPrompt: systemPrompt != null ? Value(systemPrompt) : const Value.absent(),
         model: model != null ? Value(model) : const Value.absent(),
         temperature: temperature != null ? Value(temperature) : const Value.absent(),
+        documents: documents != null ? Value(documents) : const Value.absent(),
         updatedAt: Value(now),
       ),
     );
@@ -711,8 +722,8 @@ class ProjectRepository {
   Future<Project> create(CreateProjectInput input) => _projectDao.create(input);
   Future<List<Project>> getAll() => _projectDao.getAll();
   Future<Project?> getById(String id) => _projectDao.getById(id);
-  Future<void> update(String id, {String? name, String? systemPrompt}) =>
-      _projectDao.update(id, name: name, systemPrompt: systemPrompt);
+  Future<void> update(String id, {String? name, String? systemPrompt, List<String>? documents}) =>
+      _projectDao.update(id, name: name, systemPrompt: systemPrompt, documents: documents);
   Future<void> delete(String id) => _projectDao.delete(id);
 }
 ```
