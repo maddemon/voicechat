@@ -1,0 +1,45 @@
+import 'package:flutter/foundation.dart';
+import '../services/tts_service.dart';
+
+enum TtsState { idle, speaking }
+
+class TtsProvider extends ChangeNotifier {
+  final TtsService _tts = TtsService();
+  TtsState _state = TtsState.idle;
+
+  TtsState get state => _state;
+  bool get isSpeaking => _state == TtsState.speaking;
+
+  TtsProvider() {
+    _tts.onStart = () {
+      _state = TtsState.speaking;
+      notifyListeners();
+    };
+    _tts.onComplete = () {
+      _state = TtsState.idle;
+      notifyListeners();
+    };
+    _tts.onError = (error) {
+      debugPrint('TTS 播放出错: $error');
+      _state = TtsState.idle;
+      notifyListeners();
+    };
+  }
+
+  Future<void> speak(String text) async {
+    if (text.isEmpty) return;
+    await _tts.speak(text);
+  }
+
+  Future<void> stop() async {
+    await _tts.stop();
+    _state = TtsState.idle;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _tts.stop();
+    super.dispose();
+  }
+}

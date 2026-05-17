@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 class AsrService {
@@ -11,16 +11,20 @@ class AsrService {
   final String _baseUrl = 'https://api.xfyun.cn/v1/service/v1/iat';
 
   AsrService({
-    required String appId,
-    required String apiKey,
-    required String apiSecret,
+    String appId = '',
+    String apiKey = '',
+    String apiSecret = '',
     Dio? dio,
   })  : _appId = appId,
         _apiKey = apiKey,
         _apiSecret = apiSecret,
         _dio = dio ?? Dio();
 
+  bool get isConfigured =>
+      _appId.isNotEmpty && _apiKey.isNotEmpty && _apiSecret.isNotEmpty;
+
   Future<String> recognize(String audioFilePath) async {
+    if (!isConfigured) return '';
     final audioFile = File(audioFilePath);
     if (!await audioFile.exists()) {
       throw Exception('音频文件不存在: $audioFilePath');
@@ -37,10 +41,8 @@ class AsrService {
     final paramBase64 = base64Encode(utf8.encode(param));
 
     final signStr = '$_apiKey$curTime$paramBase64';
-    final keyBytes = utf8.encode(_apiSecret);
-    final hmac = Hmac(sha256, keyBytes);
-    hmac.update(utf8.encode(signStr));
-    final sign = base64Encode(hmac.convert(utf8.encode(signStr)).bytes);
+    final hmacSha256 = Hmac(sha256, utf8.encode(_apiSecret));
+    final sign = base64Encode(hmacSha256.convert(utf8.encode(signStr)).bytes);
 
     final response = await _dio.post(
       _baseUrl,
@@ -64,29 +66,3 @@ class AsrService {
     }
   }
 }
-
-// Needed for HMAC-SHA256
-class Hmac {
-  final String _algorithm;
-  final List<int> _key;
-  List<int>? _bytes;
-
-  Hmac(this._algorithm, this._key);
-
-  void update(List<int> data) {
-    // Simplified: for actual use, use dart:crypto Hmac
-    _bytes = data;
-  }
-
-  HmacResult convert(List<int> data) {
-    return HmacResult(_bytes ?? data);
-  }
-}
-
-class HmacResult {
-  final List<int> bytes;
-  HmacResult(this.bytes);
-}
-
-// sha256 constant for reference
-const sha256 = 'SHA-256';

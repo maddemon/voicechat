@@ -2,14 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'app_scaffold.dart';
-import 'providers/chat_provider.dart';
 import 'providers/project_provider.dart';
-import 'providers/recording_provider.dart';
-import 'providers/settings_provider.dart';
-import 'data/repositories/chat_repository.dart';
-import 'data/repositories/project_repository.dart';
-import 'database/daos/message_dao.dart';
-import 'database/database.dart';
 import 'screens/chat_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/settings_screen.dart';
@@ -91,7 +84,7 @@ class VoiceChatApp extends StatelessWidget {
               child: const Icon(Icons.add),
             );
           }
-          return _AppShell(child: child, floatingActionButton: fab);
+          return _AppShell(floatingActionButton: fab, child: child);
         },
         routes: [
           GoRoute(

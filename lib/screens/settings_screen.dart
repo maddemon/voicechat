@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../app_scaffold.dart';
-import '../domain/models/settings.dart';
 import '../providers/settings_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -179,7 +178,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Consumer<SettingsProvider>(
                           builder: (context, settingsProvider, _) {
                             return DropdownButtonFormField<String>(
-                              value: settingsProvider.settings.model,
+                              initialValue: settingsProvider.settings.model,
                               decoration: const InputDecoration(
                                 labelText: '默认模型',
                                 border: OutlineInputBorder(),

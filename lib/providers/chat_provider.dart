@@ -111,7 +111,17 @@ class ChatProvider extends ChangeNotifier {
     required Project? project,
     required String audioPath,
   }) async {
-    await sendMessage(project: project, content: '', audioPath: audioPath);
+    String content;
+    try {
+      content = await _repository.transcribeAudio(audioPath);
+    } catch (e) {
+      debugPrint('语音识别失败: $e');
+      content = '';
+    }
+    if (content.isEmpty) {
+      content = '[语音消息]';
+    }
+    await sendMessage(project: project, content: content, audioPath: audioPath);
   }
 
   void cancelStreaming() {

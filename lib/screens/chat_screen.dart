@@ -11,6 +11,7 @@ import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
 import '../providers/recording_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/tts_provider.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -50,6 +51,7 @@ class _ChatScreenState extends State<ChatScreen> {
             _isStreaming = provider.state == ChatState.streaming;
             if (wasStreaming && !_isStreaming) {
               _loadCurrentMessages();
+              _speakLastAssistantMessage(provider);
             }
           }
         });
@@ -146,6 +148,18 @@ class _ChatScreenState extends State<ChatScreen> {
         );
     if (!mounted) return;
     _loadCurrentMessages();
+  }
+
+  void _speakLastAssistantMessage(ChatProvider provider) {
+    if (provider.messages.isEmpty) return;
+    final lastMsg = provider.messages.last;
+    if (lastMsg.role != domain.MessageRole.assistant) return;
+    if (lastMsg.content.isEmpty) return;
+
+    final settings = context.read<SettingsProvider>();
+    if (!settings.settings.ttsEnabled) return;
+
+    context.read<TtsProvider>().speak(lastMsg.content);
   }
 
   @override

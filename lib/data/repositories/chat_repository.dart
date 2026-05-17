@@ -1,17 +1,20 @@
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
-import '../models/deepseek_response.dart';
+import '../../services/asr_service.dart';
 import '../../services/llm_service.dart';
 import '../../database/daos/message_dao.dart';
 
 class ChatRepository {
   final LlmService _llmService;
+  final AsrService _asrService;
   final MessageDao _messageDao;
 
   ChatRepository({
     required LlmService llmService,
+    AsrService? asrService,
     required MessageDao messageDao,
   })  : _llmService = llmService,
+        _asrService = asrService ?? AsrService(),
         _messageDao = messageDao;
 
   List<Map<String, String>> buildContext({
@@ -71,5 +74,9 @@ class ChatRepository {
 
   Future<List<ChatMessage>> getHistory(String projectId, {int limit = 50}) {
     return _messageDao.getByProjectId(projectId, limit: limit);
+  }
+
+  Future<String> transcribeAudio(String audioFilePath) async {
+    return _asrService.recognize(audioFilePath);
   }
 }

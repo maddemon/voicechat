@@ -5,6 +5,7 @@ import 'providers/chat_provider.dart';
 import 'providers/project_provider.dart';
 import 'providers/recording_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/tts_provider.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/project_repository.dart';
 import 'database/daos/message_dao.dart';
@@ -65,6 +66,9 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
         ),
         ChangeNotifierProvider(
           create: (_) => RecordingProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => TtsProvider(),
         ),
       ],
       child: VoiceChatApp(),

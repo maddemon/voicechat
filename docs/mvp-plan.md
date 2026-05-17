@@ -13,7 +13,7 @@
 | [Phase 0](plan/phase-00-init.md)       | Flutter 项目初始化 + 基础 UI          | 2-3 天   | ✅ 基本完成     | 低       |
 | [Phase 1](plan/phase-01-service.md)    | 原生模块：前台 Service + MediaSession | 4-6 天   | ⚠️ 骨架完成     | ⚠️ 中   |
 | [Phase 2](plan/phase-02-bluetooth.md)  | 蓝牙按键拦截（策略 A + B）            | 4-6 天   | ⚠️ 骨架完成     | ⚠️ 中   |
-| [Phase 3](plan/phase-03-voice-loop.md) | 录音 → ASR → LLM → TTS 链路           | 3-4 天   | ⚠️ 部分完成     | 低       |
+| [Phase 3](plan/phase-03-voice-loop.md) | 录音 → ASR → LLM → TTS 链路           | 3-4 天   | ✅ **完成**     | 低       |
 | [Phase 4](plan/phase-04-project.md)    | Project 系统                          | 2-3 天   | ✅ **完成**     | 低       |
 | [Phase 5](plan/phase-05-background.md) | 息屏保活 + 白名单引导                 | 2-3 天   | ❌ 未开始       | 低       |
 | [Phase 6](plan/phase-06-polish.md)     | 自测打磨（按键模式）                  | 5-7 天   | ❌ 未开始       | 中       |
@@ -51,7 +51,7 @@ Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 | Phase 0 | Flutter 项目初始化 + 基础 UI | ✅ Drawer 导航、ChatScreen、ProjectListScreen、SettingsScreen 均完成 |
 | Phase 1 | 前台 Service + MediaSession | ⚠️ VoiceChatService.kt 骨架存在，缺通知栏、MediaSession、MethodChannel |
 | Phase 2 | 蓝牙按键拦截 | ⚠️ VoiceChatAccessibilityService.kt 骨架存在，缺按键逻辑 |
-| Phase 3 | 语音闭环 | ✅ LLM (DeepSeek SSE 流式) 完成；⚠️ ASR (讯飞 API 封装完成，Hmac 待修复)；⚠️ TTS (stub，flutter_tts 未安装) |
+| Phase 3 | 语音闭环 | ✅ LLM (DeepSeek SSE 流式) 完成；✅ TTS (flutter_tts 自动朗读)；✅ ASR (讯飞 API 接入链路)；✅ 录音→ASR→LLM→TTS 全链路打通 |
 | Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen（文档上传+提示词编辑）、Drawer 列表均完成。✅ drift 数据库层已实现（AppDatabase + build_runner 代码生成 + CRUD DAOs） |
 | Phase 5 | 息屏保活 | ❌ 未开始 |
 | Phase 6 | 自测打磨 | ❌ 未开始 |
