@@ -1,47 +1,42 @@
-class Projects {
-  final String id;
-  final String name;
-  final String systemPrompt;
-  final String model;
-  final double temperature;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+import 'package:drift/drift.dart';
 
-  Projects({
-    required this.id,
-    required this.name,
-    required this.systemPrompt,
-    required this.model,
-    required this.temperature,
-    required this.createdAt,
-    required this.updatedAt,
-  });
+@DataClassName('ProjectRow')
+class Projects extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  TextColumn get systemPrompt => text().named('system_prompt')();
+
+  TextColumn get model => text()();
+
+  RealColumn get temperature => real()();
+
+  TextColumn get documentsJson =>
+      text().named('documents_json').nullable()();
+
+  DateTimeColumn get updatedAt => dateTime().named('updated_at')();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
-class Messages {
-  final String id;
-  final String projectId;
-  final String role;
-  final String content;
-  final DateTime timestamp;
-  final String? audioPath;
+@DataClassName('MessageRow')
+class Messages extends Table {
+  TextColumn get id => text()();
 
-  Messages({
-    required this.id,
-    required this.projectId,
-    required this.role,
-    required this.content,
-    required this.timestamp,
-    this.audioPath,
-  });
-}
+  TextColumn get projectId => text().named('project_id')();
 
-class Settings {
-  final String key;
-  final String value;
+  TextColumn get role => text()();
 
-  Settings({
-    required this.key,
-    required this.value,
-  });
+  TextColumn get content => text()();
+
+  DateTimeColumn get timestamp => dateTime()();
+
+  TextColumn get audioPath => text().named('audio_path').nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }

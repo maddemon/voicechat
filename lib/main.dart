@@ -8,6 +8,7 @@ import 'providers/settings_provider.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/project_repository.dart';
 import 'database/daos/message_dao.dart';
+import 'database/daos/project_dao.dart';
 import 'database/database.dart';
 import 'services/llm_service.dart';
 
@@ -25,6 +26,7 @@ class VoiceChatAppProvider extends StatefulWidget {
 
 class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
   late final AppDatabase _database;
+  late final ProjectDao _projectDao;
   late final MessageDao _messageDao;
   late final ProjectRepository _projectRepository;
   late final ChatRepository _chatRepository;
@@ -33,8 +35,9 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
   void initState() {
     super.initState();
     _database = AppDatabase();
+    _projectDao = ProjectDao(_database);
     _messageDao = MessageDao(_database);
-    _projectRepository = ProjectRepository();
+    _projectRepository = ProjectRepository(dao: _projectDao);
     _chatRepository = ChatRepository(
       llmService: LlmService(apiKey: ''),
       messageDao: _messageDao,

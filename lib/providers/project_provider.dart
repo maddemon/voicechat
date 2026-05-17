@@ -91,6 +91,7 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> addDocument(String projectId, String documentPath) async {
+    await _repository.addDocument(projectId, documentPath);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
@@ -104,6 +105,7 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> removeDocument(String projectId, String documentPath) async {
+    await _repository.removeDocument(projectId, documentPath);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];

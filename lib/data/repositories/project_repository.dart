@@ -1,24 +1,44 @@
+import '../../database/daos/project_dao.dart';
 import '../../domain/models/project.dart';
 
 class ProjectRepository {
-  Future<Project> create(CreateProjectInput input) async {
-    return Project(
-      name: input.name,
-      systemPrompt: input.systemPrompt ?? '',
-      model: input.model ?? 'deepseek-chat',
-      temperature: input.temperature ?? 0.7,
-    );
+  final ProjectDao _dao;
+
+  ProjectRepository({required ProjectDao dao}) : _dao = dao;
+
+  Future<Project> create(CreateProjectInput input) {
+    return _dao.create(input);
   }
 
-  Future<List<Project>> getAll() async {
-    return [];
+  Future<List<Project>> getAll() {
+    return _dao.getAll();
   }
 
-  Future<Project?> getById(String id) async {
-    return null;
+  Future<Project?> getById(String id) {
+    return _dao.getById(id);
   }
 
-  Future<void> update(String id, {String? name, String? systemPrompt}) async {}
+  Future<void> update(String id, {String? name, String? systemPrompt}) async {
+    await _dao.update(id, name: name, systemPrompt: systemPrompt);
+  }
 
-  Future<void> delete(String id) async {}
+  Future<void> delete(String id) async {
+    await _dao.delete(id);
+  }
+
+  Future<void> addDocument(String projectId, String documentPath) async {
+    final project = await _dao.getById(projectId);
+    if (project != null) {
+      final updatedDocs = [...project.documents, documentPath];
+      await _dao.update(projectId, documents: updatedDocs);
+    }
+  }
+
+  Future<void> removeDocument(String projectId, String documentPath) async {
+    final project = await _dao.getById(projectId);
+    if (project != null) {
+      final updatedDocs = project.documents.where((d) => d != documentPath).toList();
+      await _dao.update(projectId, documents: updatedDocs);
+    }
+  }
 }
