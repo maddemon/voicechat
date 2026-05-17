@@ -21,6 +21,10 @@ class ChatProvider extends ChangeNotifier {
   ChatProvider({required ChatRepository repository})
       : _repository = repository;
 
+  void updateApiKey(String apiKey) {
+    _repository.setApiKey(apiKey);
+  }
+
   List<ChatMessage> get messages => _messages;
   ChatState get state => _state;
   String get currentStreamingContent => _currentStreamingContent;

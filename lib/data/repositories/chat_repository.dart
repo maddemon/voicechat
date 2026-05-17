@@ -1,21 +1,32 @@
+import '../../database/daos/message_dao.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
 import '../../services/asr_service.dart';
 import '../../services/llm_service.dart';
-import '../../database/daos/message_dao.dart';
 
 class ChatRepository {
-  final LlmService _llmService;
+  String _apiKey = '';
+  LlmService? _llmService;
   final AsrService _asrService;
   final MessageDao _messageDao;
 
   ChatRepository({
-    required LlmService llmService,
+    String apiKey = '',
     AsrService? asrService,
     required MessageDao messageDao,
-  })  : _llmService = llmService,
+  })  : _apiKey = apiKey,
         _asrService = asrService ?? AsrService(),
-        _messageDao = messageDao;
+        _messageDao = messageDao {
+    if (apiKey.isNotEmpty) {
+      _llmService = LlmService(apiKey: apiKey);
+    }
+  }
+
+  void setApiKey(String apiKey) {
+    if (_apiKey == apiKey) return;
+    _apiKey = apiKey;
+    _llmService = apiKey.isNotEmpty ? LlmService(apiKey: apiKey) : null;
+  }
 
   List<Map<String, String>> buildContext({
     required Project project,
@@ -34,12 +45,15 @@ class ChatRepository {
     required List<ChatMessage> history,
     required String userMessage,
   }) {
+    if (_llmService == null) {
+      throw Exception('API Key 未设置，请在设置中配置');
+    }
     final context = buildContext(
       project: project,
       history: history,
       currentUserMessage: userMessage,
     );
-    return _llmService.chatStream(
+    return _llmService!.chatStream(
       messages: context,
       model: project.model,
       temperature: project.temperature,

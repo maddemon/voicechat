@@ -17,7 +17,7 @@
 ## 0.2 创建项目
 
 ```bash
-flutter create --org com.yourcompany voicechat_app
+flutter create --org com.zlj voicechat_app
 cd voicechat_app
 ```
 

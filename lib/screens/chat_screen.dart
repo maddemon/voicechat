@@ -99,14 +99,17 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
 
-    if (!context.read<SettingsProvider>().hasApiKey) {
+    if (!settingsProvider.hasApiKey) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请先在设置中配置 API Key')),
       );
       return;
     }
+
+    chatProvider.updateApiKey(settingsProvider.apiKey);
 
     // Insert user message into Chat UI
     await _chatController.insertMessage(
@@ -133,13 +136,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (audioPath == null || !mounted) return;
 
     final projectProvider = context.read<ProjectProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
 
-    if (!context.read<SettingsProvider>().hasApiKey) {
+    if (!settingsProvider.hasApiKey) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请先在设置中配置 API Key')),
       );
       return;
     }
+
+    context.read<ChatProvider>().updateApiKey(settingsProvider.apiKey);
 
     // Send audio to backend (which does ASR + LLM)
     await context.read<ChatProvider>().sendAudioMessage(

@@ -285,7 +285,7 @@ class VoiceChatMediaSession(private val context: Context) {
     private val mediaSession = MediaSessionCompat(context, "VoiceChat")
     private val eventChannel = EventChannel(
         (context as MainActivity).flutterEngine?.dartExecutor?.binaryMessenger,
-        "com.yourcompany.voicechat/mediabutton"
+        "com.zlj.voicechat/mediabutton"
     )
 
     init {

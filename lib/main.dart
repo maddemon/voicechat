@@ -6,12 +6,12 @@ import 'providers/project_provider.dart';
 import 'providers/recording_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/tts_provider.dart';
+import 'providers/voice_chat_service_provider.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/project_repository.dart';
 import 'database/daos/message_dao.dart';
 import 'database/daos/project_dao.dart';
 import 'database/database.dart';
-import 'services/llm_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +40,6 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
     _messageDao = MessageDao(_database);
     _projectRepository = ProjectRepository(dao: _projectDao);
     _chatRepository = ChatRepository(
-      llmService: LlmService(apiKey: ''),
       messageDao: _messageDao,
     );
   }
@@ -69,6 +68,9 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
         ),
         ChangeNotifierProvider(
           create: (_) => TtsProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => VoiceChatServiceProvider()..init(),
         ),
       ],
       child: VoiceChatApp(),

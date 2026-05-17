@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.yourcompany.voicechat_app"
+    namespace = "com.zlj.voicechat_app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.yourcompany.voicechat_app"
+        applicationId = "com.zlj.voicechat_app"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -38,4 +38,5 @@ flutter {
 }
 
 dependencies {
+    implementation 'androidx.media:media:1.7.0'
 }

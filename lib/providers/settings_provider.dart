@@ -1,45 +1,50 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/models/settings.dart';
-import '../services/llm_service.dart';
 import '../utils/constants.dart';
 
 class SettingsProvider extends ChangeNotifier {
   AppSettings _settings = AppSettings();
-  LlmService? _llmService;
 
   AppSettings get settings => _settings;
-  LlmService? get llmService => _llmService;
   String get apiKey => _settings.deepseekApiKey;
   bool get hasApiKey => _settings.deepseekApiKey.isNotEmpty;
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final apiKey = prefs.getString(AppConstants.prefsKeyApiKey) ?? '';
-    _settings = AppSettings(deepseekApiKey: apiKey);
-    _initLlmService();
+    final json = prefs.getString(AppConstants.prefsKeySettings);
+    if (json != null && json.isNotEmpty) {
+      try {
+        final map = jsonDecode(json) as Map<String, dynamic>;
+        _settings = AppSettings.fromMap(
+          map.map((k, v) => MapEntry(k, v.toString())),
+        );
+      } catch (_) {
+        _settings = AppSettings();
+      }
+    }
     notifyListeners();
   }
 
-  void _initLlmService() {
-    if (_settings.deepseekApiKey.isNotEmpty) {
-      _llmService = LlmService(apiKey: _settings.deepseekApiKey);
-    } else {
-      _llmService = null;
-    }
-  }
-
   Future<void> setApiKey(String apiKey) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(AppConstants.prefsKeyApiKey, apiKey);
     _settings = _settings.copyWith(deepseekApiKey: apiKey);
-    _initLlmService();
+    await _persistSettings();
     notifyListeners();
   }
 
   Future<void> updateSettings(AppSettings newSettings) async {
     _settings = newSettings;
-    _initLlmService();
+    await _persistSettings();
     notifyListeners();
+  }
+
+  Future<void> _persistSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      AppConstants.prefsKeySettings,
+      jsonEncode(_settings.toMap()),
+    );
   }
 }

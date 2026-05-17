@@ -59,7 +59,7 @@
 
 ### 1.3.1 创建 MethodChannel
 
-- [ ] `const platform = MethodChannel('com.yourcompany.voicechat/service')`
+- [ ] `const platform = MethodChannel('com.zlj.voicechat/service')`
 - [ ] 暴露 `startService()` / `stopService()` 方法
 
 ### 1.3.2 创建 EventChannel
@@ -82,8 +82,8 @@ App 启动 → 通知栏显示"语音助手运行中" → MediaSession 激活 �
 
 ## 常见问题
 
-| 问题 | 解决 |
-|------|------|
+| 问题                        | 解决                                                        |
+| --------------------------- | ----------------------------------------------------------- |
 | Android 14 前台服务权限被拒 | 在 AndroidManifest.xml 声明 `FOREGROUND_SERVICE_MICROPHONE` |
-| MediaSession 收不到按键 | 确保请求了音频焦点，且 Service 在前台运行 |
-| EventChannel 收不到事件 | 检查 Channel 名称是否一致，确保在主线程发送事件 |
+| MediaSession 收不到按键     | 确保请求了音频焦点，且 Service 在前台运行                   |
+| EventChannel 收不到事件     | 检查 Channel 名称是否一致，确保在主线程发送事件             |

@@ -38,7 +38,7 @@ flutter doctor
 ### 2.1 创建项目
 
 ```bash
-flutter create --org com.yourcompany voicechat_app
+flutter create --org com.zlj voicechat_app
 cd voicechat_app
 ```
 
@@ -111,7 +111,7 @@ flutter:
 
 ```gradle
 android {
-    namespace = "com.yourcompany.voicechat_app"
+    namespace = "com.zlj.voicechat_app"
     compileSdk = 34
     ndkVersion = flutter.ndkVersion
 
@@ -125,7 +125,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.yourcompany.voicechat_app"
+        applicationId = "com.zlj.voicechat_app"
         minSdk = 26  // Android 8.0
         targetSdk = 34
         versionCode = flutter.versionCode
@@ -226,12 +226,12 @@ android {
 <?xml version="1.0" encoding="utf-8"?>
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/accessibility_service_description"
-    android:packageNames="com.yourcompany.voicechat_app"
+    android:packageNames="com.zlj.voicechat_app"
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFlags="flagDefault|flagRequestFilterKeyEvents"
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
-    android:settingsActivity="com.yourcompany.voicechat_app.MainActivity" />
+    android:settingsActivity="com.zlj.voicechat_app.MainActivity" />
 ```
 
 #### android/app/src/main/res/values/strings.xml

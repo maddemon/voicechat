@@ -40,21 +40,21 @@ VoiceChat 是一款配合普通蓝牙耳机使用的 AI 语音聊天 Android App
 
 ## 2. 技术栈
 
-| 层面 | 选型 | 版本 | 说明 |
-|------|------|------|------|
-| 跨平台框架 | Flutter | 3.24+ | 底层控制力强 |
-| 语言 | Dart | 3.x | |
-| 状态管理 | Provider | ^6.1.0 | ChangeNotifier 模式 |
-| 路由 | go_router | ^14.0.0 | 声明式路由 |
-| HTTP 客户端 | dio | ^5.4.0 | 支持 SSE 流式响应 |
-| 数据库 | drift (计划中) | - | SQLite ORM，当前为 Stub |
-| 录音 | record (计划中) | - | 当前为 Stub |
-| TTS | flutter_tts (计划中) | - | 当前为 Stub |
-| 蓝牙 | flutter_blue_plus (计划中) | - | 当前为 Stub |
-| 后台音频 | audio_service + just_audio (计划中) | - | 当前为 Stub |
-| ASR | 讯飞一句话识别 API | REST | |
-| LLM | DeepSeek API (OpenAI 兼容) | REST + SSE | 流式输出 |
-| 本地存储 | shared_preferences | ^2.2.0 | API Key 持久化 |
+| 层面        | 选型                                | 版本       | 说明                    |
+| ----------- | ----------------------------------- | ---------- | ----------------------- |
+| 跨平台框架  | Flutter                             | 3.24+      | 底层控制力强            |
+| 语言        | Dart                                | 3.x        |                         |
+| 状态管理    | Provider                            | ^6.1.0     | ChangeNotifier 模式     |
+| 路由        | go_router                           | ^14.0.0    | 声明式路由              |
+| HTTP 客户端 | dio                                 | ^5.4.0     | 支持 SSE 流式响应       |
+| 数据库      | drift (计划中)                      | -          | SQLite ORM，当前为 Stub |
+| 录音        | record (计划中)                     | -          | 当前为 Stub             |
+| TTS         | flutter_tts (计划中)                | -          | 当前为 Stub             |
+| 蓝牙        | flutter_blue_plus (计划中)          | -          | 当前为 Stub             |
+| 后台音频    | audio_service + just_audio (计划中) | -          | 当前为 Stub             |
+| ASR         | 讯飞一句话识别 API                  | REST       |                         |
+| LLM         | DeepSeek API (OpenAI 兼容)          | REST + SSE | 流式输出                |
+| 本地存储    | shared_preferences                  | ^2.2.0     | API Key 持久化          |
 
 ### 强制约束
 
@@ -178,13 +178,13 @@ voicechat_app/
 
 ### 4.2 分层约束
 
-| 层级 | 允许调用 | 禁止调用 |
-|------|----------|----------|
+| 层级                    | 允许调用                                        | 禁止调用                     |
+| ----------------------- | ----------------------------------------------- | ---------------------------- |
 | Views (screens/widgets) | Providers (通过 `context.read`/`context.watch`) | Services, DAOs, Repositories |
-| Providers (ViewModels) | Repositories, DAOs | Services |
-| Repositories | Services, DAOs, domain/models | - |
-| Services | 外部 API (dio) | 数据库 |
-| DAOs | AppDatabase | - |
+| Providers (ViewModels)  | Repositories, DAOs                              | Services                     |
+| Repositories            | Services, DAOs, domain/models                   | -                            |
+| Services                | 外部 API (dio)                                  | 数据库                       |
+| DAOs                    | AppDatabase                                     | -                            |
 
 ---
 
@@ -252,13 +252,14 @@ VoiceChatAppProvider (DI Container)
 
 使用 `go_router` 声明式路由，`ShellRoute` 包裹统一外壳 `_AppShell`。
 
-| 路由路径 | 页面 | 说明 |
-|----------|------|------|
-| `/chat` | ChatScreen | 默认首页，对话界面 |
-| `/projects` | ProjectListScreen | Project 列表管理 |
-| `/settings` | SettingsScreen | API Key 和模型设置 |
+| 路由路径    | 页面              | 说明               |
+| ----------- | ----------------- | ------------------ |
+| `/chat`     | ChatScreen        | 默认首页，对话界面 |
+| `/projects` | ProjectListScreen | Project 列表管理   |
+| `/settings` | SettingsScreen    | API Key 和模型设置 |
 
 **`_AppShell` 特性**:
+
 - 小屏幕（<600px）: 使用 Material `Drawer`（汉堡菜单）
 - 大屏幕（>=600px）: 左侧常驻 280px 宽度的 `AppDrawer` 侧边栏
 
@@ -282,9 +283,9 @@ class Project {
 }
 ```
 
-| 方法 | 说明 |
-|------|------|
-| `Project({...})` | 构造函数，id/timestamp 自动生成 |
+| 方法              | 说明                             |
+| ----------------- | -------------------------------- |
+| `Project({...})`  | 构造函数，id/timestamp 自动生成  |
 | `copyWith({...})` | 不可变更新，自动更新 `updatedAt` |
 
 **辅助类**: `CreateProjectInput` — 创建 Project 的输入 DTO。
@@ -304,8 +305,8 @@ class ChatMessage {
 }
 ```
 
-| 方法 | 说明 |
-|------|------|
+| 方法             | 说明                                                |
+| ---------------- | --------------------------------------------------- |
 | `toLLMMessage()` | 转换为 LLM API 格式 `{'role': ..., 'content': ...}` |
 
 **辅助函数**: `buildContextMessages()` — 组装 LLM 上下文，按顺序拼接 system prompt + 历史消息（最多 20 条）+ 当前用户消息。
@@ -325,11 +326,11 @@ class AppSettings {
 }
 ```
 
-| 方法 | 说明 |
-|------|------|
-| `copyWith({...})` | 不可变更新 |
-| `toMap()` | 序列化为 `Map<String, String>`（用于 SharedPreferences） |
-| `AppSettings.fromMap(map)` | 从 Map 反序列化 |
+| 方法                       | 说明                                                     |
+| -------------------------- | -------------------------------------------------------- |
+| `copyWith({...})`          | 不可变更新                                               |
+| `toMap()`                  | 序列化为 `Map<String, String>`（用于 SharedPreferences） |
+| `AppSettings.fromMap(map)` | 从 Map 反序列化                                          |
 
 ---
 
@@ -339,11 +340,11 @@ class AppSettings {
 
 ### 8.1 表结构 (计划)
 
-| 表名 | 字段 | 说明 |
-|------|------|------|
-| **Projects** | id, name, systemPrompt, model, temperature, createdAt, updatedAt | 对话项目 |
+| 表名         | 字段                                                                              | 说明               |
+| ------------ | --------------------------------------------------------------------------------- | ------------------ |
+| **Projects** | id, name, systemPrompt, model, temperature, createdAt, updatedAt                  | 对话项目           |
 | **Messages** | id, projectId (FK→Projects), role (user/assistant), content, timestamp, audioPath | 聊天记录，级联删除 |
-| **Settings** | key, value | 键值对设置 |
+| **Settings** | key, value                                                                        | 键值对设置         |
 
 ### 8.2 [AppDatabase](file:///d:/Repos/LLM/lib/database/database.dart)
 
@@ -355,9 +356,9 @@ class AppSettings {
 
 ### 8.4 DAO
 
-| DAO | 计划方法 | 当前状态 |
-|-----|----------|----------|
-| [ProjectDao](file:///d:/Repos/LLM/lib/database/daos/project_dao.dart) | create, getAll, getById, update, delete | Stub（返回空/mock 数据） |
+| DAO                                                                   | 计划方法                                            | 当前状态                 |
+| --------------------------------------------------------------------- | --------------------------------------------------- | ------------------------ |
+| [ProjectDao](file:///d:/Repos/LLM/lib/database/daos/project_dao.dart) | create, getAll, getById, update, delete             | Stub（返回空/mock 数据） |
 | [MessageDao](file:///d:/Repos/LLM/lib/database/daos/message_dao.dart) | insert, getByProjectId, getLastN, deleteByProjectId | Stub（返回空/mock 数据） |
 
 ---
@@ -375,13 +376,14 @@ class AppSettings {
   - dio: Dio? (可选，默认创建新实例)
 ```
 
-| 方法 | 返回类型 | 说明 |
-|------|----------|------|
+| 方法                                         | 返回类型         | 说明                                                                      |
+| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------- |
 | `chatStream({messages, model, temperature})` | `Stream<String>` | **SSE 流式对话**。逐 token 输出，自动处理 `data: ` 行解析和 `[DONE]` 终止 |
-| `chatSync({messages, model, temperature})` | `Future<String>` | 非流式对话（备用） |
-| `copyWith({apiKey})` | `LlmService` | 创建新实例（用于 API Key 更新） |
+| `chatSync({messages, model, temperature})`   | `Future<String>` | 非流式对话（备用）                                                        |
+| `copyWith({apiKey})`                         | `LlmService`     | 创建新实例（用于 API Key 更新）                                           |
 
 **SSE 解析流程**:
+
 1. 发送 POST 到 `/chat/completions`，设置 `stream: true`
 2. 使用 `ResponseType.stream` 获取字节流
 3. 按行解析，过滤 `data: ` 前缀，跳过 `[DONE]`
@@ -389,6 +391,7 @@ class AppSettings {
 5. 通过 `yield` 逐 token 输出
 
 **Dio 配置**:
+
 - `connectTimeout`: 10s
 - `receiveTimeout`: 30s
 
@@ -404,11 +407,12 @@ class AppSettings {
   - dio: Dio? (可选)
 ```
 
-| 方法 | 返回类型 | 说明 |
-|------|----------|------|
+| 方法                       | 返回类型         | 说明                       |
+| -------------------------- | ---------------- | -------------------------- |
 | `recognize(audioFilePath)` | `Future<String>` | 上传音频文件，返回识别文本 |
 
 **签名流程**:
+
 1. 读取音频文件 → Base64 编码
 2. 参数 `{"engine_type": "sms16k", "aue": "wav"}` → Base64
 3. HMAC-SHA256 签名: `apiKey + timestamp + paramBase64`
@@ -420,11 +424,11 @@ class AppSettings {
 
 当前为 Stub 实现，计划集成 `flutter_tts`。
 
-| 方法 | 返回类型 | 说明 |
-|------|----------|------|
+| 方法          | 返回类型       | 说明                          |
+| ------------- | -------------- | ----------------------------- |
 | `speak(text)` | `Future<void>` | Stub：仅设置状态后 100ms 重置 |
-| `stop()` | `Future<void>` | Stub：重置状态 |
-| `isSpeaking` | `bool` | 是否正在朗读 |
+| `stop()`      | `Future<void>` | Stub：重置状态                |
+| `isSpeaking`  | `bool`         | 是否正在朗读                  |
 
 ---
 
@@ -440,25 +444,25 @@ class AppSettings {
   - MessageDao (通过构造函数注入)
 ```
 
-| 方法 | 说明 |
-|------|------|
-| `buildContext({project, history, currentUserMessage})` | 组装 LLM 上下文消息列表 |
-| `chatStream({project, history, userMessage})` | 构建上下文 → 调用 LLM 流式 API |
-| `saveUserMessage({projectId, content, audioPath})` | 保存用户消息到数据库 |
-| `saveAssistantMessage({projectId, content})` | 保存 AI 回复到数据库 |
-| `getHistory(projectId, {limit})` | 获取历史消息 |
+| 方法                                                   | 说明                           |
+| ------------------------------------------------------ | ------------------------------ |
+| `buildContext({project, history, currentUserMessage})` | 组装 LLM 上下文消息列表        |
+| `chatStream({project, history, userMessage})`          | 构建上下文 → 调用 LLM 流式 API |
+| `saveUserMessage({projectId, content, audioPath})`     | 保存用户消息到数据库           |
+| `saveAssistantMessage({projectId, content})`           | 保存 AI 回复到数据库           |
+| `getHistory(projectId, {limit})`                       | 获取历史消息                   |
 
 ### 10.2 [ProjectRepository](file:///d:/Repos/LLM/lib/data/repositories/project_repository.dart)
 
 Project CRUD 操作。当前为 Stub 实现（直接返回内存对象，无持久化）。
 
-| 方法 | 说明 |
-|------|------|
-| `create(input)` | 创建 Project（返回内存对象） |
-| `getAll()` | 获取所有 Project（Stub: 返回空列表） |
-| `getById(id)` | 按 ID 查询（Stub: 返回 null） |
-| `update(id, {name, systemPrompt})` | 更新 Project（Stub: 空操作） |
-| `delete(id)` | 删除 Project（Stub: 空操作） |
+| 方法                               | 说明                                 |
+| ---------------------------------- | ------------------------------------ |
+| `create(input)`                    | 创建 Project（返回内存对象）         |
+| `getAll()`                         | 获取所有 Project（Stub: 返回空列表） |
+| `getById(id)`                      | 按 ID 查询（Stub: 返回 null）        |
+| `update(id, {name, systemPrompt})` | 更新 Project（Stub: 空操作）         |
+| `delete(id)`                       | 删除 Project（Stub: 空操作）         |
 
 ---
 
@@ -474,20 +478,21 @@ Project CRUD 操作。当前为 Stub 实现（直接返回内存对象，无持�
 状态枚举: ChatState { idle, loading, streaming, error }
 ```
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `messages` | `List<ChatMessage>` | 已完成的消息列表 |
-| `state` | `ChatState` | 当前状态 |
-| `currentStreamingContent` | `String` | 正在流式输出的内容 |
-| `errorMessage` | `String` | 错误信息 |
+| 属性                      | 类型                | 说明               |
+| ------------------------- | ------------------- | ------------------ |
+| `messages`                | `List<ChatMessage>` | 已完成的消息列表   |
+| `state`                   | `ChatState`         | 当前状态           |
+| `currentStreamingContent` | `String`            | 正在流式输出的内容 |
+| `errorMessage`            | `String`            | 错误信息           |
 
-| 方法 | 说明 |
-|------|------|
-| `loadMessages(projectId)` | 加载 Project 的历史消息 |
+| 方法                                         | 说明                                                  |
+| -------------------------------------------- | ----------------------------------------------------- |
+| `loadMessages(projectId)`                    | 加载 Project 的历史消息                               |
 | `sendMessage({project, content, audioPath})` | 发送消息：保存用户消息 → 调用 LLM 流式 → 保存 AI 回复 |
-| `cancelStreaming()` | 取消当前流式输出 |
+| `cancelStreaming()`                          | 取消当前流式输出                                      |
 
 **流式输出处理**:
+
 1. 保存用户消息到数据库，追加到 `_messages`
 2. 设置状态为 `streaming`
 3. 订阅 `ChatRepository.chatStream()` 返回的 `Stream<String>`
@@ -499,19 +504,19 @@ Project CRUD 操作。当前为 Stub 实现（直接返回内存对象，无持�
 
 管理 Project 列表和当前选中项目。
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `projects` | `List<Project>` | 所有 Project |
-| `currentProject` | `Project?` | 当前选中的 Project |
-| `isLoading` | `bool` | 加载状态 |
+| 属性             | 类型            | 说明               |
+| ---------------- | --------------- | ------------------ |
+| `projects`       | `List<Project>` | 所有 Project       |
+| `currentProject` | `Project?`      | 当前选中的 Project |
+| `isLoading`      | `bool`          | 加载状态           |
 
-| 方法 | 说明 |
-|------|------|
-| `loadProjects()` | 加载 Project 列表，自动选中第一个 |
-| `createProject(input)` | 创建新 Project 并追加到列表 |
-| `setCurrentProject(project)` | 切换当前 Project |
-| `deleteProject(id)` | 删除 Project，若为当前则自动切换 |
-| `updateProject({id, name, systemPrompt})` | 更新 Project 后重新加载列表 |
+| 方法                                      | 说明                              |
+| ----------------------------------------- | --------------------------------- |
+| `loadProjects()`                          | 加载 Project 列表，自动选中第一个 |
+| `createProject(input)`                    | 创建新 Project 并追加到列表       |
+| `setCurrentProject(project)`              | 切换当前 Project                  |
+| `deleteProject(id)`                       | 删除 Project，若为当前则自动切换  |
+| `updateProject({id, name, systemPrompt})` | 更新 Project 后重新加载列表       |
 
 ### 11.3 [RecordingProvider](file:///d:/Repos/LLM/lib/providers/recording_provider.dart)
 
@@ -521,34 +526,34 @@ Project CRUD 操作。当前为 Stub 实现（直接返回内存对象，无持�
 状态枚举: RecordingState { idle, recording }
 ```
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `state` | `RecordingState` | 录音状态 |
-| `isRecording` | `bool` | 是否正在录音 |
-| `audioFilePath` | `String?` | 录音文件路径 |
+| 属性            | 类型             | 说明         |
+| --------------- | ---------------- | ------------ |
+| `state`         | `RecordingState` | 录音状态     |
+| `isRecording`   | `bool`           | 是否正在录音 |
+| `audioFilePath` | `String?`        | 录音文件路径 |
 
-| 方法 | 说明 |
-|------|------|
-| `startRecording()` | 开始录音（Stub: 仅切换状态） |
-| `stopRecording()` | 停止录音（Stub: 返回 null） |
-| `cancelRecording()` | 取消录音 |
+| 方法                | 说明                         |
+| ------------------- | ---------------------------- |
+| `startRecording()`  | 开始录音（Stub: 仅切换状态） |
+| `stopRecording()`   | 停止录音（Stub: 返回 null）  |
+| `cancelRecording()` | 取消录音                     |
 
 ### 11.4 [SettingsProvider](file:///d:/Repos/LLM/lib/providers/settings_provider.dart)
 
 管理应用设置和 API Key。使用 `SharedPreferences` 持久化。
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `settings` | `AppSettings` | 当前设置 |
+| 属性         | 类型          | 说明                                 |
+| ------------ | ------------- | ------------------------------------ |
+| `settings`   | `AppSettings` | 当前设置                             |
 | `llmService` | `LlmService?` | 基于 API Key 懒初始化的 LLM 服务实例 |
-| `apiKey` | `String` | 当前 API Key |
-| `hasApiKey` | `bool` | 是否已配置 API Key |
+| `apiKey`     | `String`      | 当前 API Key                         |
+| `hasApiKey`  | `bool`        | 是否已配置 API Key                   |
 
-| 方法 | 说明 |
-|------|------|
-| `loadSettings()` | 从 SharedPreferences 加载设置 |
-| `setApiKey(apiKey)` | 保存 API Key 并重新初始化 LlmService |
-| `updateSettings(newSettings)` | 批量更新设置 |
+| 方法                          | 说明                                 |
+| ----------------------------- | ------------------------------------ |
+| `loadSettings()`              | 从 SharedPreferences 加载设置        |
+| `setApiKey(apiKey)`           | 保存 API Key 并重新初始化 LlmService |
+| `updateSettings(newSettings)` | 批量更新设置                         |
 
 **`_initLlmService()`**: 当 API Key 非空时创建 `LlmService` 实例，为空时置 null。
 
@@ -563,6 +568,7 @@ Project CRUD 操作。当前为 Stub 实现（直接返回内存对象，无持�
 主对话界面，`StatefulWidget`。
 
 **UI 结构**:
+
 ```
 Scaffold
 ├── AppBar (显示当前 Project 名称，流式时显示停止按钮)
@@ -580,10 +586,12 @@ Scaffold
 ```
 
 **核心方法**:
+
 - `_sendMessage()`: 校验 Project 存在 + API Key 已配置 → 调用 `ChatProvider.sendMessage()` → 滚动到底部
 - `_scrollToBottom()`: 动画滚动到列表底部
 
 **依赖的 Provider**:
+
 - `ChatProvider` — 消息列表、状态、流式内容
 - `ProjectProvider` — 当前 Project 名称
 - `RecordingProvider` — 录音状态（麦克风按钮）
@@ -594,6 +602,7 @@ Scaffold
 Project 管理页面，`StatelessWidget`。
 
 **UI 结构**:
+
 ```
 Scaffold
 ├── AppBar ("Projects")
@@ -604,12 +613,14 @@ Scaffold
 ```
 
 **`_ProjectCard`**:
+
 - 选中状态高亮（`selectedTileColor`）
 - 显示 Project 名称和 System Prompt（单行截断）
 - `PopupMenuButton`: 删除操作
 - `onTap`: 切换当前 Project 并返回对话页
 
 **创建 Project 对话框** (`_showCreateProjectDialog`):
+
 - 名称输入框（必填）
 - System Prompt 输入框（可选，最多 3 行）
 - 创建按钮调用 `ProjectProvider.createProject()`
@@ -619,6 +630,7 @@ Scaffold
 设置页面，`StatefulWidget`。
 
 **设置项**:
+
 1. **DeepSeek API Key**: 密码输入框 + 可见性切换 + 清除按钮 + 保存按钮
 2. **模型设置**: 下拉选择 (`deepseek-chat` / `deepseek-reasoner`) + TTS 开关
 3. **关于**: 版本信息 (v0.1.0)
@@ -630,6 +642,7 @@ Scaffold
 侧边导航抽屉，`StatelessWidget`。
 
 **结构**:
+
 ```
 Drawer
 ├── DrawerHeader (头像 + "VoiceChat" + API Key 状态)
@@ -646,11 +659,13 @@ Drawer
 聊天气泡组件。
 
 **`ChatBubble`**: 显示已完成的消息。
+
 - 用户消息: 右对齐，主色背景，左下圆角小
 - AI 消息: 左对齐，灰色背景，右下圆角小
 - 底部显示时间戳 (HH:mm)
 
 **`StreamingBubble`**: 显示流式输出中的 AI 消息。
+
 - 左对齐，灰色背景
 - 右侧显示小型 `CircularProgressIndicator`（转圈动画）
 
@@ -662,15 +677,15 @@ Drawer
 
 静态常量类，私有构造函数防止实例化。
 
-| 常量 | 值 | 说明 |
-|------|-----|------|
-| `appName` | `'VoiceChat'` | 应用名称 |
-| `defaultModel` | `'deepseek-chat'` | 默认 LLM 模型 |
-| `deepseekBaseUrl` | `'https://api.deepseek.com/v1'` | DeepSeek API 地址 |
-| `prefsKeyApiKey` | `'deepseek_api_key'` | SharedPreferences Key |
-| `prefsKeySettings` | `'app_settings'` | SharedPreferences Key |
-| `maxHistoryLength` | `20` | 默认历史消息条数 |
-| `maxMessagesPerPage` | `50` | 默认分页大小 |
+| 常量                 | 值                              | 说明                  |
+| -------------------- | ------------------------------- | --------------------- |
+| `appName`            | `'VoiceChat'`                   | 应用名称              |
+| `defaultModel`       | `'deepseek-chat'`               | 默认 LLM 模型         |
+| `deepseekBaseUrl`    | `'https://api.deepseek.com/v1'` | DeepSeek API 地址     |
+| `prefsKeyApiKey`     | `'deepseek_api_key'`            | SharedPreferences Key |
+| `prefsKeySettings`   | `'app_settings'`                | SharedPreferences Key |
+| `maxHistoryLength`   | `20`                            | 默认历史消息条数      |
+| `maxMessagesPerPage` | `50`                            | 默认分页大小          |
 
 ---
 
@@ -683,6 +698,7 @@ Drawer
 ### 14.2 [VoiceChatService.kt](file:///d:/Repos/LLM/android/app/src/main/kotlin/com/yourcompany/voicechat_app/VoiceChatService.kt)
 
 前台 Service Stub。计划实现：
+
 - `startForeground()` 通知
 - `WakeLock` 持有（息屏保活）
 - `MediaSession` 管理（蓝牙按键拦截）
@@ -697,15 +713,15 @@ Drawer
 
 ### 14.4 构建配置
 
-| 配置项 | 值 | 说明 |
-|--------|-----|------|
-| `applicationId` | `com.yourcompany.voicechat_app` | 应用 ID |
-| `minSdk` | 26 (Android 8.0) | 最低版本 |
-| `targetSdk` | 34 (Android 14) | 目标版本 |
-| `compileSdk` | 34 | 编译版本 |
-| `kotlin_version` | 1.9.22 | Kotlin 版本 |
-| Gradle | 8.2.1 | AGP 版本 |
-| Maven 镜像 | 阿里云 | 加速依赖下载 |
+| 配置项           | 值                      | 说明         |
+| ---------------- | ----------------------- | ------------ |
+| `applicationId`  | `com.zlj.voicechat_app` | 应用 ID      |
+| `minSdk`         | 26 (Android 8.0)        | 最低版本     |
+| `targetSdk`      | 34 (Android 14)         | 目标版本     |
+| `compileSdk`     | 34                      | 编译版本     |
+| `kotlin_version` | 1.9.22                  | Kotlin 版本  |
+| Gradle           | 8.2.1                   | AGP 版本     |
+| Maven 镜像       | 阿里云                  | 加速依赖下载 |
 
 ---
 
@@ -807,6 +823,7 @@ ASR → LLM → TTS (同按键模式后续流程)
 ### 16.2 [analysis_options.yaml](file:///d:/Repos/LLM/analysis_options.yaml)
 
 基于 `flutter_lints`，额外规则：
+
 - `prefer_const_constructors`: true
 - `prefer_const_declarations`: true
 - `avoid_print`: false（允许 print 调试）
@@ -821,12 +838,12 @@ ASR → LLM → TTS (同按键模式后续流程)
 
 ### 环境要求
 
-| 工具 | 版本 | 用途 |
-|------|------|------|
-| Flutter SDK | >= 3.24 | 跨平台框架 |
-| Dart SDK | >= 3.0 | 语言 |
-| Android Studio | 最新 | Android SDK + 模拟器 |
-| VS Code | 最新 | 编辑器（推荐 Flutter + Dart 插件） |
+| 工具           | 版本    | 用途                               |
+| -------------- | ------- | ---------------------------------- |
+| Flutter SDK    | >= 3.24 | 跨平台框架                         |
+| Dart SDK       | >= 3.0  | 语言                               |
+| Android Studio | 最新    | Android SDK + 模拟器               |
+| VS Code        | 最新    | 编辑器（推荐 Flutter + Dart 插件） |
 
 ### 运行命令
 
@@ -843,10 +860,10 @@ flutter build apk --release
 
 ### 第三方服务账号
 
-| 服务 | 用途 | 注册地址 |
-|------|------|----------|
-| DeepSeek | LLM API | platform.deepseek.com |
-| 讯飞开放平台 | ASR | xfyun.cn |
+| 服务         | 用途    | 注册地址              |
+| ------------ | ------- | --------------------- |
+| DeepSeek     | LLM API | platform.deepseek.com |
+| 讯飞开放平台 | ASR     | xfyun.cn              |
 
 ---
 
@@ -854,26 +871,26 @@ flutter build apk --release
 
 ### Phase 0 完成度
 
-| 模块 | 状态 | 说明 |
-|------|------|------|
-| Flutter 项目初始化 | ✅ 完成 | 项目结构、依赖配置 |
-| go_router 路由 | ✅ 完成 | ShellRoute + 3 个页面 |
-| Provider 状态管理 | ✅ 完成 | 4 个 Provider 全部注入 |
-| ChatScreen UI | ✅ 完成 | 聊天气泡、流式输出、输入框 |
-| ProjectListScreen UI | ✅ 完成 | 创建/删除/切换 Project |
-| SettingsScreen UI | ✅ 完成 | API Key 配置、模型选择、TTS 开关 |
-| LlmService | ✅ 完成 | SSE 流式解析 |
-| AsrService | ✅ 完成 | 讯飞 API 封装（HMAC 需完善） |
-| TtsService | ⚠️ Stub | 待集成 flutter_tts |
-| AppDatabase | ⚠️ Stub | 待集成 drift + build_runner |
-| MessageDao | ⚠️ Stub | 待集成 drift |
-| ProjectDao | ⚠️ Stub | 待集成 drift |
-| ChatRepository | ✅ 完成 | 依赖 LlmService + MessageDao(Stub) |
-| ProjectRepository | ⚠️ Stub | 无持久化，返回空数据 |
-| RecordingProvider | ⚠️ Stub | 待集成 record 库 |
-| VoiceChatService (Kotlin) | ⚠️ Stub | 待实现前台 Service |
-| AccessibilityService (Kotlin) | ⚠️ Stub | 待实现按键拦截 |
-| 测试 | ❌ 空 | test/ 目录为空 |
+| 模块                          | 状态    | 说明                               |
+| ----------------------------- | ------- | ---------------------------------- |
+| Flutter 项目初始化            | ✅ 完成 | 项目结构、依赖配置                 |
+| go_router 路由                | ✅ 完成 | ShellRoute + 3 个页面              |
+| Provider 状态管理             | ✅ 完成 | 4 个 Provider 全部注入             |
+| ChatScreen UI                 | ✅ 完成 | 聊天气泡、流式输出、输入框         |
+| ProjectListScreen UI          | ✅ 完成 | 创建/删除/切换 Project             |
+| SettingsScreen UI             | ✅ 完成 | API Key 配置、模型选择、TTS 开关   |
+| LlmService                    | ✅ 完成 | SSE 流式解析                       |
+| AsrService                    | ✅ 完成 | 讯飞 API 封装（HMAC 需完善）       |
+| TtsService                    | ⚠️ Stub | 待集成 flutter_tts                 |
+| AppDatabase                   | ⚠️ Stub | 待集成 drift + build_runner        |
+| MessageDao                    | ⚠️ Stub | 待集成 drift                       |
+| ProjectDao                    | ⚠️ Stub | 待集成 drift                       |
+| ChatRepository                | ✅ 完成 | 依赖 LlmService + MessageDao(Stub) |
+| ProjectRepository             | ⚠️ Stub | 无持久化，返回空数据               |
+| RecordingProvider             | ⚠️ Stub | 待集成 record 库                   |
+| VoiceChatService (Kotlin)     | ⚠️ Stub | 待实现前台 Service                 |
+| AccessibilityService (Kotlin) | ⚠️ Stub | 待实现按键拦截                     |
+| 测试                          | ❌ 空   | test/ 目录为空                     |
 
 ### 关键待完成项
 
@@ -890,16 +907,16 @@ flutter build apk --release
 
 ### MVP Phase 规划
 
-| Phase | 内容 | 预估时间 | 风险 |
-|-------|------|----------|------|
-| Phase 0 | ✅ 项目初始化 + 基础 UI | 2-3 天 | 低 |
-| Phase 1 | 前台 Service + MediaSession | 4-6 天 | 中 |
-| Phase 2 | 蓝牙按键拦截 (策略 A + B) | 4-6 天 | 中 |
-| Phase 3 | 录音 → ASR → LLM → TTS 链路 | 3-4 天 | 低 |
-| Phase 4 | Project 系统 | 2-3 天 | 低 |
-| Phase 5 | 息屏保活 + 白名单引导 | 2-3 天 | 低 |
-| Phase 6 | 自测打磨 (按键模式) | 5-7 天 | 中 |
-| Phase 7 | VAD 免按键模式 (V0.2) | 3-4 周 | 高 |
+| Phase   | 内容                        | 预估时间 | 风险 |
+| ------- | --------------------------- | -------- | ---- |
+| Phase 0 | ✅ 项目初始化 + 基础 UI     | 2-3 天   | 低   |
+| Phase 1 | 前台 Service + MediaSession | 4-6 天   | 中   |
+| Phase 2 | 蓝牙按键拦截 (策略 A + B)   | 4-6 天   | 中   |
+| Phase 3 | 录音 → ASR → LLM → TTS 链路 | 3-4 天   | 低   |
+| Phase 4 | Project 系统                | 2-3 天   | 低   |
+| Phase 5 | 息屏保活 + 白名单引导       | 2-3 天   | 低   |
+| Phase 6 | 自测打磨 (按键模式)         | 5-7 天   | 中   |
+| Phase 7 | VAD 免按键模式 (V0.2)       | 3-4 周   | 高   |
 
 ### 关键里程碑
 
@@ -918,34 +935,34 @@ Week 8-11: V0.2 — VAD 免按键模式
 
 ## 附录 A: 完整文件清单
 
-| 文件 | 行数 | 说明 |
-|------|------|------|
-| [lib/main.dart](file:///d:/Repos/LLM/lib/main.dart) | 70 | 入口 + DI |
-| [lib/app.dart](file:///d:/Repos/LLM/lib/app.dart) | 103 | MaterialApp + 路由 |
-| [lib/domain/models/message.dart](file:///d:/Repos/LLM/lib/domain/models/message.dart) | 49 | 消息模型 |
-| [lib/domain/models/project.dart](file:///d:/Repos/LLM/lib/domain/models/project.dart) | 54 | 项目模型 |
-| [lib/domain/models/settings.dart](file:///d:/Repos/LLM/lib/domain/models/settings.dart) | 66 | 设置模型 |
-| [lib/data/models/deepseek_response.dart](file:///d:/Repos/LLM/lib/data/models/deepseek_response.dart) | 55 | LLM 响应模型 |
-| [lib/data/models/xunfei_asr_response.dart](file:///d:/Repos/LLM/lib/data/models/xunfei_asr_response.dart) | 21 | ASR 响应模型 |
-| [lib/data/repositories/chat_repository.dart](file:///d:/Repos/LLM/lib/data/repositories/chat_repository.dart) | 75 | 对话仓库 |
-| [lib/data/repositories/project_repository.dart](file:///d:/Repos/LLM/lib/data/repositories/project_repository.dart) | 24 | 项目仓库 |
-| [lib/database/database.dart](file:///d:/Repos/LLM/lib/database/database.dart) | 7 | 数据库 Stub |
-| [lib/database/tables.dart](file:///d:/Repos/LLM/lib/database/tables.dart) | 47 | 表定义 |
-| [lib/database/daos/message_dao.dart](file:///d:/Repos/LLM/lib/database/daos/message_dao.dart) | 26 | 消息 DAO Stub |
-| [lib/database/daos/project_dao.dart](file:///d:/Repos/LLM/lib/database/daos/project_dao.dart) | 35 | 项目 DAO Stub |
-| [lib/providers/chat_provider.dart](file:///d:/Repos/LLM/lib/providers/chat_provider.dart) | 111 | 对话状态管理 |
-| [lib/providers/project_provider.dart](file:///d:/Repos/LLM/lib/providers/project_provider.dart) | 65 | 项目状态管理 |
-| [lib/providers/recording_provider.dart](file:///d:/Repos/LLM/lib/providers/recording_provider.dart) | 31 | 录音状态管理 Stub |
-| [lib/providers/settings_provider.dart](file:///d:/Repos/LLM/lib/providers/settings_provider.dart) | 45 | 设置状态管理 |
-| [lib/services/llm_service.dart](file:///d:/Repos/LLM/lib/services/llm_service.dart) | 92 | LLM API 封装 |
-| [lib/services/asr_service.dart](file:///d:/Repos/LLM/lib/services/asr_service.dart) | 92 | ASR API 封装 |
-| [lib/services/tts_service.dart](file:///d:/Repos/LLM/lib/services/tts_service.dart) | 16 | TTS Stub |
-| [lib/screens/chat_screen.dart](file:///d:/Repos/LLM/lib/screens/chat_screen.dart) | 248 | 对话页面 |
-| [lib/screens/project_list_screen.dart](file:///d:/Repos/LLM/lib/screens/project_list_screen.dart) | 189 | 项目列表页面 |
-| [lib/screens/settings_screen.dart](file:///d:/Repos/LLM/lib/screens/settings_screen.dart) | 229 | 设置页面 |
-| [lib/widgets/app_drawer.dart](file:///d:/Repos/LLM/lib/widgets/app_drawer.dart) | 159 | 侧边抽屉 |
-| [lib/widgets/chat_bubble.dart](file:///d:/Repos/LLM/lib/widgets/chat_bubble.dart) | 115 | 聊天气泡 |
-| [lib/utils/constants.dart](file:///d:/Repos/LLM/lib/utils/constants.dart) | 13 | 常量 |
+| 文件                                                                                                                | 行数 | 说明               |
+| ------------------------------------------------------------------------------------------------------------------- | ---- | ------------------ |
+| [lib/main.dart](file:///d:/Repos/LLM/lib/main.dart)                                                                 | 70   | 入口 + DI          |
+| [lib/app.dart](file:///d:/Repos/LLM/lib/app.dart)                                                                   | 103  | MaterialApp + 路由 |
+| [lib/domain/models/message.dart](file:///d:/Repos/LLM/lib/domain/models/message.dart)                               | 49   | 消息模型           |
+| [lib/domain/models/project.dart](file:///d:/Repos/LLM/lib/domain/models/project.dart)                               | 54   | 项目模型           |
+| [lib/domain/models/settings.dart](file:///d:/Repos/LLM/lib/domain/models/settings.dart)                             | 66   | 设置模型           |
+| [lib/data/models/deepseek_response.dart](file:///d:/Repos/LLM/lib/data/models/deepseek_response.dart)               | 55   | LLM 响应模型       |
+| [lib/data/models/xunfei_asr_response.dart](file:///d:/Repos/LLM/lib/data/models/xunfei_asr_response.dart)           | 21   | ASR 响应模型       |
+| [lib/data/repositories/chat_repository.dart](file:///d:/Repos/LLM/lib/data/repositories/chat_repository.dart)       | 75   | 对话仓库           |
+| [lib/data/repositories/project_repository.dart](file:///d:/Repos/LLM/lib/data/repositories/project_repository.dart) | 24   | 项目仓库           |
+| [lib/database/database.dart](file:///d:/Repos/LLM/lib/database/database.dart)                                       | 7    | 数据库 Stub        |
+| [lib/database/tables.dart](file:///d:/Repos/LLM/lib/database/tables.dart)                                           | 47   | 表定义             |
+| [lib/database/daos/message_dao.dart](file:///d:/Repos/LLM/lib/database/daos/message_dao.dart)                       | 26   | 消息 DAO Stub      |
+| [lib/database/daos/project_dao.dart](file:///d:/Repos/LLM/lib/database/daos/project_dao.dart)                       | 35   | 项目 DAO Stub      |
+| [lib/providers/chat_provider.dart](file:///d:/Repos/LLM/lib/providers/chat_provider.dart)                           | 111  | 对话状态管理       |
+| [lib/providers/project_provider.dart](file:///d:/Repos/LLM/lib/providers/project_provider.dart)                     | 65   | 项目状态管理       |
+| [lib/providers/recording_provider.dart](file:///d:/Repos/LLM/lib/providers/recording_provider.dart)                 | 31   | 录音状态管理 Stub  |
+| [lib/providers/settings_provider.dart](file:///d:/Repos/LLM/lib/providers/settings_provider.dart)                   | 45   | 设置状态管理       |
+| [lib/services/llm_service.dart](file:///d:/Repos/LLM/lib/services/llm_service.dart)                                 | 92   | LLM API 封装       |
+| [lib/services/asr_service.dart](file:///d:/Repos/LLM/lib/services/asr_service.dart)                                 | 92   | ASR API 封装       |
+| [lib/services/tts_service.dart](file:///d:/Repos/LLM/lib/services/tts_service.dart)                                 | 16   | TTS Stub           |
+| [lib/screens/chat_screen.dart](file:///d:/Repos/LLM/lib/screens/chat_screen.dart)                                   | 248  | 对话页面           |
+| [lib/screens/project_list_screen.dart](file:///d:/Repos/LLM/lib/screens/project_list_screen.dart)                   | 189  | 项目列表页面       |
+| [lib/screens/settings_screen.dart](file:///d:/Repos/LLM/lib/screens/settings_screen.dart)                           | 229  | 设置页面           |
+| [lib/widgets/app_drawer.dart](file:///d:/Repos/LLM/lib/widgets/app_drawer.dart)                                     | 159  | 侧边抽屉           |
+| [lib/widgets/chat_bubble.dart](file:///d:/Repos/LLM/lib/widgets/chat_bubble.dart)                                   | 115  | 聊天气泡           |
+| [lib/utils/constants.dart](file:///d:/Repos/LLM/lib/utils/constants.dart)                                           | 13   | 常量               |
 
 ## 附录 B: 类关系图
 

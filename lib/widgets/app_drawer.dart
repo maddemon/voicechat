@@ -92,39 +92,6 @@ class AppDrawer extends StatelessWidget {
                       },
                     ),
 
-                    // 最近的项目（作为聊天记录显示）
-                    ...projects.take(maxDisplay).map((project) {
-                      return _DrawerMenuItem(
-                        icon: Icons.folder,
-                        title: project.name,
-                        isSelected: provider.currentProject?.id == project.id,
-                        onTap: () {
-                          provider.setCurrentProject(project);
-                          context.go('/chat');
-                          Scaffold.maybeOf(context)?.closeDrawer();
-                        },
-                      );
-                    }),
-
-                    // 查看更多聊天记录
-                    if (projects.length > maxDisplay)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: TextButton(
-                          onPressed: () {
-                            context.go('/projects');
-                            Scaffold.maybeOf(context)?.closeDrawer();
-                          },
-                          child: Text(
-                            '查看更多聊天记录 (${projects.length})',
-                            style: TextStyle(
-                              fontSize: 13.0,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-
                     const Divider(),
 
                     // Projects 区域
