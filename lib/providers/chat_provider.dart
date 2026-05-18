@@ -89,6 +89,12 @@ class ChatProvider extends ChangeNotifier {
     _notify();
   }
 
+  void clearCurrentChat() {
+    _currentChat = null;
+    _messages = [];
+    _notify();
+  }
+
   Future<void> loadMessages() async {
     if (_currentChat == null) return;
     _state = ChatState.loading;
@@ -96,6 +102,7 @@ class ChatProvider extends ChangeNotifier {
 
     try {
       _messages = await _repository.getHistory(_currentChat!.id);
+      _state = ChatState.idle;
     } catch (e) {
       _errorMessage = '加载消息失败: $e';
       _state = ChatState.error;
@@ -125,12 +132,18 @@ class ChatProvider extends ChangeNotifier {
     _state = ChatState.streaming;
     _currentStreamingContent = '';
     _lastGeneratedTitle = '';
-    _notify();
-
-    if (isFirstMessage) {
+    _notif (isFirstMessage) {
       _repository.generateTitle(content.trim()).then((title) {
         _lastGeneratedTitle = title;
         _repository.updateChatTitle(chatId, title);
+        _currentChat = Chat(
+          id: _currentChat!.id,
+          projectId: _currentChat!.projectId,
+          title: title,
+          summary: _currentChat!.summary,
+          createdAt: _currentChat!.createdAt,
+          updatedAt: DateTime.now(),
+        );
         _notify();
       });
     }

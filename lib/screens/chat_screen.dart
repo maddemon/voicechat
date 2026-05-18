@@ -13,6 +13,7 @@ import '../providers/recording_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import '../providers/voice_chat_service_provider.dart';
+import '../widgets/project_home_view.dart';
 import '../widgets/voice_composer.dart';
 import '../widgets/welcome_view.dart';
 
@@ -41,7 +42,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _initStreamListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chatProvider = context.read<ChatProvider>();
-      chatProvider.loadChats(null);
+      final projectProvider = context.read<ProjectProvider>();
+      chatProvider.loadChats(projectProvider.currentProject?.id);
       if (chatProvider.currentChat != null) {
         _loadCurrentMessages();
       }
@@ -141,7 +143,6 @@ class _ChatScreenState extends State<ChatScreen> {
         project: projectProvider.currentProject,
         content: text.trim(),
       );
-      _loadCurrentMessages();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -195,8 +196,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _handleNewChat() async {
     final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
+    if (chatProvider.currentChat != null && chatProvider.messages.isEmpty) {
+      return;
+    }
     await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
     _chatController.setMessages([]);
+    _focusNode.requestFocus();
   }
 
   @override
@@ -249,7 +254,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Consumer<VoiceChatServiceProvider>(
             builder: (context, service, _) {
               if (service.isBluetoothRecording) {
-    return Container(
+                return Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     vertical: 6,
@@ -289,13 +294,39 @@ class _ChatScreenState extends State<ChatScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
+                if (chatProvider.messages.isEmpty &&
+                    chatProvider.currentStreamingContent.isEmpty) {
+                  if (chatProvider.currentChat == null) {
+                    final project = context.watch<ProjectProvider>().currentProject;
+                    if (project != null) {
+                      return ProjectHomeView(
+                        project: project,
+                        onNewChat: _handleNewChat,
+                        onChatSelected: () {
+                          _loadCurrentMessages();
+                          setState(() {});
+                        },
+                      );
+                    }
+                    return WelcomeView(
+                      onNewChat: _handleNewChat,
+                      onChatSelected: () {
+                        _loadCurrentMessages();
+                        setState(() {});
+                      },
+                    );
+                  }
+                  return _EmptyChatView(
+                    projectName: context.watch<ProjectProvider>().currentProject?.name,
+                  );
+                }
+
                 return Chat(
                   currentUserId: _currentUser.id,
                   chatController: _chatController,
                   resolveUser: (id) => Future.value(
                     id == _currentUser.id ? _currentUser : _agent,
                   ),
-                  onMessageSend: _sendMessage,
                   theme: ChatTheme.fromThemeData(theme),
                   builders: Builders(
                     chatAnimatedListBuilder: (context, itemBuilder) {
@@ -339,33 +370,25 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       );
                     },
-                    composerBuilder: (context) => VoiceComposer(
-                      textController: _textController,
-                      focusNode: _focusNode,
-                      isStreaming: _isStreaming,
-                      onSend: _sendMessage,
-                      onStop: () =>
-                          context.read<ChatProvider>().cancelStreaming(),
-                      onVoiceStart: () =>
-                          context.read<RecordingProvider>().startRecording(),
-                      onVoiceEnd: _handleVoiceSend,
-                    ),
-                    emptyChatListBuilder: (context) => WelcomeView(
-                      onNewChat: _handleNewChat,
-                      onChatSelected: () {
-                        _loadCurrentMessages();
-                        setState(() {});
-                      },
-                    ),
                   ),
                 );
               },
             ),
           ),
+          VoiceComposer(
+            textController: _textController,
+            focusNode: _focusNode,
+            isStreaming: _isStreaming,
+            onSend: _sendMessage,
+            onStop: () => context.read<ChatProvider>().cancelStreaming(),
+            onVoiceStart: () =>
+                context.read<RecordingProvider>().startRecording(),
+            onVoiceEnd: _handleVoiceSend,
+          ),
           Consumer<ChatProvider>(
             builder: (context, chatProvider, _) {
               if (chatProvider.state == ChatState.error) {
-                    return Container(
+                return Container(
                   width: double.infinity,
                   color: theme.colorScheme.errorContainer,
                   padding:
@@ -380,6 +403,43 @@ class _ChatScreenState extends State<ChatScreen> {
               }
               return const SizedBox.shrink();
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyChatView extends StatelessWidget {
+  final String? projectName;
+
+  const _EmptyChatView({this.projectName});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.chat_bubble_outline,
+            size: 64,
+            color: theme.colorScheme.primary.withValues(alpha: 0.5),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            projectName ?? '新对话',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '开始输入消息，或按住话筒按钮说话',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+            ),
           ),
         ],
       ),

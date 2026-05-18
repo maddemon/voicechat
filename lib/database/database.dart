@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -21,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration {
@@ -33,9 +34,12 @@ class AppDatabase extends _$AppDatabase {
         if (from == 1) {
           await m.createTable(chats);
 
-          await customStatement(
-            'ALTER TABLE messages ADD COLUMN chat_id TEXT NOT NULL DEFAULT \'\'',
-          );
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN chat_id TEXT NOT NULL DEFAULT \'\'',
+            );
+          } catch (_) {
+          }
 
           final existingProjects = await select(projects).get();
           for (final project in existingProjects) {
@@ -52,12 +56,39 @@ class AppDatabase extends _$AppDatabase {
           }
         }
         if (from <= 2) {
-          await customStatement(
-            'ALTER TABLE chats ADD COLUMN summary TEXT DEFAULT \'\'',
-          );
-          await customStatement(
-            'ALTER TABLE projects ADD COLUMN summary TEXT DEFAULT \'\'',
-          );
+          try {
+            await customStatement(
+              'ALTER TABLE chats ADD COLUMN summary TEXT DEFAULT \'\'',
+            );
+          } catch (_) {
+          }
+          try {
+            await customStatement(
+              'ALTER TABLE projects ADD COLUMN summary TEXT DEFAULT \'\'',
+            );
+          } catch (_) {
+          }
+        }
+        if (from <= 3) {
+          try {
+            await customStatement(
+              'CREATE TABLE IF NOT EXISTS messages_new ('
+              'id TEXT NOT NULL, '
+              'chat_id TEXT NOT NULL, '
+              'role TEXT NOT NULL, '
+              'content TEXT NOT NULL, '
+              'timestamp TEXT NOT NULL, '
+              'audio_path TEXT'
+              ')',
+            );
+            await customStatement(
+              'INSERT INTO messages_new SELECT id, chat_id, role, content, timestamp, audio_path FROM messages',
+            );
+            await customStatement('DROP TABLE IF EXISTS messages');
+            await customStatement('ALTER TABLE messages_new RENAME TO messages');
+          } catch (e) {
+            debugPrint('Migration v3->v4: $e');
+          }
         }
       },
     );

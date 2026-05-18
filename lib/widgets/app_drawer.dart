@@ -90,7 +90,7 @@ class AppDrawer extends StatelessWidget {
                           ),
                         ),
                       )
-                    else
+                    else ...[
                       ...chats.take(maxDisplay).map((chat) {
                         final isCurrent = chatProvider.currentChat?.id == chat.id;
                         return _DrawerMenuItem(
@@ -104,6 +104,24 @@ class AppDrawer extends StatelessWidget {
                           },
                         );
                       }),
+                      if (chats.length > maxDisplay)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: TextButton(
+                            onPressed: () {
+                              context.go('/chats');
+                              Navigator.pop(context);
+                            },
+                            child: Text(
+                              '查看全部 (${chats.length})',
+                              style: TextStyle(
+                                fontSize: 13.0,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
 
                     const Divider(),
 
@@ -148,7 +166,15 @@ class AppDrawer extends StatelessWidget {
                           title: project.name,
                           isSelected: isCurrent,
                           onTap: () {
-                            projectProvider.setCurrentProject(project);
+                            if (isCurrent) {
+                              projectProvider.clearCurrentProject();
+                              chatProvider.loadChats(null);
+                              chatProvider.clearCurrentChat();
+                            } else {
+                              projectProvider.setCurrentProject(project);
+                              chatProvider.loadChats(project.id);
+                              chatProvider.clearCurrentChat();
+                            }
                             Navigator.pop(context);
                           },
                         );

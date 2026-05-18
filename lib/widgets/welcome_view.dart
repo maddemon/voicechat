@@ -23,6 +23,7 @@ class WelcomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final projectProvider = context.watch<ProjectProvider>();
+    final chatProvider = context.watch<ChatProvider>();
     final recentProjects = List<Project>.from(projectProvider.projects)
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     final recentProjectsLimited = recentProjects.length > 3
@@ -57,20 +58,32 @@ class WelcomeView extends StatelessWidget {
             onTap: () => context.go('/settings'),
           ),
           const SizedBox(height: 24),
-          Text('最近', style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          )),
-          const SizedBox(height: 12),
-          if (recentProjectsLimited.isNotEmpty)
+          if (recentProjectsLimited.isNotEmpty) ...[
+            Text('主题', style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            )),
+            const SizedBox(height: 12),
             ...recentProjectsLimited.map((project) => ListTile(
               leading: const Icon(Icons.folder),
               title: Text(project.name),
               subtitle: const Text('主题'),
               onTap: () {
                 context.read<ProjectProvider>().setCurrentProject(project);
+                context.read<ChatProvider>().loadChats(project.id);
                 onChatSelected();
               },
             )),
+            if (recentProjects.length > 3)
+              TextButton(
+                onPressed: () => context.go('/projects'),
+                child: Text('查看全部 (${recentProjects.length})'),
+              ),
+            const SizedBox(height: 16),
+          ],
+          Text('最近', style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          )),
+          const SizedBox(height: 12),
           RecentChatList(onChatTap: (chatId) async {
             final chatProvider = context.read<ChatProvider>();
             final chat = await chatProvider.repository.getChat(chatId);
@@ -79,6 +92,11 @@ class WelcomeView extends StatelessWidget {
               onChatSelected();
             }
           }),
+          if (chatProvider.chats.length > 3)
+            TextButton(
+              onPressed: () => context.go('/chats'),
+              child: Text('查看全部 (${chatProvider.chats.length})'),
+            ),
         ],
       ),
     );

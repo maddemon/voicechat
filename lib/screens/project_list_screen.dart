@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../app_scaffold.dart';
 import '../domain/models/project.dart';
 import '../providers/project_provider.dart';
+import '../providers/chat_provider.dart';
 import 'project_detail_screen.dart';
 
 class ProjectListScreen extends StatelessWidget {
@@ -158,6 +159,8 @@ class _ProjectCard extends StatelessWidget {
         ),
         onTap: () {
           context.read<ProjectProvider>().setCurrentProject(project);
+          context.read<ChatProvider>().loadChats(project.id);
+          context.read<ChatProvider>().clearCurrentChat();
           context.go('/chat');
         },
       ),

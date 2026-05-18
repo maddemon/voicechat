@@ -14,13 +14,17 @@ import 'database/daos/message_dao.dart';
 import 'database/daos/project_dao.dart';
 import 'database/database.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const VoiceChatAppProvider());
+  final settingsProvider = SettingsProvider();
+  await settingsProvider.loadSettings();
+  runApp(VoiceChatAppProvider(settingsProvider: settingsProvider));
 }
 
 class VoiceChatAppProvider extends StatefulWidget {
-  const VoiceChatAppProvider({super.key});
+  final SettingsProvider settingsProvider;
+
+  const VoiceChatAppProvider({super.key, required this.settingsProvider});
 
   @override
   State<VoiceChatAppProvider> createState() => _VoiceChatAppProviderState();
@@ -58,9 +62,7 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => SettingsProvider()..loadSettings(),
-        ),
+        ChangeNotifierProvider.value(value: widget.settingsProvider),
         ChangeNotifierProvider(
           create: (_) => ProjectProvider(repository: _projectRepository)..loadProjects(),
         ),

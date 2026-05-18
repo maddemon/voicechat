@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'app_scaffold.dart';
+import 'screens/chat_list_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/settings_screen.dart';
@@ -34,6 +35,12 @@ class VoiceChatApp extends StatelessWidget {
             path: '/chat',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: ChatScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/chats',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: ChatListScreen(),
             ),
           ),
           GoRoute(
