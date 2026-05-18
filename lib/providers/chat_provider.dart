@@ -31,6 +31,15 @@ class ChatProvider extends ChangeNotifier {
   Future<Chat?> getChat(String chatId) => _repository.getChat(chatId);
   Future<List<Chat>> getRecentChats(int limit) => _repository.getRecentChats(limit);
 
+  Future<bool> isChatEmpty(String chatId) async {
+    try {
+      final messages = await _repository.getHistory(chatId);
+      return messages.isEmpty;
+    } catch (e) {
+      return false;
+    }
+  }
+
   void updateApiKey(String apiKey) {
     _repository.setApiKey(apiKey);
   }

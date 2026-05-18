@@ -205,9 +205,27 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _handleNewChat() async {
     final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
+
+    // 如果当前已是空聊天，直接使用
     if (chatProvider.currentChat != null && chatProvider.messages.isEmpty) {
       return;
     }
+
+    // 优先复用已有的未使用空聊天
+    // 检查是否有其他未使用的空聊天
+    for (final chat in chatProvider.chats) {
+      if (chat.id != chatProvider.currentChat?.id) {
+        final isEmpty = await chatProvider.isChatEmpty(chat.id);
+        if (isEmpty) {
+          await chatProvider.switchChat(chat);
+          _chatController.setMessages([]);
+          _focusNode.requestFocus();
+          return;
+        }
+      }
+    }
+
+    // 没有空聊天才创建新的
     await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
     _chatController.setMessages([]);
     _focusNode.requestFocus();

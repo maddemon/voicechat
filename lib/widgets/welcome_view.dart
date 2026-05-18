@@ -39,23 +39,35 @@ class WelcomeView extends StatelessWidget {
             fontWeight: FontWeight.bold,
           )),
           const SizedBox(height: 12),
-          ActionCard(
-            icon: Icons.chat_bubble_outline,
-            title: '新对话',
-            subtitle: '开始一个新的对话',
-            onTap: onNewChat,
-          ),
-          ActionCard(
-            icon: Icons.folder_open,
-            title: '新主题',
-            subtitle: '创建一个定制主题',
-            onTap: () => showCreateProjectDialog(context),
-          ),
-          ActionCard(
-            icon: Icons.settings,
-            title: '设置',
-            subtitle: '配置 API 和参数',
-            onTap: () => context.go('/settings'),
+          Row(
+            children: [
+              Expanded(
+                child: ActionCard(
+                  icon: Icons.chat_bubble_outline,
+                  title: '新对话',
+                  subtitle: '开始一个新的对话',
+                  onTap: onNewChat,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ActionCard(
+                  icon: Icons.folder_open,
+                  title: '新主题',
+                  subtitle: '创建一个定制主题',
+                  onTap: () => showCreateProjectDialog(context),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ActionCard(
+                  icon: Icons.settings,
+                  title: '设置',
+                  subtitle: '配置 API 和参数',
+                  onTap: () => context.go('/settings'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           if (recentProjectsLimited.isNotEmpty) ...[

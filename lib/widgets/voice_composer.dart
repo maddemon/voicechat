@@ -36,6 +36,8 @@ class _VoiceComposerState extends State<VoiceComposer>
   final int _maxLines = 5;
   final int _defaultLines = 1;
   bool _isMaximized = false;
+  // 默认语音模式
+  bool _isVoiceMode = true;
 
   @override
   void initState() {
@@ -60,6 +62,8 @@ class _VoiceComposerState extends State<VoiceComposer>
         if (_isMaximized) {
           _isMaximized = false;
         }
+        // 发送后切回语音模式
+        _isVoiceMode = true;
       });
     }
   }
@@ -121,6 +125,19 @@ class _VoiceComposerState extends State<VoiceComposer>
   void _toggleMaximize() {
     setState(() {
       _isMaximized = !_isMaximized;
+    });
+  }
+
+  void _toggleInputMode() {
+    setState(() {
+      _isVoiceMode = !_isVoiceMode;
+      if (!_isVoiceMode) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.focusNode.requestFocus();
+        });
+      } else {
+        widget.focusNode.unfocus();
+      }
     });
   }
 
@@ -209,7 +226,6 @@ class _VoiceComposerState extends State<VoiceComposer>
 
     final theme = Theme.of(context);
     final borderColor = theme.colorScheme.outlineVariant;
-    final backgroundColor = theme.colorScheme.surfaceContainerHighest;
 
     return Container(
       padding: EdgeInsets.only(
@@ -229,69 +245,137 @@ class _VoiceComposerState extends State<VoiceComposer>
                 constraints: const BoxConstraints(),
               ),
             ),
-          ClipRRect(
+
+          // 语音模式：整个输入框是按钮形态，显示"按住说话"
+          if (_isVoiceMode)
+            _buildVoiceButton(theme, borderColor)
+          else
+            // 文字模式：正常输入框布局
+            _buildTextInput(theme, borderColor),
+
+          // 右侧功能按钮（发送、加号）
+          if (!_isVoiceMode)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    widget.isStreaming ? Icons.stop_circle : Icons.send,
+                    color: widget.isStreaming
+                        ? Colors.red
+                        : theme.colorScheme.primary,
+                  ),
+                  onPressed: widget.isStreaming
+                      ? widget.onStop
+                      : () => _handleSubmitted(widget.textController.text),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: _showPlusMenu,
+                  padding: const EdgeInsets.all(8),
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 语音模式按钮：左侧键盘图标 + "按住说话"文字
+  Widget _buildVoiceButton(ThemeData theme, Color borderColor) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: GestureDetector(
+        onLongPressStart: (_) => widget.onVoiceStart(),
+        onLongPressMoveUpdate: (details) {
+          final recordingProvider = context.read<RecordingProvider>();
+          final offset = details.localPosition.dy;
+          recordingProvider.setCancelling(offset < -80.0);
+        },
+        onLongPressEnd: (_) {
+          final recordingProvider = context.read<RecordingProvider>();
+          if (recordingProvider.isCancelling) {
+            recordingProvider.cancelRecording();
+          } else {
+            widget.onVoiceEnd();
+          }
+          recordingProvider.setCancelling(false);
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            border: Border.all(color: borderColor, width: 1),
             borderRadius: BorderRadius.circular(24),
-            child: Container(
-              decoration: BoxDecoration(
-                color: backgroundColor,
-                border: Border.all(color: borderColor, width: 1),
-                borderRadius: BorderRadius.circular(24),
+          ),
+          height: 48,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.keyboard_alt_outlined),
+                onPressed: _toggleInputMode,
+                tooltip: '切换到文字输入',
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(),
               ),
-              padding: const EdgeInsets.only(left: 4.0, right: 8.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: IconButton(
-                      icon: const Icon(Icons.mic),
-                      onPressed: widget.onVoiceStart,
-                      tooltip: '按住说话',
-                      padding: const EdgeInsets.all(8),
-                      constraints: const BoxConstraints(),
-                    ),
+              Expanded(
+                child: Text(
+                  '按住说话',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
-                  Expanded(
-                    child: _AnimatedTextField(
-                      textController: widget.textController,
-                      focusNode: widget.focusNode,
-                      isMaximized: _isMaximized,
-                      maxLines: _maxLines,
-                      defaultLines: _defaultLines,
-                      onSubmitted: _handleSubmitted,
-                      onTextChanged: () {},
-                      needsMaximize: _maxLines > _defaultLines,
-                      toggleMaximize: _toggleMaximize,
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: IconButton(
-                      icon: Icon(
-                        widget.isStreaming ? Icons.stop_circle : Icons.send,
-                        color: widget.isStreaming
-                            ? Colors.red
-                            : theme.colorScheme.primary,
-                      ),
-                      onPressed: widget.isStreaming
-                          ? widget.onStop
-                          : () => _handleSubmitted(widget.textController.text),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: _showPlusMenu,
-                      padding: const EdgeInsets.all(8),
-                      constraints: const BoxConstraints(),
-                    ),
-                  ),
-                ],
+                ),
+              ),
+              const SizedBox(width: 48), // 右侧留空保持对称
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 文字模式：左侧麦克风图标 + 文本输入框
+  Widget _buildTextInput(ThemeData theme, Color borderColor) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(color: borderColor, width: 1),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        padding: const EdgeInsets.only(left: 4.0, right: 8.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: IconButton(
+                icon: const Icon(Icons.mic_outlined),
+                onPressed: _toggleInputMode,
+                tooltip: '切换到语音输入',
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: _AnimatedTextField(
+                textController: widget.textController,
+                focusNode: widget.focusNode,
+                isMaximized: _isMaximized,
+                maxLines: _maxLines,
+                defaultLines: _defaultLines,
+                onSubmitted: _handleSubmitted,
+                onTextChanged: () {},
+                needsMaximize: _maxLines > _defaultLines,
+                toggleMaximize: _toggleMaximize,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -390,10 +474,10 @@ class _AnimatedTextFieldState extends State<_AnimatedTextField> {
         TextField(
           controller: widget.textController,
           focusNode: widget.focusNode,
-          decoration: const InputDecoration(
-            hintText: '按住说话或点击输入',
+          decoration: InputDecoration(
+            hintText: '输入消息...',
             border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(
+            contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 12,
             ),

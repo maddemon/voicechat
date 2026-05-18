@@ -16,32 +16,41 @@ class AppDrawer extends StatelessWidget {
     return Drawer(
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20.0,
-                  backgroundColor: colorScheme.primary,
-                  child: Icon(
-                    Icons.headset_mic,
-                    color: colorScheme.onPrimary,
-                    size: 20.0,
+          GestureDetector(
+            onTap: () {
+              final chatProvider = context.read<ChatProvider>();
+              final projectProvider = context.read<ProjectProvider>();
+              chatProvider.clearCurrentChat();
+              projectProvider.clearCurrentProject();
+              Navigator.pop(context);
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20.0,
+                    backgroundColor: colorScheme.primary,
+                    child: Icon(
+                      Icons.headset_mic,
+                      color: colorScheme.onPrimary,
+                      size: 20.0,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12.0),
-                Text(
-                  '心旅',
-                  style: TextStyle(
-                    color: colorScheme.onPrimaryContainer,
-                    fontSize: 18.0,
-                    fontWeight: FontWeight.bold,
+                  const SizedBox(width: 12.0),
+                  Text(
+                    '心旅',
+                    style: TextStyle(
+                      color: colorScheme.onPrimaryContainer,
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -55,8 +64,90 @@ class AppDrawer extends StatelessWidget {
                 return ListView(
                   padding: EdgeInsets.zero,
                   children: [
+                    // Projects 区放上面
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Projects',
+                            style: TextStyle(
+                              fontSize: 12.0,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.outline,
+                            ),
+                          ),
+                          _DrawerMenuItem(
+                            icon: Icons.add,
+                            title: '新建',
+                            isCompact: true,
+                            onTap: () {
+                              Navigator.pop(context);
+                              showCreateProjectDialog(context);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (projects.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0, vertical: 8.0),
+                        child: Text(
+                          '暂无 Project',
+                          style: TextStyle(
+                            fontSize: 13.0,
+                            color: colorScheme.outline.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      )
+                    else
+                      ...projects.take(maxDisplay).map((project) {
+                        final isCurrent = projectProvider.currentProject?.id == project.id;
+                        return _DrawerMenuItem(
+                          icon: Icons.folder_open,
+                          title: project.name,
+                          isSelected: isCurrent,
+                          onTap: () {
+                            if (isCurrent) {
+                              projectProvider.clearCurrentProject();
+                              chatProvider.loadChats(null);
+                              chatProvider.clearCurrentChat();
+                            } else {
+                              projectProvider.setCurrentProject(project);
+                              chatProvider.loadChats(project.id);
+                              chatProvider.clearCurrentChat();
+                            }
+                            Navigator.pop(context);
+                          },
+                        );
+                      }),
+
+                    if (projects.length > maxDisplay)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: TextButton(
+                          onPressed: () {
+                            context.go('/projects');
+                            Navigator.pop(context);
+                          },
+                          child: Text(
+                            '查看更多 Projects (${projects.length})',
+                            style: TextStyle(
+                              fontSize: 13.0,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    const Divider(),
+
+                    // 聊天记录区放下面
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
                       child: Text(
                         '聊天记录',
                         style: TextStyle(
@@ -111,81 +202,6 @@ class AppDrawer extends StatelessWidget {
                           ),
                         ),
                     ],
-
-                    const Divider(),
-
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
-                      child: Text(
-                        'Projects',
-                        style: TextStyle(
-                          fontSize: 12.0,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.outline,
-                        ),
-                      ),
-                    ),
-
-                    _DrawerMenuItem(
-                      icon: Icons.add,
-                      title: '新建 Project',
-                      onTap: () {
-                        Navigator.pop(context);
-                        showCreateProjectDialog(context);
-                      },
-                    ),
-
-                    if (projects.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0, vertical: 8.0),
-                        child: Text(
-                          '暂无 Project',
-                          style: TextStyle(
-                            fontSize: 13.0,
-                            color: colorScheme.outline.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      )
-                    else
-                      ...projects.take(maxDisplay).map((project) {
-                        final isCurrent = projectProvider.currentProject?.id == project.id;
-                        return _DrawerMenuItem(
-                          icon: Icons.folder_open,
-                          title: project.name,
-                          isSelected: isCurrent,
-                          onTap: () {
-                            if (isCurrent) {
-                              projectProvider.clearCurrentProject();
-                              chatProvider.loadChats(null);
-                              chatProvider.clearCurrentChat();
-                            } else {
-                              projectProvider.setCurrentProject(project);
-                              chatProvider.loadChats(project.id);
-                              chatProvider.clearCurrentChat();
-                            }
-                            Navigator.pop(context);
-                          },
-                        );
-                      }),
-
-                    if (projects.length > maxDisplay)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: TextButton(
-                          onPressed: () {
-                            context.go('/projects');
-                            Navigator.pop(context);
-                          },
-                          child: Text(
-                            '查看更多 Projects (${projects.length})',
-                            style: TextStyle(
-                              fontSize: 13.0,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 );
               },
@@ -217,6 +233,7 @@ class _DrawerMenuItem extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool isSelected;
+  final bool isCompact;
   final VoidCallback onTap;
 
   const _DrawerMenuItem({
@@ -224,11 +241,37 @@ class _DrawerMenuItem extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.isSelected = false,
+    this.isCompact = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (isCompact) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 4),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13.0,
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
