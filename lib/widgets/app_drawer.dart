@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
-import '../providers/settings_provider.dart';
 import '../utils/dialogs.dart';
 
 String _formatChatDate(DateTime date) {
@@ -28,43 +27,30 @@ class AppDrawer extends StatelessWidget {
     return Drawer(
       child: Column(
         children: [
-          DrawerHeader(
+          Container(
+            padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Row(
               children: [
                 CircleAvatar(
-                  radius: 28.0,
+                  radius: 20.0,
                   backgroundColor: colorScheme.primary,
                   child: Icon(
                     Icons.headset_mic,
                     color: colorScheme.onPrimary,
-                    size: 28.0,
+                    size: 20.0,
                   ),
                 ),
-                const SizedBox(height: 12.0),
+                const SizedBox(width: 12.0),
                 Text(
-                  'VoiceChat',
+                  '心旅',
                   style: TextStyle(
                     color: colorScheme.onPrimaryContainer,
-                    fontSize: 20.0,
+                    fontSize: 18.0,
                     fontWeight: FontWeight.bold,
                   ),
-                ),
-                const SizedBox(height: 4.0),
-                Consumer<SettingsProvider>(
-                  builder: (context, provider, _) {
-                    return Text(
-                      provider.hasApiKey ? 'API Key 已配置' : '请配置 API Key',
-                      style: TextStyle(
-                        color: colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
-                        fontSize: 13.0,
-                      ),
-                    );
-                  },
                 ),
               ],
             ),

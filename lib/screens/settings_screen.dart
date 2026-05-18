@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -22,10 +24,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _obscureApiKey = true;
   bool _obscureXunfeiKey = true;
   bool _obscureXunfeiSecret = true;
-  bool _isSaving = false;
   double _ttsSpeed = 0.5;
   final _searchApiKeyController = TextEditingController();
   late SearchEngine _searchEngine;
+  Timer? _saveDebounce;
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _saveDebounce?.cancel();
     _apiKeyController.dispose();
     _xunfeiAppIdController.dispose();
     _xunfeiApiKeyController.dispose();
@@ -50,8 +53,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _saveAll() async {
-    setState(() => _isSaving = true);
+  void _scheduleAutoSave() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 500), () {
+      _doSave();
+    });
+  }
+
+  Future<void> _doSave() async {
     try {
       final settingsProvider = context.read<SettingsProvider>();
       final ttsProvider = context.read<TtsProvider>();
@@ -67,28 +76,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           searchApiKey: _searchApiKeyController.text.trim(),
         ),
       );
+      final currentSpeed = settingsProvider.settings.ttsSpeed;
       chatProvider.updateSearchConfig(
         settingsProvider.settings.copyWith(
           searchEngine: _searchEngine,
           searchApiKey: _searchApiKeyController.text.trim(),
         ),
       );
-      if (_ttsSpeed != settingsProvider.settings.ttsSpeed) {
+      if (_ttsSpeed != currentSpeed) {
         await ttsProvider.setSpeed(_ttsSpeed);
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('设置已保存')),
-        );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败: $e')),
+          SnackBar(content: Text('自动保存失败: $e')),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -116,24 +119,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildTtsCard(),
               const SizedBox(height: 16.0),
               _buildAboutCard(),
-              const SizedBox(height: 16.0),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _isSaving ? null : _saveAll,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 16.0,
-                          height: 16.0,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.0,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.save),
-                  label: Text(_isSaving ? '保存中...' : '保存全部设置'),
-                ),
-              ),
             ],
           ),
         ),
@@ -154,6 +139,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
                 const SizedBox(width: 8.0),
                 Text('大模型配置 (DeepSeek)', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Consumer<SettingsProvider>(
+                  builder: (context, provider, _) {
+                    final hasKey = provider.settings.deepseekApiKey.isNotEmpty;
+                    final statusColor = hasKey ? Colors.green : Colors.grey;
+                    final statusText = hasKey ? '已就绪' : '待配置';
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor.withAlpha(30),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            statusText,
+                            style: TextStyle(fontSize: 12, color: statusColor),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 8.0),
@@ -165,6 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: _apiKeyController,
               obscureText: _obscureApiKey,
+              onChanged: (_) => _scheduleAutoSave(),
               decoration: InputDecoration(
                 hintText: 'sk-xxxxxxxxxxxxxxxx',
                 border: const OutlineInputBorder(),
@@ -234,6 +253,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Icon(Icons.mic, color: theme.colorScheme.primary),
                 const SizedBox(width: 8.0),
                 Text('语音识别配置 (讯飞)', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Consumer<SettingsProvider>(
+                  builder: (context, provider, _) {
+                    final s = provider.settings;
+                    final hasCredentials = s.xunfeiAppId.isNotEmpty &&
+                        s.xunfeiApiKey.isNotEmpty &&
+                        s.xunfeiApiSecret.isNotEmpty;
+                    final statusColor = hasCredentials ? Colors.green : Colors.grey;
+                    final statusText = hasCredentials ? '已就绪' : '待配置';
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor.withAlpha(30),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            statusText,
+                            style: TextStyle(fontSize: 12, color: statusColor),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 8.0),
@@ -244,6 +299,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 12.0),
             TextField(
               controller: _xunfeiAppIdController,
+              onChanged: (_) => _scheduleAutoSave(),
               decoration: const InputDecoration(
                 labelText: 'App ID',
                 border: OutlineInputBorder(),
@@ -253,6 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: _xunfeiApiKeyController,
               obscureText: _obscureXunfeiKey,
+              onChanged: (_) => _scheduleAutoSave(),
               decoration: InputDecoration(
                 labelText: 'API Key',
                 border: const OutlineInputBorder(),
@@ -268,6 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: _xunfeiApiSecretController,
               obscureText: _obscureXunfeiSecret,
+              onChanged: (_) => _scheduleAutoSave(),
               decoration: InputDecoration(
                 labelText: 'API Secret',
                 border: const OutlineInputBorder(),
@@ -365,6 +423,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (value) {
                 if (value != null) {
                   setState(() => _searchEngine = value);
+                  _scheduleAutoSave();
                 }
               },
             ),
@@ -372,6 +431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 12.0),
               TextField(
                 controller: _searchApiKeyController,
+                onChanged: (_) => _scheduleAutoSave(),
                 decoration: const InputDecoration(
                   labelText: 'API Key',
                   border: OutlineInputBorder(),
@@ -426,12 +486,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: const Text('语速'),
               subtitle: Slider(
                 value: _ttsSpeed,
-                min: 0.25,
-                max: 0.75,
-                divisions: 10,
+                min: 0.5,
+                max: 2.0,
+                divisions: 15,
                 label: _ttsSpeed.toStringAsFixed(2),
                 onChanged: (value) {
                   setState(() => _ttsSpeed = value);
+                  _scheduleAutoSave();
                 },
               ),
               trailing: SizedBox(

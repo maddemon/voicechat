@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../domain/models/project.dart';
 import '../providers/project_provider.dart';
@@ -40,15 +41,17 @@ void showCreateProjectDialog(BuildContext context) {
           child: const Text('取消'),
         ),
         FilledButton(
-          onPressed: () {
+          onPressed: () async {
             if (nameController.text.trim().isNotEmpty) {
-              context.read<ProjectProvider>().createProject(
+              await context.read<ProjectProvider>().createProject(
                 CreateProjectInput(
                   name: nameController.text.trim(),
                   systemPrompt: promptController.text.trim(),
                 ),
               );
-              Navigator.of(context).pop();
+              if (context.mounted) {
+                context.go('/chat');
+              }
             }
           },
           child: const Text('创建'),
