@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import '../data/models/xunfei_asr_response.dart';
+
 class AsrService {
   final Dio _dio;
   String _appId;
@@ -68,11 +70,14 @@ class AsrService {
       },
     );
 
-    final data = response.data as Map<String, dynamic>;
-    if (data['code'] == 0) {
-      return data['data'] as String? ?? '';
+    if (response.data is! Map<String, dynamic>) {
+      throw Exception('ASR 响应格式异常: 期望 Map，实际为 ${response.data.runtimeType}');
+    }
+    final parsed = XunfeiAsrResponse.fromJson(response.data as Map<String, dynamic>);
+    if (parsed.isSuccess) {
+      return parsed.data ?? '';
     } else {
-      throw Exception('ASR 识别失败: ${data['message']} (code: ${data['code']})');
+      throw Exception('ASR 识别失败: ${parsed.message} (code: ${parsed.code})');
     }
   }
 }

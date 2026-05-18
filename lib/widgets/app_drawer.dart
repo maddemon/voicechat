@@ -4,18 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
 import '../utils/dialogs.dart';
-
-String _formatChatDate(DateTime date) {
-  final now = DateTime.now();
-  final diff = now.difference(date);
-
-  if (diff.inMinutes < 1) return '刚刚';
-  if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-  if (diff.inDays < 1) return '${diff.inHours} 小时前';
-  if (diff.inDays < 7) return '${diff.inDays} 天前';
-
-  return '${date.month}/${date.day}';
-}
+import '../utils/time_formatter.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
@@ -96,7 +85,7 @@ class AppDrawer extends StatelessWidget {
                         return _DrawerMenuItem(
                           icon: Icons.chat,
                           title: chat.title,
-                          subtitle: _formatChatDate(chat.updatedAt),
+                          subtitle: formatRelativeTime(chat.updatedAt),
                           isSelected: isCurrent,
                           onTap: () {
                             chatProvider.switchChat(chat);

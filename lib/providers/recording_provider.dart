@@ -82,7 +82,11 @@ class RecordingProvider extends ChangeNotifier {
     _isCancelling = false;
     _currentAmplitude = 0.0;
     if (_audioFilePath != null) {
-      File(_audioFilePath!).delete().ignore();
+      try {
+        await File(_audioFilePath!).delete();
+      } catch (_) {
+        // 临时文件删除失败可忽略
+      }
     }
     _audioFilePath = null;
     notifyListeners();
@@ -116,8 +120,4 @@ class RecordingProvider extends ChangeNotifier {
     _recorder.dispose();
     super.dispose();
   }
-}
-
-extension _FutureIgnore<T> on Future<T> {
-  void ignore() {}
 }

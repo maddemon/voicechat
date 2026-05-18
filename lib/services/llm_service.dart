@@ -19,6 +19,11 @@ class LlmService {
           receiveTimeout: const Duration(seconds: 30),
         ));
 
+  /// 更新 API Key，复用 Dio 实例避免连接泄漏
+  void updateApiKey(String apiKey) {
+    _apiKey = apiKey;
+  }
+
   LlmService copyWith({String? apiKey}) {
     return LlmService(apiKey: apiKey ?? _apiKey, baseUrl: _baseUrl);
   }
@@ -65,9 +70,16 @@ class LlmService {
           if (content != null && content.isNotEmpty) {
             yield content;
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('SSE 数据解析异常: $e, 原始数据: $data');
+        }
       }
     }
+  }
+
+  void debugPrint(String message) {
+    // ignore: avoid_print
+    print(message);
   }
 
   Future<String> chatSync({
@@ -111,6 +123,9 @@ class LlmService {
         'tools': tools,
       },
     );
+    if (response.data is! Map<String, dynamic>) {
+      throw Exception('API 返回格式异常: 期望 Map，实际为 ${response.data.runtimeType}');
+    }
     return response.data as Map<String, dynamic>;
   }
 

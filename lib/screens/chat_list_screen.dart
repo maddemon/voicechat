@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../app_scaffold.dart';
 import '../providers/chat_provider.dart';
+import '../utils/time_formatter.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -80,7 +81,7 @@ class ChatListScreen extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          _formatTime(chat.updatedAt),
+                          formatRelativeTime(chat.updatedAt),
                           style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(context).colorScheme.outline,
@@ -135,13 +136,4 @@ class ChatListScreen extends StatelessWidget {
     );
   }
 
-  static String _formatTime(DateTime time) {
-    final now = DateTime.now();
-    final diff = now.difference(time);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-    if (diff.inDays < 1) return '${diff.inHours} 小时前';
-    if (diff.inDays < 7) return '${diff.inDays} 天前';
-    return '${time.month}/${time.day}';
-  }
 }

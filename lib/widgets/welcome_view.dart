@@ -86,7 +86,7 @@ class WelcomeView extends StatelessWidget {
           const SizedBox(height: 12),
           RecentChatList(onChatTap: (chatId) async {
             final chatProvider = context.read<ChatProvider>();
-            final chat = await chatProvider.repository.getChat(chatId);
+            final chat = await chatProvider.getChat(chatId);
             if (chat != null && context.mounted) {
               await chatProvider.switchChat(chat);
               onChatSelected();

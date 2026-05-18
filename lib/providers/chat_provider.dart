@@ -27,7 +27,9 @@ class ChatProvider extends ChangeNotifier {
   ChatProvider({required ChatRepository repository})
       : _repository = repository;
 
-  ChatRepository get repository => _repository;
+  // ─── 封装方法：替代 View 层直接访问 Repository ───
+  Future<Chat?> getChat(String chatId) => _repository.getChat(chatId);
+  Future<List<Chat>> getRecentChats(int limit) => _repository.getRecentChats(limit);
 
   void updateApiKey(String apiKey) {
     _repository.setApiKey(apiKey);
@@ -132,7 +134,8 @@ class ChatProvider extends ChangeNotifier {
     _state = ChatState.streaming;
     _currentStreamingContent = '';
     _lastGeneratedTitle = '';
-    _notif (isFirstMessage) {
+    _notify();
+    if (isFirstMessage) {
       _repository.generateTitle(content.trim()).then((title) {
         _lastGeneratedTitle = title;
         _repository.updateChatTitle(chatId, title);

@@ -31,7 +31,6 @@ class VoiceComposer extends StatefulWidget {
 
 class _VoiceComposerState extends State<VoiceComposer>
     with SingleTickerProviderStateMixin {
-  final _key = GlobalKey();
   late AnimationController _waveController;
   bool _searchEnabled = false;
   final int _maxLines = 5;
@@ -45,13 +44,6 @@ class _VoiceComposerState extends State<VoiceComposer>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  @override
-  void didUpdateWidget(covariant VoiceComposer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
   @override
@@ -59,8 +51,6 @@ class _VoiceComposerState extends State<VoiceComposer>
     _waveController.dispose();
     super.dispose();
   }
-
-  void _measure() {}
 
   Future<void> _handleSubmitted(String text) async {
     if (text.trim().isNotEmpty) {
@@ -152,7 +142,6 @@ class _VoiceComposerState extends State<VoiceComposer>
 
     if (isRecording) {
       return Container(
-        key: _key,
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).padding.bottom,
         ).add(const EdgeInsets.all(8.0)),
@@ -223,7 +212,6 @@ class _VoiceComposerState extends State<VoiceComposer>
     final backgroundColor = theme.colorScheme.surfaceContainerHighest;
 
     return Container(
-      key: _key,
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom,
       ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
@@ -271,7 +259,7 @@ class _VoiceComposerState extends State<VoiceComposer>
                       maxLines: _maxLines,
                       defaultLines: _defaultLines,
                       onSubmitted: _handleSubmitted,
-                      onTextChanged: _measure,
+                      onTextChanged: () {},
                       needsMaximize: _maxLines > _defaultLines,
                       toggleMaximize: _toggleMaximize,
                     ),

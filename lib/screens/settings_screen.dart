@@ -143,32 +143,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Consumer<SettingsProvider>(
                   builder: (context, provider, _) {
                     final hasKey = provider.settings.deepseekApiKey.isNotEmpty;
-                    final statusColor = hasKey ? Colors.green : Colors.grey;
-                    final statusText = hasKey ? '已就绪' : '待配置';
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor.withAlpha(30),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            statusText,
-                            style: TextStyle(fontSize: 12, color: statusColor),
-                          ),
-                        ],
-                      ),
+                    return _StatusBadge(
+                      isReady: hasKey,
+                      readyText: '已就绪',
+                      pendingText: '待配置',
                     );
                   },
                 ),
@@ -260,32 +238,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final hasCredentials = s.xunfeiAppId.isNotEmpty &&
                         s.xunfeiApiKey.isNotEmpty &&
                         s.xunfeiApiSecret.isNotEmpty;
-                    final statusColor = hasCredentials ? Colors.green : Colors.grey;
-                    final statusText = hasCredentials ? '已就绪' : '待配置';
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor.withAlpha(30),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            statusText,
-                            style: TextStyle(fontSize: 12, color: statusColor),
-                          ),
-                        ],
-                      ),
+                    return _StatusBadge(
+                      isReady: hasCredentials,
+                      readyText: '已就绪',
+                      pendingText: '待配置',
                     );
                   },
                 ),
@@ -345,20 +301,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildSearchCard() {
     final theme = Theme.of(context);
-    final statusColor = _searchEngine == SearchEngine.duckduckgo
-        ? Colors.orange
-        : _searchApiKeyController.text.isNotEmpty
-            ? Colors.green
-            : Colors.grey;
-    final statusText = switch (_searchEngine) {
-      SearchEngine.duckduckgo => '免费，需翻墙',
-      SearchEngine.bing => _searchApiKeyController.text.isNotEmpty
-          ? 'Bing 已就绪'
-          : '待配置',
-      SearchEngine.yandex => _searchApiKeyController.text.isNotEmpty
-          ? 'Yandex 已就绪'
-          : '待配置',
-    };
 
     return Card(
       child: Padding(
@@ -372,30 +314,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: 8.0),
                 Text('联网搜索', style: theme.textTheme.titleMedium),
                 const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withAlpha(30),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        statusText,
-                        style: TextStyle(fontSize: 12, color: statusColor),
-                      ),
-                    ],
-                  ),
+                _StatusBadge(
+                  isReady: _searchEngine == SearchEngine.duckduckgo ||
+                      _searchApiKeyController.text.isNotEmpty,
+                  readyText: switch (_searchEngine) {
+                    SearchEngine.duckduckgo => '免费，需翻墙',
+                    SearchEngine.bing => 'Bing 已就绪',
+                    SearchEngine.yandex => 'Yandex 已就绪',
+                  },
+                  pendingText: '待配置',
+                  readyColor: _searchEngine == SearchEngine.duckduckgo
+                      ? Colors.orange
+                      : Colors.green,
                 ),
               ],
             ),
@@ -515,6 +445,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
         leading: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
         title: const Text('关于 VoiceChat'),
         subtitle: const Text('v0.1.0'),
+      ),
+    );
+  }
+}
+
+/// 可复用的配置状态徽章组件
+class _StatusBadge extends StatelessWidget {
+  final bool isReady;
+  final String readyText;
+  final String pendingText;
+  final Color? readyColor;
+
+  const _StatusBadge({
+    required this.isReady,
+    required this.readyText,
+    required this.pendingText,
+    this.readyColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isReady ? (readyColor ?? Colors.green) : Colors.grey;
+    final text = isReady ? readyText : pendingText;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withAlpha(30),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+        ],
       ),
     );
   }

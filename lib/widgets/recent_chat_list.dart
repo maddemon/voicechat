@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models/chat.dart' as models;
 import '../providers/chat_provider.dart';
+import '../utils/time_formatter.dart';
 
 class RecentChatList extends StatefulWidget {
   final void Function(String chatId) onChatTap;
@@ -30,7 +31,7 @@ class _RecentChatListState extends State<RecentChatList> {
     if (!_isLoading) return;
     try {
       final chatProvider = context.read<ChatProvider>();
-      final chats = await chatProvider.repository.getRecentChats(3);
+      final chats = await chatProvider.getRecentChats(3);
       if (mounted) {
         setState(() {
           _recentChats = chats;
@@ -76,7 +77,7 @@ class _RecentChatListState extends State<RecentChatList> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            _formatTime(chat.updatedAt),
+            formatRelativeTime(chat.updatedAt),
             style: TextStyle(
               fontSize: 12,
               color: Theme.of(context).colorScheme.outline,
@@ -88,13 +89,5 @@ class _RecentChatListState extends State<RecentChatList> {
     );
   }
 
-  static String _formatTime(DateTime time) {
-    final now = DateTime.now();
-    final diff = now.difference(time);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-    if (diff.inDays < 1) return '${diff.inHours} 小时前';
-    if (diff.inDays < 7) return '${diff.inDays} 天前';
-    return '${time.month}/${time.day}';
-  }
+  static String _formatTime(DateTime time) => formatRelativeTime(time);
 }

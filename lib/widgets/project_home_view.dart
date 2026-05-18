@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
+import '../utils/time_formatter.dart';
 
 class ProjectHomeView extends StatelessWidget {
   final Project project;
@@ -144,13 +145,7 @@ class ProjectHomeView extends StatelessWidget {
   }
 
   static String _formatTime(DateTime time) {
-    final now = DateTime.now();
-    final diff = now.difference(time);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-    if (diff.inDays < 1) return '${diff.inHours} 小时前';
-    if (diff.inDays < 7) return '${diff.inDays} 天前';
-    return '${time.month}/${time.day}';
+    return formatRelativeTime(time);
   }
 
   void _showEditPromptDialog(BuildContext context, Project project) {

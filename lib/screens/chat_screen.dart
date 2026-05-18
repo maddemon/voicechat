@@ -35,6 +35,9 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isStreaming = false;
   ChatState _previousState = ChatState.idle;
 
+  // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
+  static const String _streamingPlaceholderId = '_streaming_';
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +66,13 @@ class _ChatScreenState extends State<ChatScreen> {
         _loadCurrentMessages();
       }
 
+      // 流式进行中：实时更新占位消息让用户看到中间内容
+      if (_isStreaming && provider.currentStreamingContent.isNotEmpty) {
+        _updateStreamingContent(provider.currentStreamingContent);
+      }
+
       if (wasStreaming && !_isStreaming) {
+        _removeStreamingPlaceholder();
         _loadCurrentMessages();
         _speakLastAssistantMessage(provider);
       }
@@ -202,6 +211,36 @@ class _ChatScreenState extends State<ChatScreen> {
     await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
     _chatController.setMessages([]);
     _focusNode.requestFocus();
+  }
+
+  /// 更新流式占位消息内容
+  void _updateStreamingContent(String content) {
+    final msgs = List<ChatMessage>.from(_chatController.messages);
+    final idx = msgs.indexWhere((m) => m.id == _streamingPlaceholderId);
+    if (idx >= 0) {
+      msgs[idx] = TextMessage(
+        id: _streamingPlaceholderId,
+        authorId: _agent.id,
+        createdAt: DateTime.now().toUtc(),
+        text: content,
+      );
+    } else {
+      msgs.add(TextMessage(
+        id: _streamingPlaceholderId,
+        authorId: _agent.id,
+        createdAt: DateTime.now().toUtc(),
+        text: content,
+      ));
+    }
+    _chatController.setMessages(msgs);
+    _scrollToBottom();
+  }
+
+  /// 流式完成后移除占位消息
+  void _removeStreamingPlaceholder() {
+    final msgs = List<ChatMessage>.from(_chatController.messages);
+    msgs.removeWhere((m) => m.id == _streamingPlaceholderId);
+    _chatController.setMessages(msgs);
   }
 
   @override

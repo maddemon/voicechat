@@ -16,7 +16,10 @@ class SearchService {
     SearchEngine engine = SearchEngine.duckduckgo,
     String apiKey = '',
     String apiUser = '',
-  })  : _dio = dio ?? Dio(),
+  })  : _dio = dio ?? Dio(BaseOptions(
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 15),
+        )),
         _engine = engine,
         _apiKey = apiKey,
         _apiUser = apiUser;

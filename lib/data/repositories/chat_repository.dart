@@ -38,7 +38,13 @@ class ChatRepository {
   void setApiKey(String apiKey) {
     if (_apiKey == apiKey) return;
     _apiKey = apiKey;
-    _llmService = apiKey.isNotEmpty ? LlmService(apiKey: apiKey) : null;
+    if (_llmService != null && apiKey.isNotEmpty) {
+      _llmService!.updateApiKey(apiKey);
+    } else if (apiKey.isNotEmpty) {
+      _llmService = LlmService(apiKey: apiKey);
+    } else {
+      _llmService = null;
+    }
   }
 
   void updateSearchConfig({
