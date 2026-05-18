@@ -169,24 +169,44 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final projectProvider = context.read<ProjectProvider>();
     final settingsProvider = context.read<SettingsProvider>();
+    final chatProvider = context.read<ChatProvider>();
 
     if (!settingsProvider.hasApiKey) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请先在设置中配置 API Key')),
       );
       return;
     }
 
-    context.read<ChatProvider>().updateApiKey(settingsProvider.apiKey);
+    chatProvider.updateApiKey(settingsProvider.apiKey);
 
-    await context.read<ChatProvider>().sendAudioMessage(
-          project: projectProvider.currentProject,
-          audioPath: audioPath,
-          xunfeiAppId: settingsProvider.settings.xunfeiAppId,
-          xunfeiApiKey: settingsProvider.settings.xunfeiApiKey,
-          xunfeiApiSecret: settingsProvider.settings.xunfeiApiSecret,
-        );
+    // 乐观 UI：先插入语音识别中的占位消息
+    final pendingId = 'pending_voice_${DateTime.now().millisecondsSinceEpoch}';
+    await _chatController.insertMessage(
+      TextMessage(
+        id: pendingId,
+        authorId: _currentUser.id,
+        createdAt: DateTime.now().toUtc(),
+        text: '🎙️ 语音识别中…',
+      ),
+    );
+    _scrollToBottom();
+
+    await chatProvider.sendAudioMessage(
+      project: projectProvider.currentProject,
+      audioPath: audioPath,
+      xunfeiAppId: settingsProvider.settings.xunfeiAppId,
+      xunfeiApiKey: settingsProvider.settings.xunfeiApiKey,
+      xunfeiApiSecret: settingsProvider.settings.xunfeiApiSecret,
+    );
     if (!mounted) return;
+
+    // 移除语音识别占位消息，由 _loadCurrentMessages 替换为真实消息
+    final msgs = _chatController.messages.toList();
+    msgs.removeWhere((m) => m.id == pendingId);
+    _chatController.setMessages(msgs);
+
     _loadCurrentMessages();
   }
 
@@ -447,6 +467,38 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           Consumer<ChatProvider>(
             builder: (context, chatProvider, _) {
+              if (chatProvider.state == ChatState.loading) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '语音识别中…',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
               if (chatProvider.state == ChatState.error) {
                 return Container(
                   width: double.infinity,

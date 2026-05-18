@@ -230,6 +230,11 @@ class ChatProvider extends ChangeNotifier {
       apiKey: xunfeiApiKey,
       apiSecret: xunfeiApiSecret,
     );
+
+    _state = ChatState.loading;
+    _errorMessage = '';
+    _notify();
+
     String content;
     try {
       content = await _repository.transcribeAudio(audioPath);

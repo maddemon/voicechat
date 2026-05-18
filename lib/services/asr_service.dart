@@ -240,36 +240,19 @@ class AsrService {
   }
 
   /// 发送音频数据帧
+  /// 对于已录制完成的文件，直接一次性发送（status=2），无需模拟实时流
   Future<void> _sendAudioFrames(
       WebSocketChannel channel, String audioBase64) async {
-    // 每帧发送1280字节（对应40ms音频）
-    const frameSize = 1280;
-    final audioBytes = base64Decode(audioBase64);
-    final totalFrames = (audioBytes.length / frameSize).ceil();
+    final frame = {
+      'data': {
+        'status': 2,
+        'format': 'audio/L16;rate=16000',
+        'encoding': 'raw',
+        'audio': audioBase64,
+      },
+    };
 
-    for (int i = 0; i < totalFrames; i++) {
-      final start = i * frameSize;
-      final end = (start + frameSize) > audioBytes.length
-          ? audioBytes.length
-          : (start + frameSize);
-      final frameBytes = audioBytes.sublist(start, end);
-      final frameBase64 = base64Encode(frameBytes);
-
-      final isLastFrame = (i == totalFrames - 1);
-      final frame = {
-        'data': {
-          'status': isLastFrame ? 2 : 1,
-          'format': 'audio/L16;rate=16000',
-          'encoding': 'raw',
-          'audio': frameBase64,
-        },
-      };
-
-      final jsonStr = jsonEncode(frame);
-      channel.sink.add(jsonStr);
-
-      // 等待40ms
-      await Future.delayed(const Duration(milliseconds: 40));
-    }
+    final jsonStr = jsonEncode(frame);
+    channel.sink.add(jsonStr);
   }
 }
