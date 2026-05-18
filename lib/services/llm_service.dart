@@ -4,7 +4,7 @@ import '../data/models/tool_call.dart';
 
 class LlmService {
   final Dio _dio;
-  final String _apiKey;
+  String _apiKey;
   final String _baseUrl;
 
   LlmService({

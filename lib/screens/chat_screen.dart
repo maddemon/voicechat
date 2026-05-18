@@ -215,7 +215,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// 更新流式占位消息内容
   void _updateStreamingContent(String content) {
-    final msgs = List<ChatMessage>.from(_chatController.messages);
+    final msgs = _chatController.messages.toList();
     final idx = msgs.indexWhere((m) => m.id == _streamingPlaceholderId);
     if (idx >= 0) {
       msgs[idx] = TextMessage(
@@ -238,7 +238,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// 流式完成后移除占位消息
   void _removeStreamingPlaceholder() {
-    final msgs = List<ChatMessage>.from(_chatController.messages);
+    final msgs = _chatController.messages.toList();
     msgs.removeWhere((m) => m.id == _streamingPlaceholderId);
     _chatController.setMessages(msgs);
   }

@@ -88,6 +88,4 @@ class _RecentChatListState extends State<RecentChatList> {
       }).toList(),
     );
   }
-
-  static String _formatTime(DateTime time) => formatRelativeTime(time);
 }

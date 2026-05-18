@@ -73,7 +73,7 @@ class RecordingProvider extends ChangeNotifier {
     }
   }
 
-  void cancelRecording() {
+  Future<void> cancelRecording() async {
     _stopAmplitudeMonitoring();
     if (_state == RecordingState.recording) {
       _recorder.cancel();
