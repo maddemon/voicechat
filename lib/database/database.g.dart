@@ -25,6 +25,12 @@ class $ProjectsTable extends Projects
   late final GeneratedColumn<String> systemPrompt = GeneratedColumn<String>(
       'system_prompt', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _summaryMeta =
+      const VerificationMeta('summary');
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+      'summary', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _modelMeta = const VerificationMeta('model');
   @override
   late final GeneratedColumn<String> model = GeneratedColumn<String>(
@@ -59,6 +65,7 @@ class $ProjectsTable extends Projects
         id,
         name,
         systemPrompt,
+        summary,
         model,
         temperature,
         documentsJson,
@@ -93,6 +100,10 @@ class $ProjectsTable extends Projects
               data['system_prompt']!, _systemPromptMeta));
     } else if (isInserting) {
       context.missing(_systemPromptMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(_summaryMeta,
+          summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta));
     }
     if (data.containsKey('model')) {
       context.handle(
@@ -141,6 +152,8 @@ class $ProjectsTable extends Projects
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       systemPrompt: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}system_prompt'])!,
+      summary: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}summary']),
       model: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}model'])!,
       temperature: attachedDatabase.typeMapping
@@ -164,6 +177,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
   final String id;
   final String name;
   final String systemPrompt;
+  final String? summary;
   final String model;
   final double temperature;
   final String? documentsJson;
@@ -173,6 +187,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       {required this.id,
       required this.name,
       required this.systemPrompt,
+      this.summary,
       required this.model,
       required this.temperature,
       this.documentsJson,
@@ -184,6 +199,9 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     map['system_prompt'] = Variable<String>(systemPrompt);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
     map['model'] = Variable<String>(model);
     map['temperature'] = Variable<double>(temperature);
     if (!nullToAbsent || documentsJson != null) {
@@ -199,6 +217,9 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       id: Value(id),
       name: Value(name),
       systemPrompt: Value(systemPrompt),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
       model: Value(model),
       temperature: Value(temperature),
       documentsJson: documentsJson == null && nullToAbsent
@@ -216,6 +237,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       systemPrompt: serializer.fromJson<String>(json['systemPrompt']),
+      summary: serializer.fromJson<String?>(json['summary']),
       model: serializer.fromJson<String>(json['model']),
       temperature: serializer.fromJson<double>(json['temperature']),
       documentsJson: serializer.fromJson<String?>(json['documentsJson']),
@@ -230,6 +252,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'systemPrompt': serializer.toJson<String>(systemPrompt),
+      'summary': serializer.toJson<String?>(summary),
       'model': serializer.toJson<String>(model),
       'temperature': serializer.toJson<double>(temperature),
       'documentsJson': serializer.toJson<String?>(documentsJson),
@@ -242,6 +265,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           {String? id,
           String? name,
           String? systemPrompt,
+          Value<String?> summary = const Value.absent(),
           String? model,
           double? temperature,
           Value<String?> documentsJson = const Value.absent(),
@@ -251,6 +275,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
         id: id ?? this.id,
         name: name ?? this.name,
         systemPrompt: systemPrompt ?? this.systemPrompt,
+        summary: summary.present ? summary.value : this.summary,
         model: model ?? this.model,
         temperature: temperature ?? this.temperature,
         documentsJson:
@@ -265,6 +290,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       systemPrompt: data.systemPrompt.present
           ? data.systemPrompt.value
           : this.systemPrompt,
+      summary: data.summary.present ? data.summary.value : this.summary,
       model: data.model.present ? data.model.value : this.model,
       temperature:
           data.temperature.present ? data.temperature.value : this.temperature,
@@ -282,6 +308,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('systemPrompt: $systemPrompt, ')
+          ..write('summary: $summary, ')
           ..write('model: $model, ')
           ..write('temperature: $temperature, ')
           ..write('documentsJson: $documentsJson, ')
@@ -292,8 +319,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, systemPrompt, model, temperature,
-      documentsJson, updatedAt, createdAt);
+  int get hashCode => Object.hash(id, name, systemPrompt, summary, model,
+      temperature, documentsJson, updatedAt, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -301,6 +328,7 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           other.id == this.id &&
           other.name == this.name &&
           other.systemPrompt == this.systemPrompt &&
+          other.summary == this.summary &&
           other.model == this.model &&
           other.temperature == this.temperature &&
           other.documentsJson == this.documentsJson &&
@@ -312,6 +340,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
   final Value<String> id;
   final Value<String> name;
   final Value<String> systemPrompt;
+  final Value<String?> summary;
   final Value<String> model;
   final Value<double> temperature;
   final Value<String?> documentsJson;
@@ -322,6 +351,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.systemPrompt = const Value.absent(),
+    this.summary = const Value.absent(),
     this.model = const Value.absent(),
     this.temperature = const Value.absent(),
     this.documentsJson = const Value.absent(),
@@ -333,6 +363,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     required String id,
     required String name,
     required String systemPrompt,
+    this.summary = const Value.absent(),
     required String model,
     required double temperature,
     this.documentsJson = const Value.absent(),
@@ -350,6 +381,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? systemPrompt,
+    Expression<String>? summary,
     Expression<String>? model,
     Expression<double>? temperature,
     Expression<String>? documentsJson,
@@ -361,6 +393,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (systemPrompt != null) 'system_prompt': systemPrompt,
+      if (summary != null) 'summary': summary,
       if (model != null) 'model': model,
       if (temperature != null) 'temperature': temperature,
       if (documentsJson != null) 'documents_json': documentsJson,
@@ -374,6 +407,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       {Value<String>? id,
       Value<String>? name,
       Value<String>? systemPrompt,
+      Value<String?>? summary,
       Value<String>? model,
       Value<double>? temperature,
       Value<String?>? documentsJson,
@@ -384,6 +418,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       id: id ?? this.id,
       name: name ?? this.name,
       systemPrompt: systemPrompt ?? this.systemPrompt,
+      summary: summary ?? this.summary,
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       documentsJson: documentsJson ?? this.documentsJson,
@@ -404,6 +439,9 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     }
     if (systemPrompt.present) {
       map['system_prompt'] = Variable<String>(systemPrompt.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
     }
     if (model.present) {
       map['model'] = Variable<String>(model.value);
@@ -432,6 +470,7 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('systemPrompt: $systemPrompt, ')
+          ..write('summary: $summary, ')
           ..write('model: $model, ')
           ..write('temperature: $temperature, ')
           ..write('documentsJson: $documentsJson, ')
@@ -810,6 +849,12 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
       'title', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _summaryMeta =
+      const VerificationMeta('summary');
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+      'summary', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -824,7 +869,7 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, projectId, title, createdAt, updatedAt];
+      [id, projectId, title, summary, createdAt, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -849,6 +894,10 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
           _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
     } else if (isInserting) {
       context.missing(_titleMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(_summaryMeta,
+          summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta));
     }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
@@ -877,6 +926,8 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}project_id']),
       title: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      summary: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}summary']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -894,12 +945,14 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
   final String id;
   final String? projectId;
   final String title;
+  final String? summary;
   final DateTime createdAt;
   final DateTime updatedAt;
   const ChatRow(
       {required this.id,
       this.projectId,
       required this.title,
+      this.summary,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -910,6 +963,9 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
       map['project_id'] = Variable<String>(projectId);
     }
     map['title'] = Variable<String>(title);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -922,6 +978,9 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
           ? const Value.absent()
           : Value(projectId),
       title: Value(title),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -934,6 +993,7 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
       id: serializer.fromJson<String>(json['id']),
       projectId: serializer.fromJson<String?>(json['projectId']),
       title: serializer.fromJson<String>(json['title']),
+      summary: serializer.fromJson<String?>(json['summary']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -945,6 +1005,7 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
       'id': serializer.toJson<String>(id),
       'projectId': serializer.toJson<String?>(projectId),
       'title': serializer.toJson<String>(title),
+      'summary': serializer.toJson<String?>(summary),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -954,12 +1015,14 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
           {String? id,
           Value<String?> projectId = const Value.absent(),
           String? title,
+          Value<String?> summary = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       ChatRow(
         id: id ?? this.id,
         projectId: projectId.present ? projectId.value : this.projectId,
         title: title ?? this.title,
+        summary: summary.present ? summary.value : this.summary,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -968,6 +1031,7 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
       id: data.id.present ? data.id.value : this.id,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       title: data.title.present ? data.title.value : this.title,
+      summary: data.summary.present ? data.summary.value : this.summary,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -979,6 +1043,7 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('title: $title, ')
+          ..write('summary: $summary, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -986,7 +1051,8 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, projectId, title, createdAt, updatedAt);
+  int get hashCode =>
+      Object.hash(id, projectId, title, summary, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -994,6 +1060,7 @@ class ChatRow extends DataClass implements Insertable<ChatRow> {
           other.id == this.id &&
           other.projectId == this.projectId &&
           other.title == this.title &&
+          other.summary == this.summary &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1002,6 +1069,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
   final Value<String> id;
   final Value<String?> projectId;
   final Value<String> title;
+  final Value<String?> summary;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1009,6 +1077,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
     this.id = const Value.absent(),
     this.projectId = const Value.absent(),
     this.title = const Value.absent(),
+    this.summary = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1017,6 +1086,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
     required String id,
     this.projectId = const Value.absent(),
     required String title,
+    this.summary = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -1028,6 +1098,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
     Expression<String>? id,
     Expression<String>? projectId,
     Expression<String>? title,
+    Expression<String>? summary,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -1036,6 +1107,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
       if (id != null) 'id': id,
       if (projectId != null) 'project_id': projectId,
       if (title != null) 'title': title,
+      if (summary != null) 'summary': summary,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1046,6 +1118,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
       {Value<String>? id,
       Value<String?>? projectId,
       Value<String>? title,
+      Value<String?>? summary,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
@@ -1053,6 +1126,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
       id: id ?? this.id,
       projectId: projectId ?? this.projectId,
       title: title ?? this.title,
+      summary: summary ?? this.summary,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1070,6 +1144,9 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -1089,6 +1166,7 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('title: $title, ')
+          ..write('summary: $summary, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -1115,6 +1193,7 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   required String id,
   required String name,
   required String systemPrompt,
+  Value<String?> summary,
   required String model,
   required double temperature,
   Value<String?> documentsJson,
@@ -1126,6 +1205,7 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<String> id,
   Value<String> name,
   Value<String> systemPrompt,
+  Value<String?> summary,
   Value<String> model,
   Value<double> temperature,
   Value<String?> documentsJson,
@@ -1151,6 +1231,9 @@ class $$ProjectsTableFilterComposer
 
   ColumnFilters<String> get systemPrompt => $composableBuilder(
       column: $table.systemPrompt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get model => $composableBuilder(
       column: $table.model, builder: (column) => ColumnFilters(column));
@@ -1187,6 +1270,9 @@ class $$ProjectsTableOrderingComposer
       column: $table.systemPrompt,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get model => $composableBuilder(
       column: $table.model, builder: (column) => ColumnOrderings(column));
 
@@ -1221,6 +1307,9 @@ class $$ProjectsTableAnnotationComposer
 
   GeneratedColumn<String> get systemPrompt => $composableBuilder(
       column: $table.systemPrompt, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
 
   GeneratedColumn<String> get model =>
       $composableBuilder(column: $table.model, builder: (column) => column);
@@ -1264,6 +1353,7 @@ class $$ProjectsTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String> name = const Value.absent(),
             Value<String> systemPrompt = const Value.absent(),
+            Value<String?> summary = const Value.absent(),
             Value<String> model = const Value.absent(),
             Value<double> temperature = const Value.absent(),
             Value<String?> documentsJson = const Value.absent(),
@@ -1275,6 +1365,7 @@ class $$ProjectsTableTableManager extends RootTableManager<
             id: id,
             name: name,
             systemPrompt: systemPrompt,
+            summary: summary,
             model: model,
             temperature: temperature,
             documentsJson: documentsJson,
@@ -1286,6 +1377,7 @@ class $$ProjectsTableTableManager extends RootTableManager<
             required String id,
             required String name,
             required String systemPrompt,
+            Value<String?> summary = const Value.absent(),
             required String model,
             required double temperature,
             Value<String?> documentsJson = const Value.absent(),
@@ -1297,6 +1389,7 @@ class $$ProjectsTableTableManager extends RootTableManager<
             id: id,
             name: name,
             systemPrompt: systemPrompt,
+            summary: summary,
             model: model,
             temperature: temperature,
             documentsJson: documentsJson,
@@ -1507,6 +1600,7 @@ typedef $$ChatsTableCreateCompanionBuilder = ChatsCompanion Function({
   required String id,
   Value<String?> projectId,
   required String title,
+  Value<String?> summary,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> rowid,
@@ -1515,6 +1609,7 @@ typedef $$ChatsTableUpdateCompanionBuilder = ChatsCompanion Function({
   Value<String> id,
   Value<String?> projectId,
   Value<String> title,
+  Value<String?> summary,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -1536,6 +1631,9 @@ class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
 
   ColumnFilters<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -1562,6 +1660,9 @@ class $$ChatsTableOrderingComposer
   ColumnOrderings<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -1586,6 +1687,9 @@ class $$ChatsTableAnnotationComposer
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -1620,6 +1724,7 @@ class $$ChatsTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String?> projectId = const Value.absent(),
             Value<String> title = const Value.absent(),
+            Value<String?> summary = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -1628,6 +1733,7 @@ class $$ChatsTableTableManager extends RootTableManager<
             id: id,
             projectId: projectId,
             title: title,
+            summary: summary,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -1636,6 +1742,7 @@ class $$ChatsTableTableManager extends RootTableManager<
             required String id,
             Value<String?> projectId = const Value.absent(),
             required String title,
+            Value<String?> summary = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
             Value<int> rowid = const Value.absent(),
@@ -1644,6 +1751,7 @@ class $$ChatsTableTableManager extends RootTableManager<
             id: id,
             projectId: projectId,
             title: title,
+            summary: summary,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,

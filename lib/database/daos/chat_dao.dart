@@ -54,10 +54,28 @@ class ChatDao {
     return rows.map(_toDomain).toList();
   }
 
+  Future<List<Chat>> getRecent(int limit) async {
+    final rows = await (_db.select(_db.chats)
+          ..orderBy([(t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)])
+          ..limit(limit))
+        .get();
+
+    return rows.map(_toDomain).toList();
+  }
+
   Future<void> updateTitle(String id, String title) async {
     await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
       ChatsCompanion(
         title: Value(title),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> updateSummary(String id, String summary) async {
+    await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
+      ChatsCompanion(
+        summary: Value(summary),
         updatedAt: Value(DateTime.now()),
       ),
     );
@@ -72,6 +90,7 @@ class ChatDao {
       id: row.id,
       projectId: row.projectId,
       title: row.title,
+      summary: row.summary ?? '',
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );

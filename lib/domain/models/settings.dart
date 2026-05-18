@@ -4,6 +4,12 @@ enum InteractionMode {
   smart,
 }
 
+enum SearchEngine {
+  duckduckgo,
+  bing,
+  yandex,
+}
+
 class AppSettings {
   final String deepseekApiKey;
   final String model;
@@ -14,6 +20,8 @@ class AppSettings {
   final String xunfeiAppId;
   final String xunfeiApiKey;
   final String xunfeiApiSecret;
+  final SearchEngine searchEngine;
+  final String searchApiKey;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -25,6 +33,8 @@ class AppSettings {
     this.xunfeiAppId = '',
     this.xunfeiApiKey = '',
     this.xunfeiApiSecret = '',
+    this.searchEngine = SearchEngine.duckduckgo,
+    this.searchApiKey = '',
   });
 
   AppSettings copyWith({
@@ -37,6 +47,8 @@ class AppSettings {
     String? xunfeiAppId,
     String? xunfeiApiKey,
     String? xunfeiApiSecret,
+    SearchEngine? searchEngine,
+    String? searchApiKey,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -48,6 +60,8 @@ class AppSettings {
       xunfeiAppId: xunfeiAppId ?? this.xunfeiAppId,
       xunfeiApiKey: xunfeiApiKey ?? this.xunfeiApiKey,
       xunfeiApiSecret: xunfeiApiSecret ?? this.xunfeiApiSecret,
+      searchEngine: searchEngine ?? this.searchEngine,
+      searchApiKey: searchApiKey ?? this.searchApiKey,
     );
   }
 
@@ -62,6 +76,8 @@ class AppSettings {
       'xunfeiAppId': xunfeiAppId,
       'xunfeiApiKey': xunfeiApiKey,
       'xunfeiApiSecret': xunfeiApiSecret,
+      'searchEngine': searchEngine.name,
+      'searchApiKey': searchApiKey,
     };
   }
 
@@ -79,6 +95,11 @@ class AppSettings {
       xunfeiAppId: map['xunfeiAppId'] ?? '',
       xunfeiApiKey: map['xunfeiApiKey'] ?? '',
       xunfeiApiSecret: map['xunfeiApiSecret'] ?? '',
+      searchEngine: SearchEngine.values.firstWhere(
+        (e) => e.name == map['searchEngine'],
+        orElse: () => SearchEngine.duckduckgo,
+      ),
+      searchApiKey: map['searchApiKey'] ?? '',
     );
   }
 }

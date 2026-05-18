@@ -4,6 +4,7 @@ class Project {
   final String id;
   final String name;
   final String systemPrompt;
+  final String summary;
   final String model;
   final double temperature;
   final List<String> documents;
@@ -14,6 +15,7 @@ class Project {
     String? id,
     required this.name,
     this.systemPrompt = '',
+    this.summary = '',
     this.model = 'deepseek-chat',
     this.temperature = 0.7,
     this.documents = const [],
@@ -26,6 +28,7 @@ class Project {
   Project copyWith({
     String? name,
     String? systemPrompt,
+    String? summary,
     String? model,
     double? temperature,
     List<String>? documents,
@@ -34,6 +37,7 @@ class Project {
       id: id,
       name: name ?? this.name,
       systemPrompt: systemPrompt ?? this.systemPrompt,
+      summary: summary ?? this.summary,
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       documents: documents ?? this.documents,

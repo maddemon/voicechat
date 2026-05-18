@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../app_scaffold.dart';
+import '../domain/models/chat.dart' as models;
 import '../domain/models/message.dart' as domain;
+import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
 import '../providers/recording_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
+import '../providers/voice_chat_service_provider.dart';
+import '../utils/dialogs.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -185,6 +190,69 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatController.setMessages([]);
   }
 
+  Widget _buildWelcomeView() {
+    final theme = Theme.of(context);
+    final projectProvider = context.watch<ProjectProvider>();
+    final recentProjects = List<Project>.from(projectProvider.projects)
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final recentProjectsLimited = recentProjects.length > 3
+        ? recentProjects.sublist(0, 3)
+        : recentProjects;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('开始', style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          )),
+          const SizedBox(height: 12),
+          _ActionCard(
+            icon: Icons.chat_bubble_outline,
+            title: '新对话',
+            subtitle: '开始一个新的对话',
+            onTap: () => _handleNewChat(),
+          ),
+          _ActionCard(
+            icon: Icons.folder_open,
+            title: '新主题',
+            subtitle: '创建一个定制主题',
+            onTap: () => showCreateProjectDialog(context),
+          ),
+          _ActionCard(
+            icon: Icons.settings,
+            title: '设置',
+            subtitle: '配置 API 和参数',
+            onTap: () => context.go('/settings'),
+          ),
+          const SizedBox(height: 24),
+          Text('最近', style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          )),
+          const SizedBox(height: 12),
+          if (recentProjectsLimited.isNotEmpty)
+            ...recentProjectsLimited.map((project) => ListTile(
+              leading: const Icon(Icons.folder),
+              title: Text(project.name),
+              subtitle: const Text('主题'),
+              onTap: () {
+                context.read<ProjectProvider>().setCurrentProject(project);
+                _loadCurrentMessages();
+              },
+            )),
+          _RecentChatList(onChatTap: (chatId) async {
+            final chatProvider = context.read<ChatProvider>();
+            final chat = await chatProvider.repository.getChat(chatId);
+            if (chat != null && context.mounted) {
+              await chatProvider.switchChat(chat);
+            }
+          }),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _providerSubscription?.cancel();
@@ -228,6 +296,41 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          Consumer<VoiceChatServiceProvider>(
+            builder: (context, service, _) {
+              if (service.isBluetoothRecording) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 16,
+                  ),
+                  color: Colors.green.shade100,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Colors.green,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '蓝牙录音中...',
+                        style: TextStyle(
+                          color: Colors.green.shade800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
           Expanded(
             child: Consumer<ChatProvider>(
               builder: (context, chatProvider, _) {
@@ -297,34 +400,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           context.read<RecordingProvider>().startRecording(),
                       onVoiceEnd: _handleVoiceSend,
                     ),
-                    emptyChatListBuilder: (context) => Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.chat_bubble_outline,
-                            size: 64.0,
-                            color: theme.colorScheme.outline,
-                          ),
-                          const SizedBox(height: 16.0),
-                          Text(
-                            '开始对话吧',
-                            style: TextStyle(
-                              fontSize: 18.0,
-                              color: theme.colorScheme.outline,
-                            ),
-                          ),
-                          const SizedBox(height: 8.0),
-                          Text(
-                            '输入文字开始聊天，或长按输入框语音输入',
-                            style: TextStyle(
-                              fontSize: 14.0,
-                              color: theme.colorScheme.outline.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    emptyChatListBuilder: (context) => _buildWelcomeView(),
                   ),
                 );
               },
@@ -355,7 +431,126 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-/// Custom composer with long-press for voice input
+class _ActionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8.0),
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _RecentChatList extends StatefulWidget {
+  final void Function(String chatId) onChatTap;
+
+  const _RecentChatList({required this.onChatTap});
+
+  @override
+  State<_RecentChatList> createState() => _RecentChatListState();
+}
+
+class _RecentChatListState extends State<_RecentChatList> {
+  List<models.Chat>? _recentChats;
+  bool _isLoading = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadRecentChats();
+  }
+
+  Future<void> _loadRecentChats() async {
+    if (!_isLoading) return;
+    try {
+      final chatProvider = context.read<ChatProvider>();
+      final chats = await chatProvider.repository.getRecentChats(3);
+      if (mounted) {
+        setState(() {
+          _recentChats = chats;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16.0),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_recentChats == null || _recentChats!.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: Text(
+          '暂无最近的聊天记录',
+          style: TextStyle(color: Theme.of(context).colorScheme.outline),
+        ),
+      );
+    }
+
+    return Column(
+      children: _recentChats!.map((chat) {
+        final title = chat.title.length > 30
+            ? '${chat.title.substring(0, 30)}...'
+            : chat.title;
+        return ListTile(
+          leading: const Icon(Icons.chat),
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            _formatTime(chat.updatedAt),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+          onTap: () => widget.onChatTap(chat.id),
+        );
+      }).toList(),
+    );
+  }
+
+  static String _formatTime(DateTime time) {
+    final now = DateTime.now();
+    final diff = now.difference(time);
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
+    if (diff.inDays < 1) return '${diff.inHours} 小时前';
+    if (diff.inDays < 7) return '${diff.inDays} 天前';
+    return '${time.month}/${time.day}';
+  }
+}
+
+/// Custom composer with voice/text mode and recording visual feedback
 class _VoiceComposer extends StatefulWidget {
   final TextEditingController textController;
   final FocusNode focusNode;
@@ -379,12 +574,19 @@ class _VoiceComposer extends StatefulWidget {
   State<_VoiceComposer> createState() => _VoiceComposerState();
 }
 
-class _VoiceComposerState extends State<_VoiceComposer> {
+class _VoiceComposerState extends State<_VoiceComposer>
+    with SingleTickerProviderStateMixin {
+  bool _isVoiceMode = true;
   final _key = GlobalKey();
+  late AnimationController _waveController;
 
   @override
   void initState() {
     super.initState();
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
@@ -392,6 +594,12 @@ class _VoiceComposerState extends State<_VoiceComposer> {
   void didUpdateWidget(covariant _VoiceComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void dispose() {
+    _waveController.dispose();
+    super.dispose();
   }
 
   void _measure() {
@@ -415,6 +623,121 @@ class _VoiceComposerState extends State<_VoiceComposer> {
 
   @override
   Widget build(BuildContext context) {
+    return _isVoiceMode ? _buildVoiceMode() : _buildTextMode();
+  }
+
+  Widget _buildVoiceMode() {
+    final recordingProvider = context.watch<RecordingProvider>();
+    final isRecording = recordingProvider.isRecording;
+    final isCancelling = recordingProvider.isCancelling;
+
+    if (isRecording && !_waveController.isAnimating) {
+      _waveController.repeat();
+    } else if (!isRecording && _waveController.isAnimating) {
+      _waveController.stop();
+    }
+
+    return Container(
+      key: _key,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom,
+      ).add(const EdgeInsets.all(8.0)),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onLongPressStart: (_) => widget.onVoiceStart(),
+              onLongPressMoveUpdate: (details) {
+                final offset = details.localPosition.dy;
+                recordingProvider.setCancelling(offset < -80.0);
+              },
+              onLongPressEnd: (_) {
+                if (recordingProvider.isCancelling) {
+                  recordingProvider.cancelRecording();
+                } else {
+                  widget.onVoiceEnd();
+                }
+                recordingProvider.setCancelling(false);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 56,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  gradient: isCancelling
+                      ? LinearGradient(colors: [
+                          Colors.red.shade400,
+                          Colors.red.shade700,
+                        ])
+                      : LinearGradient(colors: [
+                          Colors.green.shade300,
+                          Colors.green.shade600,
+                        ]),
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (isRecording)
+                        _buildWaveform(recordingProvider.currentAmplitude),
+                      const SizedBox(width: 8),
+                      Icon(
+                        isCancelling ? Icons.cancel : Icons.mic,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        isCancelling ? '松手取消' : '按住说话',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.keyboard),
+            onPressed: () => setState(() => _isVoiceMode = false),
+            tooltip: '键盘输入',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWaveform(double amplitude) {
+    const barCount = 5;
+    final normalizedAmplitude = (amplitude / 1000).clamp(0.0, 1.0);
+
+    return SizedBox(
+      height: 24,
+      width: 30,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: List.generate(barCount, (index) {
+          final height = 4.0 + (normalizedAmplitude * 20.0);
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 100),
+            width: 3,
+            height: height,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.8),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildTextMode() {
     final theme = context.select(
       (ChatTheme t) => (
         bodyMedium: t.typography.bodyMedium,
@@ -423,83 +746,62 @@ class _VoiceComposerState extends State<_VoiceComposer> {
         surfaceContainerLow: t.colors.surfaceContainerLow,
       ),
     );
-    final recordingProvider = context.watch<RecordingProvider>();
 
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: ClipRect(
-        child: Container(
-          key: _key,
-          color: theme.surfaceContainerLow,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom,
-          ).add(const EdgeInsets.all(8.0)),
-          child: Row(
-            children: [
-              // Voice button - long press to record
-              GestureDetector(
-                onLongPressStart: (_) => widget.onVoiceStart(),
-                onLongPressEnd: (_) => widget.onVoiceEnd(),
-                child: Icon(
-                  recordingProvider.isRecording
-                      ? Icons.mic
-                      : Icons.mic_none,
-                  color: recordingProvider.isRecording
-                      ? Colors.red
-                      : theme.onSurface.withValues(alpha: 0.5),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Text input
-              Expanded(
-                child: TextField(
-                  controller: widget.textController,
-                  focusNode: widget.focusNode,
-                  decoration: InputDecoration(
-                    hintText: recordingProvider.isRecording
-                        ? '正在录音...'
-                        : '输入消息...',
-                    hintStyle: theme.bodyMedium.copyWith(
-                      color: theme.onSurface.withValues(alpha: 0.5),
-                    ),
-                    border: const OutlineInputBorder(
-                      borderSide: BorderSide.none,
-                      borderRadius: BorderRadius.all(Radius.circular(24)),
-                    ),
-                    filled: true,
-                    fillColor: theme.surfaceContainerHigh.withValues(alpha: 0.8),
-                    hoverColor: Colors.transparent,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                  ),
-                  style: theme.bodyMedium.copyWith(
-                    color: theme.onSurface,
-                  ),
-                  onSubmitted: _handleSubmitted,
-                  textInputAction: TextInputAction.send,
-                  minLines: 1,
-                  maxLines: 3,
-                  enabled: !recordingProvider.isRecording,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Send/Stop button
-              IconButton(
-                icon: Icon(
-                  widget.isStreaming ? Icons.stop_circle : Icons.send,
-                ),
-                color: theme.onSurface.withValues(alpha: 0.5),
-                onPressed: widget.isStreaming
-                    ? widget.onStop
-                    : () => _handleSubmitted(widget.textController.text),
-              ),
-            ],
+    return Container(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom,
+      ).add(const EdgeInsets.all(8.0)),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.mic),
+            onPressed: () => setState(() => _isVoiceMode = true),
           ),
-        ),
+          // Text input with long press to switch to voice
+          Expanded(
+            child: GestureDetector(
+              onLongPressStart: (_) {
+                setState(() => _isVoiceMode = true);
+                widget.onVoiceStart();
+              },
+              onLongPressEnd: (_) => widget.onVoiceEnd(),
+              child: TextField(
+                controller: widget.textController,
+                focusNode: widget.focusNode,
+                decoration: InputDecoration(
+                  hintText: '输入消息...',
+                  border: const OutlineInputBorder(
+                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                  ),
+                  filled: true,
+                  fillColor: theme.surfaceContainerHigh.withValues(alpha: 0.8),
+                  hoverColor: Colors.transparent,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                ),
+                style: theme.bodyMedium.copyWith(
+                  color: theme.onSurface,
+                ),
+                onSubmitted: _handleSubmitted,
+                textInputAction: TextInputAction.send,
+                minLines: 1,
+                maxLines: 3,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: Icon(
+              widget.isStreaming ? Icons.stop_circle : Icons.send,
+            ),
+            onPressed: widget.isStreaming
+                ? widget.onStop
+                : () => _handleSubmitted(widget.textController.text),
+          ),
+        ],
       ),
     );
   }

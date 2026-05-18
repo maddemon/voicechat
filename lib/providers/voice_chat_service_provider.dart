@@ -9,18 +9,31 @@ class VoiceChatServiceProvider extends ChangeNotifier {
 
   bool _isServiceRunning = false;
   bool _isButtonDown = false;
+  bool _isBluetoothRecording = false;
   StreamSubscription? _eventSubscription;
+
+  VoidCallback? onBluetoothRecordingStart;
+  VoidCallback? onBluetoothRecordingEnd;
 
   bool get isServiceRunning => _isServiceRunning;
   bool get isButtonDown => _isButtonDown;
+  bool get isBluetoothRecording => _isBluetoothRecording;
 
   void _onButtonDown() {
     _isButtonDown = true;
+    _isBluetoothRecording = true;
     notifyListeners();
+    onBluetoothRecordingStart?.call();
   }
 
   void _onButtonUp() {
     _isButtonDown = false;
+    notifyListeners();
+    onBluetoothRecordingEnd?.call();
+  }
+
+  void clearBluetoothRecording() {
+    _isBluetoothRecording = false;
     notifyListeners();
   }
 

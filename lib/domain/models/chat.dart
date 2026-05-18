@@ -4,6 +4,7 @@ class Chat {
   final String id;
   final String? projectId;
   final String title;
+  final String summary;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -11,10 +12,12 @@ class Chat {
     String? id,
     this.projectId,
     String? title,
+    String? summary,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
         title = title ?? '新对话',
+        summary = summary ?? '',
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
@@ -22,6 +25,7 @@ class Chat {
     String? id,
     String? Function()? projectId,
     String? title,
+    String? summary,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -29,6 +33,7 @@ class Chat {
       id: id ?? this.id,
       projectId: projectId != null ? projectId() : this.projectId,
       title: title ?? this.title,
+      summary: summary ?? this.summary,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

@@ -42,4 +42,8 @@ class ProjectRepository {
       await _dao.update(projectId, documents: updatedDocs);
     }
   }
+
+  Future<void> updateSummary(String id, String summary) async {
+    await _dao.updateSummary(id, summary);
+  }
 }

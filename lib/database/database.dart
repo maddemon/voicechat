@@ -21,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -50,6 +50,14 @@ class AppDatabase extends _$AppDatabase {
               [chatId, project.id],
             );
           }
+        }
+        if (from <= 2) {
+          await customStatement(
+            'ALTER TABLE chats ADD COLUMN summary TEXT DEFAULT \'\'',
+          );
+          await customStatement(
+            'ALTER TABLE projects ADD COLUMN summary TEXT DEFAULT \'\'',
+          );
         }
       },
     );

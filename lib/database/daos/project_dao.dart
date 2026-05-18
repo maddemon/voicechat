@@ -54,6 +54,7 @@ class ProjectDao {
     String id, {
     String? name,
     String? systemPrompt,
+    String? summary,
     String? model,
     double? temperature,
     List<String>? documents,
@@ -63,6 +64,7 @@ class ProjectDao {
       ProjectsCompanion(
         name: name != null ? Value(name) : const Value.absent(),
         systemPrompt: systemPrompt != null ? Value(systemPrompt) : const Value.absent(),
+        summary: summary != null ? Value(summary) : const Value.absent(),
         model: model != null ? Value(model) : const Value.absent(),
         temperature: temperature != null ? Value(temperature) : const Value.absent(),
         documentsJson: documents != null
@@ -71,6 +73,10 @@ class ProjectDao {
         updatedAt: Value(now),
       ),
     );
+  }
+
+  Future<void> updateSummary(String id, String summary) async {
+    await update(id, summary: summary);
   }
 
   Future<void> delete(String id) async {
@@ -99,6 +105,7 @@ class ProjectDao {
       id: row.id,
       name: row.name,
       systemPrompt: row.systemPrompt,
+      summary: row.summary ?? '',
       model: row.model,
       temperature: row.temperature,
       documents: documents,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../domain/models/settings.dart';
+import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 
@@ -21,6 +24,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _obscureXunfeiSecret = true;
   bool _isSaving = false;
   double _ttsSpeed = 0.5;
+  final _searchApiKeyController = TextEditingController();
+  late SearchEngine _searchEngine;
 
   @override
   void initState() {
@@ -31,6 +36,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _xunfeiApiKeyController = TextEditingController(text: settings.xunfeiApiKey);
     _xunfeiApiSecretController = TextEditingController(text: settings.xunfeiApiSecret);
     _ttsSpeed = settings.ttsSpeed;
+    _searchApiKeyController.text = settings.searchApiKey;
+    _searchEngine = settings.searchEngine;
   }
 
   @override
@@ -39,6 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _xunfeiAppIdController.dispose();
     _xunfeiApiKeyController.dispose();
     _xunfeiApiSecretController.dispose();
+    _searchApiKeyController.dispose();
     super.dispose();
   }
 
@@ -47,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final settingsProvider = context.read<SettingsProvider>();
       final ttsProvider = context.read<TtsProvider>();
+      final chatProvider = context.read<ChatProvider>();
       await settingsProvider.updateSettings(
         settingsProvider.settings.copyWith(
           deepseekApiKey: _apiKeyController.text.trim(),
@@ -54,6 +63,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           xunfeiApiKey: _xunfeiApiKeyController.text.trim(),
           xunfeiApiSecret: _xunfeiApiSecretController.text.trim(),
           ttsSpeed: _ttsSpeed,
+          searchEngine: _searchEngine,
+          searchApiKey: _searchApiKeyController.text.trim(),
+        ),
+      );
+      chatProvider.updateSearchConfig(
+        settingsProvider.settings.copyWith(
+          searchEngine: _searchEngine,
+          searchApiKey: _searchApiKeyController.text.trim(),
         ),
       );
       if (_ttsSpeed != settingsProvider.settings.ttsSpeed) {
@@ -93,6 +110,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildDeepseekCard(),
               const SizedBox(height: 16.0),
               _buildXunfeiCard(),
+              const SizedBox(height: 16.0),
+              _buildSearchCard(),
               const SizedBox(height: 16.0),
               _buildTtsCard(),
               const SizedBox(height: 16.0),
@@ -259,6 +278,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: () => setState(() => _obscureXunfeiSecret = !_obscureXunfeiSecret),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchCard() {
+    final theme = Theme.of(context);
+    final statusColor = _searchEngine == SearchEngine.duckduckgo
+        ? Colors.orange
+        : _searchApiKeyController.text.isNotEmpty
+            ? Colors.green
+            : Colors.grey;
+    final statusText = switch (_searchEngine) {
+      SearchEngine.duckduckgo => '免费，需翻墙',
+      SearchEngine.bing => _searchApiKeyController.text.isNotEmpty
+          ? 'Bing 已就绪'
+          : '待配置',
+      SearchEngine.yandex => _searchApiKeyController.text.isNotEmpty
+          ? 'Yandex 已就绪'
+          : '待配置',
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.language, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('联网搜索', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withAlpha(30),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        statusText,
+                        style: TextStyle(fontSize: 12, color: statusColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12.0),
+            DropdownButtonFormField<SearchEngine>(
+              initialValue: _searchEngine,
+              decoration: const InputDecoration(
+                labelText: '搜索引擎',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: SearchEngine.duckduckgo,
+                  child: Text('DuckDuckGo（免费）'),
+                ),
+                DropdownMenuItem(
+                  value: SearchEngine.bing,
+                  child: Text('Bing'),
+                ),
+                DropdownMenuItem(
+                  value: SearchEngine.yandex,
+                  child: Text('Yandex'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _searchEngine = value);
+                }
+              },
+            ),
+            if (_searchEngine != SearchEngine.duckduckgo) ...[
+              const SizedBox(height: 12.0),
+              TextField(
+                controller: _searchApiKeyController,
+                decoration: const InputDecoration(
+                  labelText: 'API Key',
+                  border: OutlineInputBorder(),
+                  hintText: '请输入搜索服务 API Key',
+                ),
+              ),
+            ],
+            const SizedBox(height: 12.0),
+            Text(
+              _searchEngine == SearchEngine.duckduckgo
+                  ? '已启用 DuckDuckGo 免费搜索引擎（需翻墙）'
+                  : '请配置对应搜索引擎的 API Key',
+              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
             ),
           ],
         ),

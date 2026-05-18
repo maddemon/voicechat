@@ -8,6 +8,8 @@ class Projects extends Table {
 
   TextColumn get systemPrompt => text().named('system_prompt')();
 
+  TextColumn get summary => text().named('summary').nullable()();
+
   TextColumn get model => text()();
 
   RealColumn get temperature => real()();
@@ -30,6 +32,8 @@ class Chats extends Table {
   TextColumn get projectId => text().named('project_id').nullable()();
 
   TextColumn get title => text()();
+
+  TextColumn get summary => text().named('summary').nullable()();
 
   DateTimeColumn get createdAt => dateTime().named('created_at')();
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,10 +11,15 @@ class RecordingProvider extends ChangeNotifier {
   final AudioRecorder _recorder = AudioRecorder();
   RecordingState _state = RecordingState.idle;
   String? _audioFilePath;
+  double _currentAmplitude = 0.0;
+  bool _isCancelling = false;
+  Timer? _amplitudeTimer;
 
   RecordingState get state => _state;
   String? get audioFilePath => _audioFilePath;
   bool get isRecording => _state == RecordingState.recording;
+  double get currentAmplitude => _currentAmplitude;
+  bool get isCancelling => _isCancelling;
 
   Future<bool> startRecording() async {
     if (_state == RecordingState.recording) return false;
@@ -33,6 +39,8 @@ class RecordingProvider extends ChangeNotifier {
       );
 
       _state = RecordingState.recording;
+      _isCancelling = false;
+      _startAmplitudeMonitoring();
       notifyListeners();
       return true;
     } catch (e) {
@@ -46,14 +54,19 @@ class RecordingProvider extends ChangeNotifier {
     if (_state != RecordingState.recording) return null;
 
     try {
+      _stopAmplitudeMonitoring();
       final path = await _recorder.stop();
       _state = RecordingState.idle;
+      _isCancelling = false;
+      _currentAmplitude = 0.0;
       _audioFilePath = path;
       notifyListeners();
       return path;
     } catch (e) {
       debugPrint('录音停止失败: $e');
       _state = RecordingState.idle;
+      _isCancelling = false;
+      _currentAmplitude = 0.0;
       _audioFilePath = null;
       notifyListeners();
       return null;
@@ -61,10 +74,13 @@ class RecordingProvider extends ChangeNotifier {
   }
 
   void cancelRecording() {
+    _stopAmplitudeMonitoring();
     if (_state == RecordingState.recording) {
       _recorder.cancel();
     }
     _state = RecordingState.idle;
+    _isCancelling = false;
+    _currentAmplitude = 0.0;
     if (_audioFilePath != null) {
       File(_audioFilePath!).delete().ignore();
     }
@@ -72,8 +88,31 @@ class RecordingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setCancelling(bool value) {
+    if (_isCancelling != value) {
+      _isCancelling = value;
+      notifyListeners();
+    }
+  }
+
+  void _startAmplitudeMonitoring() {
+    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (_) async {
+      try {
+        final amplitude = await _recorder.getAmplitude();
+        _currentAmplitude = amplitude.current;
+        notifyListeners();
+      } catch (_) {}
+    });
+  }
+
+  void _stopAmplitudeMonitoring() {
+    _amplitudeTimer?.cancel();
+    _amplitudeTimer = null;
+  }
+
   @override
   void dispose() {
+    _amplitudeTimer?.cancel();
     _recorder.dispose();
     super.dispose();
   }

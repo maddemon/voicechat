@@ -6,6 +6,8 @@ import '../data/repositories/chat_repository.dart';
 import '../domain/models/chat.dart';
 import '../domain/models/message.dart';
 import '../domain/models/project.dart';
+import '../domain/models/settings.dart';
+
 
 enum ChatState { idle, loading, streaming, error }
 
@@ -25,8 +27,17 @@ class ChatProvider extends ChangeNotifier {
   ChatProvider({required ChatRepository repository})
       : _repository = repository;
 
+  ChatRepository get repository => _repository;
+
   void updateApiKey(String apiKey) {
     _repository.setApiKey(apiKey);
+  }
+
+  void updateSearchConfig(AppSettings settings) {
+    _repository.updateSearchConfig(
+      searchEngine: settings.searchEngine,
+      searchApiKey: settings.searchApiKey,
+    );
   }
 
   List<ChatMessage> get messages => _messages;
@@ -128,11 +139,23 @@ class ChatProvider extends ChangeNotifier {
       final history =
           _messages.where((m) => m.id != userMessage.id).toList();
 
-      final stream = _repository.chatStream(
-        project: project ?? Project(name: 'default', systemPrompt: ''),
-        history: history,
-        userMessage: content.trim(),
-      );
+      final projectOrDefault = project ?? Project(name: 'default', systemPrompt: '');
+      final hasDocuments = projectOrDefault.documents.isNotEmpty;
+      final stream = hasDocuments
+          ? _repository.chatStreamWithTools(
+              project: projectOrDefault,
+              history: history,
+              userMessage: content.trim(),
+              chatSummary: _currentChat?.summary,
+              projectSummary: projectOrDefault.summary,
+            )
+          : _repository.chatStream(
+              project: projectOrDefault,
+              history: history,
+              userMessage: content.trim(),
+              chatSummary: _currentChat?.summary,
+              projectSummary: projectOrDefault.summary,
+            );
 
       _streamSubscription = stream.listen(
         (token) {
@@ -151,6 +174,8 @@ class ChatProvider extends ChangeNotifier {
           _currentStreamingContent = '';
           _state = ChatState.idle;
           _notify();
+
+          unawaited(_repository.updateChatSummary(chatId));
         },
         onError: (error) {
           _errorMessage = 'AI 响应出错: $error';

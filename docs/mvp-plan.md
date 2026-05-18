@@ -53,7 +53,7 @@ Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 | Phase 1 | 前台 Service + MediaSession | ✅ VoiceChatService.kt（完整前台 Service + 通知栏 + WakeLock）、VoiceChatMediaSession.kt（MediaSession KEYCODE_HEADSETHOOK 拦截）、VoiceChatEventBus.kt（事件桥接）、MainActivity.kt（MethodChannel + EventChannel）、Flutter VoiceChatServiceProvider（状态管理）|
 | Phase 2 | 蓝牙按键拦截 | ⚠️ VoiceChatMediaSession.kt（MediaSession 拦截 KEYCODE_HEADSETHOOK 已实现）、VoiceChatAccessibilityService.kt（KEYCODE_HEADSETHOOK + KEYCODE_MEDIA_PLAY_PAUSE 拦截已实现）；待完成：按键防抖（双击切换）、无障碍引导页、策略切换机制、录音串联 |
 | Phase 3 | 语音闭环 | ✅ LLM (DeepSeek SSE 流式) 完成；✅ TTS (flutter_tts 自动朗读)；✅ ASR (讯飞 API 接入链路)；✅ 录音→ASR→LLM→TTS 全链路打通。⚠️ 已修复：API Key 传递断裂 bug（SettingsProvider → ChatRepository 链路）|
-| Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen、Drawer 列表均完成。⚠️ 已修复：Settings 持久化不完整（所有字段 JSON 序列化持久化）|
+| Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen、Drawer 列表均完成。✅ 已实现多层上下文摘要体系（Chat 增量摘要 + Project 全局摘要 + 按需文档注入）。⚠️ 已修复：Settings 持久化不完整（所有字段 JSON 序列化持久化）|
 | Phase 5 | 息屏保活 | ❌ 未开始 |
 | Phase 6 | 自测打磨 | ❌ 未开始 |
 | Phase 7 | VAD 免按键模式 | ❌ 未开始 |

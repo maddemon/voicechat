@@ -33,10 +33,38 @@ List<Map<String, String>> buildContextMessages({
   required List<ChatMessage> history,
   required String currentUserMessage,
   int maxHistoryLength = 20,
+  String? chatSummary,
+  String? projectSummary,
+  List<String>? documents,
+  bool searchEnabled = false,
 }) {
   final messages = <Map<String, String>>[];
   if (systemPrompt.isNotEmpty) {
     messages.add({'role': 'system', 'content': systemPrompt});
+  }
+  if (projectSummary != null && projectSummary.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【项目进展】$projectSummary'});
+  }
+  if (chatSummary != null && chatSummary.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【本次对话背景】$chatSummary'});
+  }
+  if (documents != null && documents.isNotEmpty) {
+    final docNames = documents.map((path) {
+      final parts = path.replaceAll('\\', '/').split('/');
+      return parts.last;
+    }).join(', ');
+    messages.add({
+      'role': 'system',
+      'content': '你有以下参考文档可供查阅：$docNames。'
+          '需要详细内容时，请使用 read_document 工具读取文档全文。',
+    });
+  }
+  if (searchEnabled) {
+    messages.add({
+      'role': 'system',
+      'content': '你拥有联网搜索能力。当用户询问实时信息、最新资讯、'
+          '或你对某些内容不确定时，请使用 web_search 工具搜索互联网获取最新信息。',
+    });
   }
   final recentHistory = history.length > maxHistoryLength
       ? history.sublist(history.length - maxHistoryLength)

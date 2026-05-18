@@ -16,6 +16,7 @@ class Projects extends Table {
   TextColumn get id => text()();                          // UUID v4
   TextColumn get name => text()();                        // 项目名称
   TextColumn get systemPrompt => text().withDefault(const Constant(''))();  // 系统指令
+  TextColumn get summary => text().nullable()();          // 项目全局摘要（跨 Chat 汇总）
   TextColumn get model => text().withDefault(const Constant('deepseek-chat'))();  // 模型名称
   RealColumn get temperature => real().withDefault(const Constant(0.7))();  // 温度参数
   TextColumn get documents => text().withDefault(const Constant('[]'))();   // 文档路径列表（JSON 数组）
@@ -120,6 +121,7 @@ class Project {
   final String id;
   final String name;
   final String systemPrompt;
+  final String summary;
   final String model;
   final double temperature;
   final List<String> documents;
@@ -130,6 +132,7 @@ class Project {
     String? id,
     required this.name,
     this.systemPrompt = '',
+    this.summary = '',
     this.model = 'deepseek-chat',
     this.temperature = 0.7,
     this.documents = const [],
@@ -145,6 +148,7 @@ class Project {
       id: row.id,
       name: row.name,
       systemPrompt: row.systemPrompt,
+      summary: row.summary,
       model: row.model,
       temperature: row.temperature,
       documents: (row.documents as List).cast<String>(),
@@ -159,6 +163,7 @@ class Project {
       id: Value(id),
       name: Value(name),
       systemPrompt: Value(systemPrompt),
+      summary: Value(summary),
       model: Value(model),
       temperature: Value(temperature),
       documents: Value(documents),
@@ -170,6 +175,7 @@ class Project {
   Project copyWith({
     String? name,
     String? systemPrompt,
+    String? summary,
     String? model,
     double? temperature,
     List<String>? documents,
@@ -178,6 +184,7 @@ class Project {
       id: id,
       name: name ?? this.name,
       systemPrompt: systemPrompt ?? this.systemPrompt,
+      summary: summary ?? this.summary,
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       documents: documents ?? this.documents,
@@ -266,10 +273,20 @@ class ChatMessage {
 }
 
 /// 构建 LLM 上下文消息列表
+/// 组装 5 层上下文：
+///   1. systemPrompt（写作风格/规则）
+///   2. projectSummary（跨 Chat 全局摘要）
+///   3. chatSummary（当前 Chat 增量摘要）
+///   4. 参考文档（按需注入）
+///   5. 最近历史消息 + 当前提问
 List<Map<String, String>> buildContextMessages({
   required String systemPrompt,
   required List<ChatMessage> history,
   required String currentUserMessage,
+  int maxHistoryLength = 20,
+  String? chatSummary,       // 当前会话摘要（方案C 增量摘要）
+  String? projectSummary,    // 项目全局摘要
+  List<String>? documents,   // 参考文档
 }) {
   final messages = <Map<String, String>>[];
 
@@ -278,15 +295,32 @@ List<Map<String, String>> buildContextMessages({
     messages.add({'role': 'system', 'content': systemPrompt});
   }
 
-  // 2. 历史消息（最近 20 条，节省 Token）
-  final recentHistory = history.length > 20
-      ? history.sublist(history.length - 20)
+  // 2. 项目全局摘要
+  if (projectSummary != null && projectSummary.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【项目进展】$projectSummary'});
+  }
+
+  // 3. 当前会话摘要
+  if (chatSummary != null && chatSummary.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【本次对话背景】$chatSummary'});
+  }
+
+  // 4. 参考文档
+  if (documents != null && documents.isNotEmpty) {
+    for (final doc in documents) {
+      messages.add({'role': 'system', 'content': '【参考文档】$doc'});
+    }
+  }
+
+  // 5. 历史消息（最近 20 条，节省 Token）
+  final recentHistory = history.length > maxHistoryLength
+      ? history.sublist(history.length - maxHistoryLength)
       : history;
   for (final msg in recentHistory) {
     messages.add(msg.toLLMMessage());
   }
 
-  // 3. 当前用户消息
+  // 6. 当前用户消息
   messages.add({'role': 'user', 'content': currentUserMessage});
 
   return messages;
