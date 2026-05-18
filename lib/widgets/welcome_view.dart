@@ -45,8 +45,8 @@ class WelcomeView extends StatelessWidget {
                 child: ActionCard(
                   icon: Icons.chat_bubble_outline,
                   title: '新对话',
-                  subtitle: '开始一个新的对话',
                   onTap: onNewChat,
+                  vertical: true,
                 ),
               ),
               const SizedBox(width: 12),
@@ -54,8 +54,8 @@ class WelcomeView extends StatelessWidget {
                 child: ActionCard(
                   icon: Icons.folder_open,
                   title: '新主题',
-                  subtitle: '创建一个定制主题',
                   onTap: () => showCreateProjectDialog(context),
+                  vertical: true,
                 ),
               ),
               const SizedBox(width: 12),
@@ -63,8 +63,8 @@ class WelcomeView extends StatelessWidget {
                 child: ActionCard(
                   icon: Icons.settings,
                   title: '设置',
-                  subtitle: '配置 API 和参数',
                   onTap: () => context.go('/settings'),
+                  vertical: true,
                 ),
               ),
             ],

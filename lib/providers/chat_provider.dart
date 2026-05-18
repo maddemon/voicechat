@@ -235,10 +235,15 @@ class ChatProvider extends ChangeNotifier {
       content = await _repository.transcribeAudio(audioPath);
     } catch (e, stackTrace) {
       _errorMessage = ErrorHandler.handleError(e, stackTrace);
-      content = '';
+      _state = ChatState.error;
+      _notify();
+      return;
     }
     if (content.isEmpty) {
-      content = '[语音消息]';
+      _errorMessage = '未能识别到语音内容，请重试';
+      _state = ChatState.error;
+      _notify();
+      return;
     }
     await sendMessage(project: project, content: content, audioPath: audioPath);
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
 enum RecordingState { idle, recording }
@@ -14,6 +15,7 @@ class RecordingProvider extends ChangeNotifier {
   double _currentAmplitude = 0.0;
   bool _isCancelling = false;
   Timer? _amplitudeTimer;
+  bool _isStarting = false; // 跟踪录音启动状态，防止异步权限请求期间状态不一致
 
   RecordingState get state => _state;
   String? get audioFilePath => _audioFilePath;
@@ -22,9 +24,35 @@ class RecordingProvider extends ChangeNotifier {
   bool get isCancelling => _isCancelling;
 
   Future<bool> startRecording() async {
-    if (_state == RecordingState.recording) return false;
+    if (_state == RecordingState.recording || _isStarting) return false;
+
+    _isStarting = true;
 
     try {
+      // 检查并请求麦克风权限
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        final status = await Permission.microphone.status;
+        if (!status.isGranted) {
+          final result = await Permission.microphone.request();
+          // 检查启动是否被取消（用户可能在权限请求期间松手）
+          if (!_isStarting) {
+            debugPrint('录音启动被取消（权限请求期间）');
+            return false;
+          }
+          if (!result.isGranted) {
+            debugPrint('麦克风权限未授予');
+            _isStarting = false;
+            return false;
+          }
+        }
+      }
+
+      // 再次检查启动是否被取消
+      if (!_isStarting) {
+        debugPrint('录音启动被取消');
+        return false;
+      }
+
       final dir = await getTemporaryDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       _audioFilePath = '${dir.path}/recording_$timestamp.wav';
@@ -41,16 +69,21 @@ class RecordingProvider extends ChangeNotifier {
       _state = RecordingState.recording;
       _isCancelling = false;
       _startAmplitudeMonitoring();
+      _isStarting = false;
       notifyListeners();
       return true;
     } catch (e) {
       debugPrint('录音启动失败: $e');
+      _state = RecordingState.idle;
       _audioFilePath = null;
+      _isStarting = false;
+      notifyListeners();
       return false;
     }
   }
 
   Future<String?> stopRecording() async {
+    _isStarting = false; // 取消任何待处理的启动
     if (_state != RecordingState.recording) return null;
 
     try {
@@ -74,6 +107,7 @@ class RecordingProvider extends ChangeNotifier {
   }
 
   Future<void> cancelRecording() async {
+    _isStarting = false; // 取消任何待处理的启动
     _stopAmplitudeMonitoring();
     if (_state == RecordingState.recording) {
       _recorder.cancel();

@@ -28,8 +28,10 @@ dependencies:
   crypto: ^3.0.0
   flutter_tts: ^4.0.0
   record: ^6.2.0
+  permission_handler: ^11.3.0
   html: ^0.15.0
   xml: ^7.0.1
+  web_socket_channel: ^3.0.0
 
 dev_dependencies:
   flutter_test:

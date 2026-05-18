@@ -143,7 +143,34 @@ class _VoiceComposerState extends State<VoiceComposer>
 
   @override
   Widget build(BuildContext context) {
-    return _buildNormalMode();
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPressStart: (_isVoiceMode && !widget.isStreaming)
+          ? (_) => widget.onVoiceStart()
+          : null,
+      onLongPressMoveUpdate: (_isVoiceMode && !widget.isStreaming)
+          ? (details) {
+              final recordingProvider = context.read<RecordingProvider>();
+              if (recordingProvider.isRecording) {
+                final offset = details.localPosition.dy;
+                recordingProvider.setCancelling(offset < -80.0);
+              }
+            }
+          : null,
+      onLongPressEnd: (_isVoiceMode && !widget.isStreaming)
+          ? (_) {
+              final recordingProvider = context.read<RecordingProvider>();
+              if (!recordingProvider.isRecording) return;
+              if (recordingProvider.isCancelling) {
+                recordingProvider.cancelRecording();
+              } else {
+                widget.onVoiceEnd();
+              }
+              recordingProvider.setCancelling(false);
+            }
+          : null,
+      child: _buildNormalMode(),
+    );
   }
 
   Widget _buildNormalMode() {
@@ -157,126 +184,122 @@ class _VoiceComposerState extends State<VoiceComposer>
       _waveController.stop();
     }
 
-    if (isRecording) {
-      return Container(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).padding.bottom,
-        ).add(const EdgeInsets.all(8.0)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildWaveform(recordingProvider.currentAmplitude),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onLongPressStart: (_) => widget.onVoiceStart(),
-              onLongPressMoveUpdate: (details) {
-                final offset = details.localPosition.dy;
-                recordingProvider.setCancelling(offset < -80.0);
-              },
-              onLongPressEnd: (_) {
-                if (recordingProvider.isCancelling) {
-                  recordingProvider.cancelRecording();
-                } else {
-                  widget.onVoiceEnd();
-                }
-                recordingProvider.setCancelling(false);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                height: 56,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  gradient: isCancelling
-                      ? LinearGradient(colors: [
-                          Colors.red.shade400,
-                          Colors.red.shade700,
-                        ])
-                      : LinearGradient(colors: [
-                          Colors.green.shade300,
-                          Colors.green.shade600,
-                        ]),
-                ),
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        isCancelling ? Icons.cancel : Icons.mic,
-                        color: Colors.white,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        isCancelling ? '松手取消' : '松开发送，上滑取消',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     final theme = Theme.of(context);
     final borderColor = theme.colorScheme.outlineVariant;
 
+    // 使用 Stack + Opacity + IgnorePointer 保持 widget 树结构稳定，
+    // 避免 GestureDetector 的 child 变化导致手势识别器被重置
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom,
       ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          if (_isMaximized)
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                icon: const Icon(Icons.close_fullscreen, size: 20),
-                onPressed: _toggleMaximize,
-                tooltip: '收起',
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
+          // 层级 1: 语音模式 - 空闲
+          Opacity(
+            opacity: (!isRecording && _isVoiceMode) ? 1.0 : 0.0,
+            child: IgnorePointer(
+              ignoring: isRecording || !_isVoiceMode,
+              child: _buildVoiceButton(theme, borderColor),
+            ),
+          ),
+          // 层级 2: 文字模式 - 空闲
+          Opacity(
+            opacity: (!isRecording && !_isVoiceMode) ? 1.0 : 0.0,
+            child: IgnorePointer(
+              ignoring: isRecording || _isVoiceMode,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isMaximized)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        icon: const Icon(Icons.close_fullscreen, size: 20),
+                        onPressed: _toggleMaximize,
+                        tooltip: '收起',
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                  _buildTextInput(theme, borderColor),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          widget.isStreaming ? Icons.stop_circle : Icons.send,
+                          color: widget.isStreaming
+                              ? Colors.red
+                              : theme.colorScheme.primary,
+                        ),
+                        onPressed: widget.isStreaming
+                            ? widget.onStop
+                            : () => _handleSubmitted(widget.textController.text),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        onPressed: _showPlusMenu,
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-
-          // 语音模式：整个输入框是按钮形态，显示"按住说话"
-          if (_isVoiceMode)
-            _buildVoiceButton(theme, borderColor)
-          else
-            // 文字模式：正常输入框布局
-            _buildTextInput(theme, borderColor),
-
-          // 右侧功能按钮（发送、加号）
-          if (!_isVoiceMode)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  icon: Icon(
-                    widget.isStreaming ? Icons.stop_circle : Icons.send,
-                    color: widget.isStreaming
-                        ? Colors.red
-                        : theme.colorScheme.primary,
+          ),
+          // 层级 3: 录音中
+          Opacity(
+            opacity: isRecording ? 1.0 : 0.0,
+            child: IgnorePointer(
+              ignoring: !isRecording,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildWaveform(recordingProvider.currentAmplitude),
+                  const SizedBox(height: 8),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 56,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: isCancelling
+                          ? LinearGradient(colors: [
+                              Colors.red.shade400,
+                              Colors.red.shade700,
+                            ])
+                          : LinearGradient(colors: [
+                              Colors.green.shade300,
+                              Colors.green.shade600,
+                            ]),
+                    ),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isCancelling ? Icons.cancel : Icons.mic,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            isCancelling ? '松手取消' : '松开发送，上滑取消',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  onPressed: widget.isStreaming
-                      ? widget.onStop
-                      : () => _handleSubmitted(widget.textController.text),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: _showPlusMenu,
-                  padding: const EdgeInsets.all(8),
-                  constraints: const BoxConstraints(),
-                ),
-              ],
+                ],
+              ),
             ),
+          ),
         ],
       ),
     );
@@ -286,52 +309,35 @@ class _VoiceComposerState extends State<VoiceComposer>
   Widget _buildVoiceButton(ThemeData theme, Color borderColor) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      child: GestureDetector(
-        onLongPressStart: (_) => widget.onVoiceStart(),
-        onLongPressMoveUpdate: (details) {
-          final recordingProvider = context.read<RecordingProvider>();
-          final offset = details.localPosition.dy;
-          recordingProvider.setCancelling(offset < -80.0);
-        },
-        onLongPressEnd: (_) {
-          final recordingProvider = context.read<RecordingProvider>();
-          if (recordingProvider.isCancelling) {
-            recordingProvider.cancelRecording();
-          } else {
-            widget.onVoiceEnd();
-          }
-          recordingProvider.setCancelling(false);
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            border: Border.all(color: borderColor, width: 1),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          height: 48,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.keyboard_alt_outlined),
-                onPressed: _toggleInputMode,
-                tooltip: '切换到文字输入',
-                padding: const EdgeInsets.all(8),
-                constraints: const BoxConstraints(),
-              ),
-              Expanded(
-                child: Text(
-                  '按住说话',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(color: borderColor, width: 1),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        height: 48,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.keyboard_alt_outlined),
+              onPressed: _toggleInputMode,
+              tooltip: '切换到文字输入',
+              padding: const EdgeInsets.all(8),
+              constraints: const BoxConstraints(),
+            ),
+            Expanded(
+              child: Text(
+                '按住说话',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
               ),
-              const SizedBox(width: 48), // 右侧留空保持对称
-            ],
-          ),
+            ),
+            const SizedBox(width: 48), // 右侧留空保持对称
+          ],
         ),
       ),
     );
@@ -382,22 +388,26 @@ class _VoiceComposerState extends State<VoiceComposer>
 
   Widget _buildWaveform(double amplitude) {
     const barCount = 7;
-    final normalizedAmplitude = (amplitude / 1000).clamp(0.0, 1.0);
+    // amplitude 是 dBFS，范围约 -160(静音) ~ 0(最大)
+    // 映射到 0.0 ~ 1.0，使用典型语音范围 -50 ~ -10 dBFS 进行归一化
+    final normalizedAmplitude = ((amplitude + 50) / 40).clamp(0.0, 1.0);
 
     return SizedBox(
       height: 32,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: List.generate(barCount, (index) {
-          final height = 4.0 + (normalizedAmplitude * 28.0);
+          // 相邻柱子高度有轻微差异，让波形看起来更自然
+          final jitter = (index % 2 == 0) ? 1.0 : 0.75;
+          final height = (4.0 + (normalizedAmplitude * 28.0 * jitter)).clamp(4.0, 32.0);
           return AnimatedContainer(
             duration: const Duration(milliseconds: 80),
             width: 4,
             height: height,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color:
-                  Colors.green.withValues(alpha: 0.7 + normalizedAmplitude * 0.3),
+              color: Colors.green.withValues(
+                  alpha: 0.5 + normalizedAmplitude * 0.5),
               borderRadius: BorderRadius.circular(2),
             ),
           );

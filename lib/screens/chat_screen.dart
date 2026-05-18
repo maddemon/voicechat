@@ -390,8 +390,11 @@ class _ChatScreenState extends State<ChatScreen> {
                       return ChatAnimatedList(
                         scrollController: _scrollController,
                         itemBuilder: itemBuilder,
+                        insertAnimationDuration: Duration.zero,
+                        removeAnimationDuration: Duration.zero,
                       );
                     },
+                    composerBuilder: (context) => const SizedBox.shrink(),
                     textMessageBuilder: (
                       context,
                       message,
