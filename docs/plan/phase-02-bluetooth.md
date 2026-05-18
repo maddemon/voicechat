@@ -2,7 +2,7 @@
 
 > 目标：实现蓝牙耳机按键触发录音，支持策略 A（MediaSession）+ 策略 B（无障碍服务）双保险。
 > 预估时间：4-6 天
-> **状态：⚠️ 骨架完成，需完善**
+> **状态：⚠️ 核心拦截已实现，周边功能待完善**
 
 ---
 
@@ -10,22 +10,22 @@
 
 ### 2.1.1 完善 MediaButtonEvent 处理
 
-- [ ] 识别 KEYCODE_HEADSETHOOK（单击/双击）
-- [ ] ACTION_DOWN → 通知 Flutter 开始录音
-- [ ] ACTION_UP → 通知 Flutter 停止录音
-- [ ] 调用 `abortBroadcast()` 阻止事件传递
+- [x] 识别 KEYCODE_HEADSETHOOK（单击）
+- [x] ACTION_DOWN → 通知 Flutter 开始录音
+- [x] ACTION_UP → 通知 Flutter 停止录音
+- [x] 调用 `abortBroadcast()` 阻止事件传递
 
 ### 2.1.2 按键防抖处理
 
-- [ ] 双击切换歌曲的间隔通常是 300-500ms
-- [ ] 设置 600ms 窗口，窗口内第二次按下视为"双击"
+- [ ] 双击切换歌曲的间隔判断
+- [ ] 设置 600ms 窗口
 - [ ] 单击：按下开始录音，松开停止
 - [ ] 双击：切换 Project（可选功能）
 
 ### 2.1.3 测试策略 A 成功率
 
 - [ ] 在前台/后台/息屏三种状态下测试
-- [ ] 记录成功率，如果低于 80% 启用策略 B
+- [ ] 记录成功率
 
 ---
 
@@ -35,13 +35,13 @@
 
 - [x] 继承 AccessibilityService
 - [x] 重写 `onKeyEvent()`
-- [ ] 拦截 KEYCODE_HEADSETHOOK 和 KEYCODE_MEDIA_PLAY_PAUSE
+- [x] 拦截 KEYCODE_HEADSETHOOK 和 KEYCODE_MEDIA_PLAY_PAUSE
 
 ### 2.2.2 配置无障碍服务
 
-- [ ] 创建 `res/xml/accessibility_service_config.xml`
-- [ ] 声明 `canRequestFilterKeyEvents="true"`
-- [ ] 注册到 AndroidManifest.xml
+- [x] 创建 `res/xml/accessibility_service_config.xml`
+- [x] 声明 `canRequestFilterKeyEvents="true"`
+- [x] 注册到 AndroidManifest.xml
 
 ### 2.2.3 引导用户开启无障碍
 

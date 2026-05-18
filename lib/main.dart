@@ -9,6 +9,7 @@ import 'providers/tts_provider.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/project_repository.dart';
+import 'database/daos/chat_dao.dart';
 import 'database/daos/message_dao.dart';
 import 'database/daos/project_dao.dart';
 import 'database/database.dart';
@@ -29,6 +30,7 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
   late final AppDatabase _database;
   late final ProjectDao _projectDao;
   late final MessageDao _messageDao;
+  late final ChatDao _chatDao;
   late final ProjectRepository _projectRepository;
   late final ChatRepository _chatRepository;
 
@@ -38,8 +40,10 @@ class _VoiceChatAppProviderState extends State<VoiceChatAppProvider> {
     _database = AppDatabase();
     _projectDao = ProjectDao(_database);
     _messageDao = MessageDao(_database);
+    _chatDao = ChatDao(_database);
     _projectRepository = ProjectRepository(dao: _projectDao);
     _chatRepository = ChatRepository(
+      chatDao: _chatDao,
       messageDao: _messageDao,
     );
   }

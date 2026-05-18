@@ -77,6 +77,15 @@ class ProjectDao {
     await (_db.delete(_db.projects)..where((t) => t.id.equals(id))).go();
   }
 
+  Future<void> deleteCascade(String id) async {
+    final chats = await (_db.select(_db.chats)..where((t) => t.projectId.equals(id))).get();
+    for (final chat in chats) {
+      await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chat.id))).go();
+    }
+    await (_db.delete(_db.chats)..where((t) => t.projectId.equals(id))).go();
+    await delete(id);
+  }
+
   Project _toDomain(ProjectRow row) {
     List<String> documents = [];
     if (row.documentsJson != null && row.documentsJson!.isNotEmpty) {

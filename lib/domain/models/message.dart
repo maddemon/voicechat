@@ -4,7 +4,7 @@ enum MessageRole { user, assistant }
 
 class ChatMessage {
   final String id;
-  final String projectId;
+  final String chatId;
   final MessageRole role;
   final String content;
   final DateTime timestamp;
@@ -12,7 +12,7 @@ class ChatMessage {
 
   ChatMessage({
     String? id,
-    required this.projectId,
+    required this.chatId,
     required this.role,
     required this.content,
     DateTime? timestamp,

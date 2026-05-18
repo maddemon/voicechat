@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/repositories/chat_repository.dart';
+import '../domain/models/chat.dart';
 import '../domain/models/message.dart';
 import '../domain/models/project.dart';
 
@@ -16,6 +17,9 @@ class ChatProvider extends ChangeNotifier {
   ChatState _state = ChatState.idle;
   String _currentStreamingContent = '';
   String _errorMessage = '';
+  String _lastGeneratedTitle = '';
+  Chat? _currentChat;
+  List<Chat> _chats = [];
   StreamSubscription<String>? _streamSubscription;
 
   ChatProvider({required ChatRepository repository})
@@ -29,6 +33,9 @@ class ChatProvider extends ChangeNotifier {
   ChatState get state => _state;
   String get currentStreamingContent => _currentStreamingContent;
   String get errorMessage => _errorMessage;
+  String get lastGeneratedTitle => _lastGeneratedTitle;
+  Chat? get currentChat => _currentChat;
+  List<Chat> get chats => _chats;
 
   Stream<ChatProvider> get stream => _stateController.stream;
 
@@ -37,12 +44,47 @@ class ChatProvider extends ChangeNotifier {
     _stateController.add(this);
   }
 
-  Future<void> loadMessages(String projectId) async {
+  Future<void> loadChats(String? projectId) async {
+    try {
+      _chats = await _repository.getChats(projectId);
+      _notify();
+    } catch (e) {
+      debugPrint('Failed to load chats: $e');
+    }
+  }
+
+  Future<Chat> createChat({String? projectId}) async {
+    final chat = await _repository.createChat(projectId: projectId);
+    _chats.insert(0, chat);
+    _currentChat = chat;
+    _messages = [];
+    _state = ChatState.idle;
+    _notify();
+    return chat;
+  }
+
+  Future<void> switchChat(Chat chat) async {
+    _currentChat = chat;
+    await loadMessages();
+  }
+
+  Future<void> deleteChat(String chatId) async {
+    await _repository.deleteChat(chatId);
+    _chats.removeWhere((c) => c.id == chatId);
+    if (_currentChat?.id == chatId) {
+      _currentChat = null;
+      _messages = [];
+    }
+    _notify();
+  }
+
+  Future<void> loadMessages() async {
+    if (_currentChat == null) return;
     _state = ChatState.loading;
     _notify();
 
     try {
-      _messages = await _repository.getHistory(projectId);
+      _messages = await _repository.getHistory(_currentChat!.id);
     } catch (e) {
       _errorMessage = '加载消息失败: $e';
       _state = ChatState.error;
@@ -57,25 +99,37 @@ class ChatProvider extends ChangeNotifier {
     String? audioPath,
   }) async {
     if (content.trim().isEmpty && audioPath == null) return;
+    if (_currentChat == null) return;
 
-    final effectiveProject = project ?? Project(name: 'default', systemPrompt: '');
+    final chatId = _currentChat!.id;
 
     final userMessage = await _repository.saveUserMessage(
-      projectId: effectiveProject.id,
+      chatId: chatId,
       content: content.trim(),
       audioPath: audioPath,
     );
+
+    final isFirstMessage = _messages.isEmpty;
     _messages.add(userMessage);
     _state = ChatState.streaming;
     _currentStreamingContent = '';
+    _lastGeneratedTitle = '';
     _notify();
+
+    if (isFirstMessage) {
+      _repository.generateTitle(content.trim()).then((title) {
+        _lastGeneratedTitle = title;
+        _repository.updateChatTitle(chatId, title);
+        _notify();
+      });
+    }
 
     try {
       final history =
           _messages.where((m) => m.id != userMessage.id).toList();
 
       final stream = _repository.chatStream(
-        project: effectiveProject,
+        project: project ?? Project(name: 'default', systemPrompt: ''),
         history: history,
         userMessage: content.trim(),
       );
@@ -89,7 +143,7 @@ class ChatProvider extends ChangeNotifier {
           if (_currentStreamingContent.isNotEmpty) {
             final assistantMessage =
                 await _repository.saveAssistantMessage(
-              projectId: effectiveProject.id,
+              chatId: chatId,
               content: _currentStreamingContent,
             );
             _messages.add(assistantMessage);
@@ -114,7 +168,15 @@ class ChatProvider extends ChangeNotifier {
   Future<void> sendAudioMessage({
     required Project? project,
     required String audioPath,
+    required String xunfeiAppId,
+    required String xunfeiApiKey,
+    required String xunfeiApiSecret,
   }) async {
+    _repository.updateAsrCredentials(
+      appId: xunfeiAppId,
+      apiKey: xunfeiApiKey,
+      apiSecret: xunfeiApiSecret,
+    );
     String content;
     try {
       content = await _repository.transcribeAudio(audioPath);
@@ -126,6 +188,10 @@ class ChatProvider extends ChangeNotifier {
       content = '[语音消息]';
     }
     await sendMessage(project: project, content: content, audioPath: audioPath);
+  }
+
+  Future<String> generateTitle(String firstMessage) async {
+    return _repository.generateTitle(firstMessage);
   }
 
   void cancelStreaming() {

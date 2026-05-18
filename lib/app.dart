@@ -1,68 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'app_scaffold.dart';
-import 'providers/project_provider.dart';
 import 'screens/chat_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/settings_screen.dart';
 import 'widgets/app_drawer.dart';
-import 'domain/models/project.dart';
-
-void _showCreateProjectDialog(BuildContext context) {
-  final nameController = TextEditingController();
-  final promptController = TextEditingController();
-
-  showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('创建 Project'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(
-              labelText: '名称',
-              hintText: '例如：英语口语教练',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16.0),
-          TextField(
-            controller: promptController,
-            decoration: const InputDecoration(
-              labelText: 'System Prompt（可选）',
-              hintText: '你是一个英语口语教练...',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 3,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (nameController.text.trim().isNotEmpty) {
-              context.read<ProjectProvider>().createProject(
-                CreateProjectInput(
-                  name: nameController.text.trim(),
-                  systemPrompt: promptController.text.trim(),
-                ),
-              );
-              Navigator.of(context).pop();
-            }
-          },
-          child: const Text('创建'),
-        ),
-      ],
-    ),
-  );
-}
+import 'utils/dialogs.dart';
 
 class VoiceChatApp extends StatelessWidget {
   VoiceChatApp({super.key});
@@ -80,7 +23,7 @@ class VoiceChatApp extends StatelessWidget {
           Widget? fab;
           if (state.matchedLocation == '/projects') {
             fab = FloatingActionButton(
-              onPressed: () => _showCreateProjectDialog(context),
+              onPressed: () => showCreateProjectDialog(context),
               child: const Icon(Icons.add),
             );
           }

@@ -5,9 +5,9 @@ import 'package:dio/dio.dart';
 
 class AsrService {
   final Dio _dio;
-  final String _appId;
-  final String _apiKey;
-  final String _apiSecret;
+  String _appId;
+  String _apiKey;
+  String _apiSecret;
   final String _baseUrl = 'https://api.xfyun.cn/v1/service/v1/iat';
 
   AsrService({
@@ -22,6 +22,16 @@ class AsrService {
 
   bool get isConfigured =>
       _appId.isNotEmpty && _apiKey.isNotEmpty && _apiSecret.isNotEmpty;
+
+  void updateCredentials({
+    required String appId,
+    required String apiKey,
+    required String apiSecret,
+  }) {
+    _appId = appId;
+    _apiKey = apiKey;
+    _apiSecret = apiSecret;
+  }
 
   Future<String> recognize(String audioFilePath) async {
     if (!isConfigured) return '';

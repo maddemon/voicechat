@@ -29,6 +29,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final FocusNode _focusNode = FocusNode();
   StreamSubscription<ChatProvider>? _providerSubscription;
   bool _isStreaming = false;
+  ChatState _previousState = ChatState.idle;
 
   @override
   void initState() {
@@ -36,8 +37,11 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatController = InMemoryChatController();
     _initStreamListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final projectProvider = context.read<ProjectProvider>();
-      _loadMessages(projectProvider.effectiveProject.id);
+      final chatProvider = context.read<ChatProvider>();
+      chatProvider.loadChats(null);
+      if (chatProvider.currentChat != null) {
+        _loadCurrentMessages();
+      }
     });
   }
 
@@ -46,23 +50,26 @@ class _ChatScreenState extends State<ChatScreen> {
         .read<ChatProvider>()
         .stream
         .listen((provider) {
-          if (mounted) {
-            final wasStreaming = _isStreaming;
-            _isStreaming = provider.state == ChatState.streaming;
-            if (wasStreaming && !_isStreaming) {
-              _loadCurrentMessages();
-              _speakLastAssistantMessage(provider);
-            }
-          }
-        });
-  }
+      if (!mounted) return;
+      final wasStreaming = _isStreaming;
+      _isStreaming = provider.state == ChatState.streaming;
 
-  Future<void> _loadMessages(String projectId) async {
-    final chatProvider = context.read<ChatProvider>();
-    await _chatController.setMessages(
-      chatProvider.messages.map(_toChatUiMessage).toList(),
-    );
-    _scrollToBottom();
+      if (_previousState == ChatState.loading && provider.state == ChatState.idle) {
+        _loadCurrentMessages();
+      }
+
+      if (wasStreaming && !_isStreaming) {
+        _loadCurrentMessages();
+        _speakLastAssistantMessage(provider);
+      }
+
+      final title = provider.lastGeneratedTitle;
+      if (title.isNotEmpty) {
+        setState(() {});
+      }
+
+      _previousState = provider.state;
+    });
   }
 
   void _loadCurrentMessages() {
@@ -151,6 +158,9 @@ class _ChatScreenState extends State<ChatScreen> {
     await context.read<ChatProvider>().sendAudioMessage(
           project: projectProvider.currentProject,
           audioPath: audioPath,
+          xunfeiAppId: settingsProvider.settings.xunfeiAppId,
+          xunfeiApiKey: settingsProvider.settings.xunfeiApiKey,
+          xunfeiApiSecret: settingsProvider.settings.xunfeiApiSecret,
         );
     if (!mounted) return;
     _loadCurrentMessages();
@@ -166,6 +176,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!settings.settings.ttsEnabled) return;
 
     context.read<TtsProvider>().speak(lastMsg.content);
+  }
+
+  Future<void> _handleNewChat() async {
+    final chatProvider = context.read<ChatProvider>();
+    final projectProvider = context.read<ProjectProvider>();
+    await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
+    _chatController.setMessages([]);
   }
 
   @override
@@ -188,11 +205,13 @@ class _ChatScreenState extends State<ChatScreen> {
           icon: const Icon(Icons.menu),
           onPressed: () => scaffoldKey.currentState?.openDrawer(),
         ),
-        title: Consumer<ProjectProvider>(
-          builder: (context, provider, _) {
-            return Text(provider.currentProject?.name ?? '当前对话');
+        title: Consumer<ChatProvider>(
+          builder: (context, chatProvider, _) {
+            final chatTitle = chatProvider.currentChat?.title ?? '对话';
+            return Text(chatTitle);
           },
         ),
+        centerTitle: true,
         actions: [
           if (_isStreaming)
             IconButton(
@@ -200,6 +219,11 @@ class _ChatScreenState extends State<ChatScreen> {
               onPressed: () => context.read<ChatProvider>().cancelStreaming(),
               tooltip: '停止生成',
             ),
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: _handleNewChat,
+            tooltip: '新对话',
+          ),
         ],
       ),
       body: Column(

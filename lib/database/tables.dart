@@ -23,11 +23,27 @@ class Projects extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('ChatRow')
+class Chats extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get projectId => text().named('project_id').nullable()();
+
+  TextColumn get title => text()();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  DateTimeColumn get updatedAt => dateTime().named('updated_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DataClassName('MessageRow')
 class Messages extends Table {
   TextColumn get id => text()();
 
-  TextColumn get projectId => text().named('project_id')();
+  TextColumn get chatId => text().named('chat_id')();
 
   TextColumn get role => text()();
 

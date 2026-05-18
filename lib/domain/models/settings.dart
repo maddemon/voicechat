@@ -11,6 +11,9 @@ class AppSettings {
   final double ttsSpeed;
   final int maxHistoryLength;
   final InteractionMode interactionMode;
+  final String xunfeiAppId;
+  final String xunfeiApiKey;
+  final String xunfeiApiSecret;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -19,6 +22,9 @@ class AppSettings {
     this.ttsSpeed = 0.5,
     this.maxHistoryLength = 20,
     this.interactionMode = InteractionMode.button,
+    this.xunfeiAppId = '',
+    this.xunfeiApiKey = '',
+    this.xunfeiApiSecret = '',
   });
 
   AppSettings copyWith({
@@ -28,6 +34,9 @@ class AppSettings {
     double? ttsSpeed,
     int? maxHistoryLength,
     InteractionMode? interactionMode,
+    String? xunfeiAppId,
+    String? xunfeiApiKey,
+    String? xunfeiApiSecret,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -36,6 +45,9 @@ class AppSettings {
       ttsSpeed: ttsSpeed ?? this.ttsSpeed,
       maxHistoryLength: maxHistoryLength ?? this.maxHistoryLength,
       interactionMode: interactionMode ?? this.interactionMode,
+      xunfeiAppId: xunfeiAppId ?? this.xunfeiAppId,
+      xunfeiApiKey: xunfeiApiKey ?? this.xunfeiApiKey,
+      xunfeiApiSecret: xunfeiApiSecret ?? this.xunfeiApiSecret,
     );
   }
 
@@ -47,6 +59,9 @@ class AppSettings {
       'ttsSpeed': ttsSpeed.toString(),
       'maxHistoryLength': maxHistoryLength.toString(),
       'interactionMode': interactionMode.name,
+      'xunfeiAppId': xunfeiAppId,
+      'xunfeiApiKey': xunfeiApiKey,
+      'xunfeiApiSecret': xunfeiApiSecret,
     };
   }
 
@@ -61,6 +76,9 @@ class AppSettings {
         (e) => e.name == map['interactionMode'],
         orElse: () => InteractionMode.button,
       ),
+      xunfeiAppId: map['xunfeiAppId'] ?? '',
+      xunfeiApiKey: map['xunfeiApiKey'] ?? '',
+      xunfeiApiSecret: map['xunfeiApiSecret'] ?? '',
     );
   }
 }

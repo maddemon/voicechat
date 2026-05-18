@@ -50,4 +50,8 @@ class TtsService {
     await _tts.stop();
     _isSpeaking = false;
   }
+
+  Future<void> setSpeed(double speed) async {
+    await _tts.setSpeechRate(speed);
+  }
 }

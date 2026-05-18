@@ -454,11 +454,10 @@ class $MessagesTable extends Messages
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
       'id', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _projectIdMeta =
-      const VerificationMeta('projectId');
+  static const VerificationMeta _chatIdMeta = const VerificationMeta('chatId');
   @override
-  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
-      'project_id', aliasedName, false,
+  late final GeneratedColumn<String> chatId = GeneratedColumn<String>(
+      'chat_id', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
   static const VerificationMeta _roleMeta = const VerificationMeta('role');
   @override
@@ -485,7 +484,7 @@ class $MessagesTable extends Messages
       type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, projectId, role, content, timestamp, audioPath];
+      [id, chatId, role, content, timestamp, audioPath];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -501,11 +500,11 @@ class $MessagesTable extends Messages
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('project_id')) {
-      context.handle(_projectIdMeta,
-          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    if (data.containsKey('chat_id')) {
+      context.handle(_chatIdMeta,
+          chatId.isAcceptableOrUnknown(data['chat_id']!, _chatIdMeta));
     } else if (isInserting) {
-      context.missing(_projectIdMeta);
+      context.missing(_chatIdMeta);
     }
     if (data.containsKey('role')) {
       context.handle(
@@ -540,8 +539,8 @@ class $MessagesTable extends Messages
     return MessageRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
-      projectId: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}project_id'])!,
+      chatId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}chat_id'])!,
       role: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
       content: attachedDatabase.typeMapping
@@ -561,14 +560,14 @@ class $MessagesTable extends Messages
 
 class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String id;
-  final String projectId;
+  final String chatId;
   final String role;
   final String content;
   final DateTime timestamp;
   final String? audioPath;
   const MessageRow(
       {required this.id,
-      required this.projectId,
+      required this.chatId,
       required this.role,
       required this.content,
       required this.timestamp,
@@ -577,7 +576,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['project_id'] = Variable<String>(projectId);
+    map['chat_id'] = Variable<String>(chatId);
     map['role'] = Variable<String>(role);
     map['content'] = Variable<String>(content);
     map['timestamp'] = Variable<DateTime>(timestamp);
@@ -590,7 +589,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   MessagesCompanion toCompanion(bool nullToAbsent) {
     return MessagesCompanion(
       id: Value(id),
-      projectId: Value(projectId),
+      chatId: Value(chatId),
       role: Value(role),
       content: Value(content),
       timestamp: Value(timestamp),
@@ -605,7 +604,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MessageRow(
       id: serializer.fromJson<String>(json['id']),
-      projectId: serializer.fromJson<String>(json['projectId']),
+      chatId: serializer.fromJson<String>(json['chatId']),
       role: serializer.fromJson<String>(json['role']),
       content: serializer.fromJson<String>(json['content']),
       timestamp: serializer.fromJson<DateTime>(json['timestamp']),
@@ -617,7 +616,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'projectId': serializer.toJson<String>(projectId),
+      'chatId': serializer.toJson<String>(chatId),
       'role': serializer.toJson<String>(role),
       'content': serializer.toJson<String>(content),
       'timestamp': serializer.toJson<DateTime>(timestamp),
@@ -627,14 +626,14 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
 
   MessageRow copyWith(
           {String? id,
-          String? projectId,
+          String? chatId,
           String? role,
           String? content,
           DateTime? timestamp,
           Value<String?> audioPath = const Value.absent()}) =>
       MessageRow(
         id: id ?? this.id,
-        projectId: projectId ?? this.projectId,
+        chatId: chatId ?? this.chatId,
         role: role ?? this.role,
         content: content ?? this.content,
         timestamp: timestamp ?? this.timestamp,
@@ -643,7 +642,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
       id: data.id.present ? data.id.value : this.id,
-      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
       role: data.role.present ? data.role.value : this.role,
       content: data.content.present ? data.content.value : this.content,
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
@@ -655,7 +654,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   String toString() {
     return (StringBuffer('MessageRow(')
           ..write('id: $id, ')
-          ..write('projectId: $projectId, ')
+          ..write('chatId: $chatId, ')
           ..write('role: $role, ')
           ..write('content: $content, ')
           ..write('timestamp: $timestamp, ')
@@ -666,13 +665,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
 
   @override
   int get hashCode =>
-      Object.hash(id, projectId, role, content, timestamp, audioPath);
+      Object.hash(id, chatId, role, content, timestamp, audioPath);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MessageRow &&
           other.id == this.id &&
-          other.projectId == this.projectId &&
+          other.chatId == this.chatId &&
           other.role == this.role &&
           other.content == this.content &&
           other.timestamp == this.timestamp &&
@@ -681,7 +680,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<String> id;
-  final Value<String> projectId;
+  final Value<String> chatId;
   final Value<String> role;
   final Value<String> content;
   final Value<DateTime> timestamp;
@@ -689,7 +688,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
-    this.projectId = const Value.absent(),
+    this.chatId = const Value.absent(),
     this.role = const Value.absent(),
     this.content = const Value.absent(),
     this.timestamp = const Value.absent(),
@@ -698,20 +697,20 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   });
   MessagesCompanion.insert({
     required String id,
-    required String projectId,
+    required String chatId,
     required String role,
     required String content,
     required DateTime timestamp,
     this.audioPath = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
-        projectId = Value(projectId),
+        chatId = Value(chatId),
         role = Value(role),
         content = Value(content),
         timestamp = Value(timestamp);
   static Insertable<MessageRow> custom({
     Expression<String>? id,
-    Expression<String>? projectId,
+    Expression<String>? chatId,
     Expression<String>? role,
     Expression<String>? content,
     Expression<DateTime>? timestamp,
@@ -720,7 +719,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (projectId != null) 'project_id': projectId,
+      if (chatId != null) 'chat_id': chatId,
       if (role != null) 'role': role,
       if (content != null) 'content': content,
       if (timestamp != null) 'timestamp': timestamp,
@@ -731,7 +730,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
 
   MessagesCompanion copyWith(
       {Value<String>? id,
-      Value<String>? projectId,
+      Value<String>? chatId,
       Value<String>? role,
       Value<String>? content,
       Value<DateTime>? timestamp,
@@ -739,7 +738,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       Value<int>? rowid}) {
     return MessagesCompanion(
       id: id ?? this.id,
-      projectId: projectId ?? this.projectId,
+      chatId: chatId ?? this.chatId,
       role: role ?? this.role,
       content: content ?? this.content,
       timestamp: timestamp ?? this.timestamp,
@@ -754,8 +753,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (projectId.present) {
-      map['project_id'] = Variable<String>(projectId.value);
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
     }
     if (role.present) {
       map['role'] = Variable<String>(role.value);
@@ -779,11 +778,319 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   String toString() {
     return (StringBuffer('MessagesCompanion(')
           ..write('id: $id, ')
-          ..write('projectId: $projectId, ')
+          ..write('chatId: $chatId, ')
           ..write('role: $role, ')
           ..write('content: $content, ')
           ..write('timestamp: $timestamp, ')
           ..write('audioPath: $audioPath, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChatsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _projectIdMeta =
+      const VerificationMeta('projectId');
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+      'project_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, projectId, title, createdAt, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chats';
+  @override
+  VerificationContext validateIntegrity(Insertable<ChatRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(_projectIdMeta,
+          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChatRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}project_id']),
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $ChatsTable createAlias(String alias) {
+    return $ChatsTable(attachedDatabase, alias);
+  }
+}
+
+class ChatRow extends DataClass implements Insertable<ChatRow> {
+  final String id;
+  final String? projectId;
+  final String title;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ChatRow(
+      {required this.id,
+      this.projectId,
+      required this.title,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<String>(projectId);
+    }
+    map['title'] = Variable<String>(title);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ChatsCompanion toCompanion(bool nullToAbsent) {
+    return ChatsCompanion(
+      id: Value(id),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+      title: Value(title),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ChatRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatRow(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String?>(json['projectId']),
+      title: serializer.fromJson<String>(json['title']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String?>(projectId),
+      'title': serializer.toJson<String>(title),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ChatRow copyWith(
+          {String? id,
+          Value<String?> projectId = const Value.absent(),
+          String? title,
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      ChatRow(
+        id: id ?? this.id,
+        projectId: projectId.present ? projectId.value : this.projectId,
+        title: title ?? this.title,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  ChatRow copyWithCompanion(ChatsCompanion data) {
+    return ChatRow(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      title: data.title.present ? data.title.value : this.title,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatRow(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, projectId, title, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatRow &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.title == this.title &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ChatsCompanion extends UpdateCompanion<ChatRow> {
+  final Value<String> id;
+  final Value<String?> projectId;
+  final Value<String> title;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ChatsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatsCompanion.insert({
+    required String id,
+    this.projectId = const Value.absent(),
+    required String title,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        title = Value(title),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<ChatRow> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? title,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (title != null) 'title': title,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatsCompanion copyWith(
+      {Value<String>? id,
+      Value<String?>? projectId,
+      Value<String>? title,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return ChatsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      title: title ?? this.title,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -795,11 +1102,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final $MessagesTable messages = $MessagesTable(this);
+  late final $ChatsTable chats = $ChatsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [projects, messages];
+  List<DatabaseSchemaEntity> get allSchemaEntities =>
+      [projects, messages, chats];
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
@@ -1016,7 +1325,7 @@ typedef $$ProjectsTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function()>;
 typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   required String id,
-  required String projectId,
+  required String chatId,
   required String role,
   required String content,
   required DateTime timestamp,
@@ -1025,7 +1334,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<String> id,
-  Value<String> projectId,
+  Value<String> chatId,
   Value<String> role,
   Value<String> content,
   Value<DateTime> timestamp,
@@ -1045,8 +1354,8 @@ class $$MessagesTableFilterComposer
   ColumnFilters<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get projectId => $composableBuilder(
-      column: $table.projectId, builder: (column) => ColumnFilters(column));
+  ColumnFilters<String> get chatId => $composableBuilder(
+      column: $table.chatId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get role => $composableBuilder(
       column: $table.role, builder: (column) => ColumnFilters(column));
@@ -1073,8 +1382,8 @@ class $$MessagesTableOrderingComposer
   ColumnOrderings<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get projectId => $composableBuilder(
-      column: $table.projectId, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<String> get chatId => $composableBuilder(
+      column: $table.chatId, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get role => $composableBuilder(
       column: $table.role, builder: (column) => ColumnOrderings(column));
@@ -1101,8 +1410,8 @@ class $$MessagesTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get projectId =>
-      $composableBuilder(column: $table.projectId, builder: (column) => column);
+  GeneratedColumn<String> get chatId =>
+      $composableBuilder(column: $table.chatId, builder: (column) => column);
 
   GeneratedColumn<String> get role =>
       $composableBuilder(column: $table.role, builder: (column) => column);
@@ -1141,7 +1450,7 @@ class $$MessagesTableTableManager extends RootTableManager<
               $$MessagesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
-            Value<String> projectId = const Value.absent(),
+            Value<String> chatId = const Value.absent(),
             Value<String> role = const Value.absent(),
             Value<String> content = const Value.absent(),
             Value<DateTime> timestamp = const Value.absent(),
@@ -1150,7 +1459,7 @@ class $$MessagesTableTableManager extends RootTableManager<
           }) =>
               MessagesCompanion(
             id: id,
-            projectId: projectId,
+            chatId: chatId,
             role: role,
             content: content,
             timestamp: timestamp,
@@ -1159,7 +1468,7 @@ class $$MessagesTableTableManager extends RootTableManager<
           ),
           createCompanionCallback: ({
             required String id,
-            required String projectId,
+            required String chatId,
             required String role,
             required String content,
             required DateTime timestamp,
@@ -1168,7 +1477,7 @@ class $$MessagesTableTableManager extends RootTableManager<
           }) =>
               MessagesCompanion.insert(
             id: id,
-            projectId: projectId,
+            chatId: chatId,
             role: role,
             content: content,
             timestamp: timestamp,
@@ -1194,6 +1503,170 @@ typedef $$MessagesTableProcessedTableManager = ProcessedTableManager<
     (MessageRow, BaseReferences<_$AppDatabase, $MessagesTable, MessageRow>),
     MessageRow,
     PrefetchHooks Function()>;
+typedef $$ChatsTableCreateCompanionBuilder = ChatsCompanion Function({
+  required String id,
+  Value<String?> projectId,
+  required String title,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$ChatsTableUpdateCompanionBuilder = ChatsCompanion Function({
+  Value<String> id,
+  Value<String?> projectId,
+  Value<String> title,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
+  $$ChatsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ChatsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChatsTable> {
+  $$ChatsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ChatsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChatsTable> {
+  $$ChatsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ChatsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ChatsTable,
+    ChatRow,
+    $$ChatsTableFilterComposer,
+    $$ChatsTableOrderingComposer,
+    $$ChatsTableAnnotationComposer,
+    $$ChatsTableCreateCompanionBuilder,
+    $$ChatsTableUpdateCompanionBuilder,
+    (ChatRow, BaseReferences<_$AppDatabase, $ChatsTable, ChatRow>),
+    ChatRow,
+    PrefetchHooks Function()> {
+  $$ChatsTableTableManager(_$AppDatabase db, $ChatsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChatsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChatsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChatsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String?> projectId = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ChatsCompanion(
+            id: id,
+            projectId: projectId,
+            title: title,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<String?> projectId = const Value.absent(),
+            required String title,
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ChatsCompanion.insert(
+            id: id,
+            projectId: projectId,
+            title: title,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ChatsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ChatsTable,
+    ChatRow,
+    $$ChatsTableFilterComposer,
+    $$ChatsTableOrderingComposer,
+    $$ChatsTableAnnotationComposer,
+    $$ChatsTableCreateCompanionBuilder,
+    $$ChatsTableUpdateCompanionBuilder,
+    (ChatRow, BaseReferences<_$AppDatabase, $ChatsTable, ChatRow>),
+    ChatRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1202,4 +1675,6 @@ class $AppDatabaseManager {
       $$ProjectsTableTableManager(_db, _db.projects);
   $$MessagesTableTableManager get messages =>
       $$MessagesTableTableManager(_db, _db.messages);
+  $$ChatsTableTableManager get chats =>
+      $$ChatsTableTableManager(_db, _db.chats);
 }

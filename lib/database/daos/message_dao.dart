@@ -11,7 +11,7 @@ class MessageDao {
   Future<ChatMessage> insert(ChatMessage message) async {
     final row = MessageRow(
       id: message.id,
-      projectId: message.projectId,
+      chatId: message.chatId,
       role: message.role == MessageRole.user ? 'user' : 'assistant',
       content: message.content,
       timestamp: message.timestamp,
@@ -21,7 +21,7 @@ class MessageDao {
     await _db.into(_db.messages).insert(
           MessagesCompanion.insert(
             id: row.id,
-            projectId: row.projectId,
+            chatId: row.chatId,
             role: row.role,
             content: row.content,
             timestamp: row.timestamp,
@@ -32,13 +32,13 @@ class MessageDao {
     return message;
   }
 
-  Future<List<ChatMessage>> getByProjectId(
-    String projectId, {
+  Future<List<ChatMessage>> getByChatId(
+    String chatId, {
     int limit = 50,
     int offset = 0,
   }) async {
     final rows = await (_db.select(_db.messages)
-          ..where((t) => t.projectId.equals(projectId))
+          ..where((t) => t.chatId.equals(chatId))
           ..orderBy([(t) => OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)])
           ..limit(limit, offset: offset))
         .get();
@@ -46,9 +46,9 @@ class MessageDao {
     return rows.reversed.map(_toDomain).toList();
   }
 
-  Future<List<ChatMessage>> getLastN(String projectId, int n) async {
+  Future<List<ChatMessage>> getLastN(String chatId, int n) async {
     final rows = await (_db.select(_db.messages)
-          ..where((t) => t.projectId.equals(projectId))
+          ..where((t) => t.chatId.equals(chatId))
           ..orderBy([(t) => OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)])
           ..limit(n))
         .get();
@@ -56,14 +56,14 @@ class MessageDao {
     return rows.reversed.map(_toDomain).toList();
   }
 
-  Future<void> deleteByProjectId(String projectId) async {
-    await (_db.delete(_db.messages)..where((t) => t.projectId.equals(projectId))).go();
+  Future<void> deleteByChatId(String chatId) async {
+    await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chatId))).go();
   }
 
   ChatMessage _toDomain(MessageRow row) {
     return ChatMessage(
       id: row.id,
-      projectId: row.projectId,
+      chatId: row.chatId,
       role: row.role == 'user' ? MessageRole.user : MessageRole.assistant,
       content: row.content,
       timestamp: row.timestamp,

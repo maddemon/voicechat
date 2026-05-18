@@ -9,11 +9,6 @@ class ProjectProvider extends ChangeNotifier {
   Project? _currentProject;
   bool _isLoading = false;
 
-  static final Project _defaultProject = Project(
-    name: '当前对话',
-    systemPrompt: '',
-  );
-
   ProjectProvider({required ProjectRepository repository})
       : _repository = repository;
 
@@ -21,9 +16,7 @@ class ProjectProvider extends ChangeNotifier {
   Project? get currentProject => _currentProject;
   bool get isLoading => _isLoading;
 
-  Project get effectiveProject => _currentProject ?? _defaultProject;
-
-  bool get isDefaultProject => _currentProject == null;
+  bool get hasProject => _currentProject != null;
 
   Future<void> loadProjects() async {
     _isLoading = true;
@@ -31,9 +24,6 @@ class ProjectProvider extends ChangeNotifier {
 
     try {
       _projects = await _repository.getAll();
-      if (_currentProject == null && _projects.isNotEmpty) {
-        _currentProject = _projects.first;
-      }
     } catch (e) {
       debugPrint('Failed to load projects: $e');
     }

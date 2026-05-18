@@ -12,7 +12,7 @@
 | -------------------------------------- | ------------------------------------- | -------- | -------------- | -------- |
 | [Phase 0](plan/phase-00-init.md)       | Flutter 项目初始化 + 基础 UI          | 2-3 天   | ✅ 基本完成     | 低       |
 | [Phase 1](plan/phase-01-service.md)    | 原生模块：前台 Service + MediaSession | 4-6 天   | ✅ 已完成       | 低       |
-| [Phase 2](plan/phase-02-bluetooth.md)  | 蓝牙按键拦截（策略 A + B）            | 4-6 天   | ✅ 已完成       | 低       |
+| [Phase 2](plan/phase-02-bluetooth.md)  | 蓝牙按键拦截（策略 A + B）            | 4-6 天   | ⚠️ 核心拦截完成，防抖/引导/策略切换/录音串联待实现 | 中       |
 | [Phase 3](plan/phase-03-voice-loop.md) | 录音 → ASR → LLM → TTS 链路           | 3-4 天   | ✅ **完成**     | 低       |
 | [Phase 4](plan/phase-04-project.md)    | Project 系统                          | 2-3 天   | ✅ **完成**     | 低       |
 | [Phase 5](plan/phase-05-background.md) | 息屏保活 + 白名单引导                 | 2-3 天   | ❌ 未开始       | 低       |
@@ -34,7 +34,7 @@
 Week 1:   Phase 0 ✅ — Flutter 项目初始化，能打字聊天（已实现）
 Week 1+:  Phase 4 ✅ — Project 系统（创建/切换/文档上传/提示词编辑）
 Week 2:   Phase 1 ✅ — 前台 Service + MediaSession（完整实现：通知栏、WakeLock、MediaSession、EventChannel）
-Week 3-4:  Phase 2 ✅ — 蓝牙按键拦截（MediaSession 策略 A + AccessibilityService 策略 B）
+Week 3-4:  Phase 2 ⚠️ — 蓝牙按键拦截（MediaSession 策略 A + AccessibilityService 策略 B 核心拦截已实现，防抖/引导/策略切换待完成）
 Week 4-5:  Phase 3 ⚠️ — 核心语音闭环（LLM/TTS/ASR 已实现，修复了 API Key 传递断裂 bug）
 Week 5-6:  Phase 4 ⚠️ — Project 系统已实现，修复了 Settings 持久化不完整问题
 Week 6-7:  Phase 5 — 息屏保活
@@ -51,7 +51,7 @@ Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 |-------|------|----------|
 | Phase 0 | Flutter 项目初始化 + 基础 UI | ✅ Drawer 导航、ChatScreen、ProjectListScreen、SettingsScreen 均完成 |
 | Phase 1 | 前台 Service + MediaSession | ✅ VoiceChatService.kt（完整前台 Service + 通知栏 + WakeLock）、VoiceChatMediaSession.kt（MediaSession KEYCODE_HEADSETHOOK 拦截）、VoiceChatEventBus.kt（事件桥接）、MainActivity.kt（MethodChannel + EventChannel）、Flutter VoiceChatServiceProvider（状态管理）|
-| Phase 2 | 蓝牙按键拦截 | ✅ VoiceChatAccessibilityService.kt（完整 KEYCODE_HEADSETHOOK + KEYCODE_MEDIA_PLAY_PAUSE 拦截），通过 EventChannel 发事件给 Flutter |
+| Phase 2 | 蓝牙按键拦截 | ⚠️ VoiceChatMediaSession.kt（MediaSession 拦截 KEYCODE_HEADSETHOOK 已实现）、VoiceChatAccessibilityService.kt（KEYCODE_HEADSETHOOK + KEYCODE_MEDIA_PLAY_PAUSE 拦截已实现）；待完成：按键防抖（双击切换）、无障碍引导页、策略切换机制、录音串联 |
 | Phase 3 | 语音闭环 | ✅ LLM (DeepSeek SSE 流式) 完成；✅ TTS (flutter_tts 自动朗读)；✅ ASR (讯飞 API 接入链路)；✅ 录音→ASR→LLM→TTS 全链路打通。⚠️ 已修复：API Key 传递断裂 bug（SettingsProvider → ChatRepository 链路）|
 | Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen、Drawer 列表均完成。⚠️ 已修复：Settings 持久化不完整（所有字段 JSON 序列化持久化）|
 | Phase 5 | 息屏保活 | ❌ 未开始 |

@@ -46,60 +46,41 @@ cd voicechat_app
 
 ```yaml
 name: voicechat_app
-description: 息屏语音聊天助手
-publish_to: "none"
+description: "An AI voice chat app for Bluetooth headphones."
+publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ^3.0.0
 
 dependencies:
   flutter:
     sdk: flutter
 
-  # 状态管理
   provider: ^6.1.0
-
-  # 路由
   go_router: ^14.0.0
-
-  # 录音
-  record: ^5.0.0
-
-  # TTS
-  flutter_tts: ^4.0.0
-
-  # 数据库
-  sqflite: ^2.3.0
-  drift: ^2.18.0
-  drift_flutter: ^0.1.0
-
-  # 网络请求
-  dio: ^5.4.0
-
-  # 蓝牙
-  flutter_blue_plus: ^1.32.0
-
-  # 音频会话管理
-  audio_session: ^0.1.21
-
-  # 后台音频服务
-  audio_service: ^0.18.15
-  just_audio: ^0.9.42
-
-  # 工具
   uuid: ^4.4.0
   path_provider: ^2.1.0
   path: ^1.9.0
   shared_preferences: ^2.2.0
-  permission_handler: ^11.3.0
+  dio: ^5.4.0
+  intl: ^0.19.0
+  file_picker: ^8.0.0
+  flutter_chat_core: ^2.0.0
+  flutter_chat_ui: ^2.0.0
+  drift: ^2.11.0
+  sqlite3_flutter_libs: ^0.5.0
+  crypto: ^3.0.0
+  flutter_tts: ^4.0.0
+  record: ^6.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  drift_dev: ^2.18.0
+  drift_dev: ^2.11.0
   build_runner: ^2.4.0
+  sqlite3: ^2.0.0
 
 flutter:
   uses-material-design: true
@@ -110,9 +91,15 @@ flutter:
 #### android/app/build.gradle
 
 ```gradle
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
 android {
     namespace = "com.zlj.voicechat_app"
-    compileSdk = 34
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -121,26 +108,32 @@ android {
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = "1.8"
     }
 
     defaultConfig {
         applicationId = "com.zlj.voicechat_app"
-        minSdk = 26  // Android 8.0
+        minSdk = 26
         targetSdk = 34
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionCode = 1
+        versionName = "0.1.0"
     }
 
     buildTypes {
         release {
             signingConfig = signingConfigs.debug
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
-```
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+}
+
+> **注意**：如果编译报 `Unresolved reference 'MediaSessionCompat'`，说明 `androidx.media:media` 版本已移除该类。请删除该依赖，并确保 [VoiceChatMediaSession.kt](file:///d:/Repos/LLM/android/app/src/main/kotlin/com/zlj/voicechat_app/VoiceChatMediaSession.kt) 使用平台 `android.media.session.MediaSession` API。
 
 #### android/app/src/main/AndroidManifest.xml
 
@@ -257,6 +250,42 @@ flutter run
 # 热重启：按 R
 # 退出：按 q
 ```
+
+### 3.1 无线调试（红米 K40/小米手机）
+
+通过 Android Studio 的 "Pair using Wi-Fi" 功能无线连接：
+
+1. 手机开启 **开发者选项 → 无线调试 → 使用配对码配对设备**
+2. Android Studio 设备选择下拉框 → **"Pair using Wi-Fi"** → 输入配对码
+3. 配对成功后选择设备运行
+
+如果直接在终端连接：
+
+```bash
+# 首次需要配对（端口号以手机屏幕显示为准）
+adb pair 192.168.x.x:端口号
+# 输入配对码
+
+# 连接（端口通常为 5555 或配对时的端口）
+adb connect 192.168.x.x:5555
+
+# 确认已连接
+adb devices
+```
+
+> **注意**：`adb` 需要添加到系统 PATH。如果报 `adb: command not found`，用完整路径：
+> ```bash
+> D:\Android\Sdk\platform-tools\adb.exe connect ...
+> ```
+
+### 3.2 小米手机安装失败处理
+
+如果 `flutter run` 报 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`：
+
+1. 打开 **开发者选项 → USB 调试（安全设置）**（注意不是 "USB 安装"）
+2. 确保手机 **亮屏且已解锁**
+3. 如果还不行，先卸载旧版本：`adb uninstall com.zlj.voicechat_app`
+4. 再运行 `flutter run`
 
 ---
 
@@ -375,6 +404,8 @@ adb logcat -s VoiceChatService:D VoiceChatMediaSession:D
 adb logcat | grep flutter
 ```
 
+> **提示**：如果 `adb` 报 `command not found`，使用完整路径 `D:\Android\Sdk\platform-tools\adb.exe` 或将 `platform-tools` 目录添加到系统 PATH。
+
 ### 5.2 蓝牙按键调试
 
 ```bash
@@ -397,12 +428,18 @@ flutter run --profile
 
 ### 5.4 常见错误
 
-| 错误                                    | 原因                            | 解决                                                |
-| --------------------------------------- | ------------------------------- | --------------------------------------------------- |
-| `MissingPluginException`                | 插件未注册                      | `flutter clean` + `flutter pub get`                 |
-| `PlatformException`                     | 原生代码异常                    | 检查 Android 日志                                   |
-| `MissingForegroundServiceTypeException` | Android 14 需要声明前台服务类型 | 在 AndroidManifest.xml 添加 `foregroundServiceType` |
-| `SecurityException`                     | 权限未申请                      | 检查 `permission_handler` 是否正确请求              |
+| 错误                                                              | 原因                                 | 解决                                                                       |
+| ----------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| `MissingPluginException`                                          | 插件未注册                           | `flutter clean` + `flutter pub get`                                        |
+| `PlatformException`                                               | 原生代码异常                         | 检查 Android 日志                                                          |
+| `MissingForegroundServiceTypeException`                           | Android 14 需要声明前台服务类型      | 在 AndroidManifest.xml 添加 `foregroundServiceType`                        |
+| `SecurityException`                                               | 权限未申请                           | 检查权限是否已申请                                                         |
+| `Bad state: Could not determine run package name`                 | Flutter 构建缓存损坏                 | `flutter clean` + 删除 `android/.dart_tool` + `flutter pub get`            |
+| `RecordLinux` 缺少 `startStream` / `hasPermission` 参数不匹配     | `record_linux` 版本与 `record_platform_interface` 不兼容 | `flutter pub upgrade --major-versions record`                               |
+| `Unresolved reference 'MediaSessionCompat'`                       | `androidx.media:media` 版本已移除 `MediaSessionCompat` 类 | 删除该依赖，改用平台 `android.media.session.MediaSession` API              |
+| `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`        | 小米手机安全限制                     | 开启 USB 调试（安全设置）+ 亮屏解锁，或 `adb uninstall` 后重试             |
+| `adb: command not found`                                          | ADB 未在 PATH 中                     | 将 `D:\Android\Sdk\platform-tools` 添加到系统 PATH，或用完整路径调用       |
+| `adb.exe: failed to install ... Failure [INSTALL_FAILED_USER_RESTRICTED]` | 小米/红米无线安装限制           | 亮屏解锁后重试；打开开发者选项 → USB 调试（安全设置）                      |
 
 ---
 
@@ -456,18 +493,20 @@ android {
 
 ## 7. 真机测试清单
 
-### 7.1 红米 K40 (MIUI) 测试要点
+### 7.1 红米 K40 (MIUI/HyperOS) 测试要点
 
+- [ ] 开启 USB 调试（安全设置）：开发者选项 → USB 调试（安全设置）→ 开启
 - [ ] 关闭"耳机唤醒小爱"：设置 -> 小爱同学 -> 耳机唤醒 -> 关闭
 - [ ] 添加省电白名单：设置 -> 应用设置 -> 应用管理 -> VoiceChat -> 省电策略 -> 无限制
 - [ ] 开启自启动：设置 -> 应用设置 -> 权限 -> 自启动 -> VoiceChat
 - [ ] 锁定多任务：最近任务 -> 长按 VoiceChat -> 锁定
+- [ ] 测试无线 ADB 连接：`adb connect <IP>:5555`（或通过 Android Studio Pair using Wi-Fi）
 - [ ] 测试息屏录音：锁屏 -> 按耳机键 -> 说话 -> 解锁查看
 
 ### 7.2 通用测试流程
 
 ```
-1. 安装 APK
+1. 安装 APK（无线：adb install 或 Android Studio 直接运行）
 2. 首次启动：权限申请（录音、通知、蓝牙）
 3. 设置页：输入 DeepSeek API Key
 4. 创建 Project：名称 + System Prompt

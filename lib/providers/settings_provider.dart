@@ -11,6 +11,10 @@ class SettingsProvider extends ChangeNotifier {
   AppSettings get settings => _settings;
   String get apiKey => _settings.deepseekApiKey;
   bool get hasApiKey => _settings.deepseekApiKey.isNotEmpty;
+  bool get hasXunfeiCredentials =>
+      _settings.xunfeiAppId.isNotEmpty &&
+      _settings.xunfeiApiKey.isNotEmpty &&
+      _settings.xunfeiApiSecret.isNotEmpty;
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
