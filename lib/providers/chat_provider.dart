@@ -7,6 +7,7 @@ import '../domain/models/chat.dart';
 import '../domain/models/message.dart';
 import '../domain/models/project.dart';
 import '../domain/models/settings.dart';
+import '../utils/error_handler.dart';
 
 
 enum ChatState { idle, loading, streaming, error }
@@ -70,8 +71,10 @@ class ChatProvider extends ChangeNotifier {
     try {
       _chats = await _repository.getChats(projectId);
       _notify();
-    } catch (e) {
-      debugPrint('Failed to load chats: $e');
+    } catch (e, stackTrace) {
+      _errorMessage = ErrorHandler.handleError(e, stackTrace);
+      _state = ChatState.error;
+      _notify();
     }
   }
 
@@ -114,8 +117,8 @@ class ChatProvider extends ChangeNotifier {
     try {
       _messages = await _repository.getHistory(_currentChat!.id);
       _state = ChatState.idle;
-    } catch (e) {
-      _errorMessage = '加载消息失败: $e';
+    } catch (e, stackTrace) {
+      _errorMessage = ErrorHandler.handleError(e, stackTrace);
       _state = ChatState.error;
     }
 
@@ -202,14 +205,14 @@ class ChatProvider extends ChangeNotifier {
 
           unawaited(_repository.updateChatSummary(chatId));
         },
-        onError: (error) {
-          _errorMessage = 'AI 响应出错: $error';
+        onError: (error, stackTrace) {
+          _errorMessage = ErrorHandler.handleError(error, stackTrace);
           _state = ChatState.error;
           _notify();
         },
       );
-    } catch (e) {
-      _errorMessage = '发送消息失败: $e';
+    } catch (e, stackTrace) {
+      _errorMessage = ErrorHandler.handleError(e, stackTrace);
       _state = ChatState.error;
       _notify();
     }
@@ -230,8 +233,8 @@ class ChatProvider extends ChangeNotifier {
     String content;
     try {
       content = await _repository.transcribeAudio(audioPath);
-    } catch (e) {
-      debugPrint('语音识别失败: $e');
+    } catch (e, stackTrace) {
+      _errorMessage = ErrorHandler.handleError(e, stackTrace);
       content = '';
     }
     if (content.isEmpty) {

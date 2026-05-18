@@ -1,0 +1,85 @@
+import 'package:get_it/get_it.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'database/database.dart';
+import 'database/daos/project_dao.dart';
+import 'database/daos/message_dao.dart';
+import 'database/daos/chat_dao.dart';
+import 'data/repositories/project_repository.dart';
+import 'data/repositories/chat_repository.dart';
+import 'providers/settings_provider.dart';
+import 'providers/project_provider.dart';
+import 'providers/chat_provider.dart';
+import 'providers/recording_provider.dart';
+import 'providers/tts_provider.dart';
+import 'providers/voice_chat_service_provider.dart';
+
+final getIt = GetIt.instance;
+
+Future<void> configureDependencies() async {
+  // ─── 数据库层 ─────────────────────────────────────────────
+  getIt.registerSingleton<AppDatabase>(AppDatabase());
+
+  // ─── DAO 层 ──────────────────────────────────────────────
+  getIt.registerSingleton<ProjectDao>(ProjectDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<MessageDao>(MessageDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<ChatDao>(ChatDao(getIt<AppDatabase>()));
+
+  // ─── Repository 层 ────────────────────────────────────────
+  getIt.registerSingleton<ProjectRepository>(
+    ProjectRepository(dao: getIt<ProjectDao>()),
+  );
+  getIt.registerSingleton<ChatRepository>(
+    ChatRepository(
+      chatDao: getIt<ChatDao>(),
+      messageDao: getIt<MessageDao>(),
+    ),
+  );
+
+  // ─── Provider 层（使用 factory 每次创建新实例）────────────
+  // 注意：这些 Provider 需要在 Widget 树中通过 Provider 包裹
+  // 这里注册是为了可以在测试中被 mock
+  getIt.registerFactory<ProjectProvider>(
+    () => ProjectProvider(repository: getIt<ProjectRepository>())..loadProjects(),
+  );
+  getIt.registerFactory<ChatProvider>(
+    () => ChatProvider(repository: getIt<ChatRepository>()),
+  );
+  getIt.registerFactory<RecordingProvider>(() => RecordingProvider());
+  getIt.registerFactory<TtsProvider>(() => TtsProvider());
+  getIt.registerFactory<VoiceChatServiceProvider>(
+    () => VoiceChatServiceProvider()..init(),
+  );
+
+  // ─── SettingsProvider（需要异步初始化）────────────────────
+  final settingsProvider = SettingsProvider();
+  await settingsProvider.loadSettings();
+  getIt.registerSingleton<SettingsProvider>(settingsProvider);
+}
+
+void disposeDependencies() {
+  getIt<AppDatabase>().dispose();
+}
+
+// ─── 辅助 Widget：自动注入 Provider ─────────────────────────
+class InjectedProviders extends StatelessWidget {
+  final Widget child;
+
+  const InjectedProviders({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: getIt<SettingsProvider>()),
+        ChangeNotifierProvider.value(value: getIt<ProjectProvider>()),
+        ChangeNotifierProvider.value(value: getIt<ChatProvider>()),
+        ChangeNotifierProvider.value(value: getIt<RecordingProvider>()),
+        ChangeNotifierProvider.value(value: getIt<TtsProvider>()),
+        ChangeNotifierProvider.value(value: getIt<VoiceChatServiceProvider>()),
+      ],
+      child: child,
+    );
+  }
+}

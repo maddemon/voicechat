@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+
+import '../config/app_config.dart';
 import '../data/models/tool_call.dart';
+import '../utils/error_handler.dart';
 
 class LlmService {
   final Dio _dio;
@@ -9,14 +12,14 @@ class LlmService {
 
   LlmService({
     required String apiKey,
-    String baseUrl = 'https://api.deepseek.com/v1',
+    String? baseUrl,
     Dio? dio,
   })  : _apiKey = apiKey,
-        _baseUrl = baseUrl,
+        _baseUrl = baseUrl ?? AppConfig.deepseekBaseUrl,
         _dio = dio ?? Dio(BaseOptions(
-          baseUrl: baseUrl,
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 30),
+          baseUrl: baseUrl ?? AppConfig.deepseekBaseUrl,
+          connectTimeout: const Duration(milliseconds: AppConfig.llmStreamTimeout),
+          receiveTimeout: const Duration(milliseconds: AppConfig.llmStreamTimeout),
         ));
 
   /// 更新 API Key，复用 Dio 实例避免连接泄漏
@@ -70,16 +73,11 @@ class LlmService {
           if (content != null && content.isNotEmpty) {
             yield content;
           }
-        } catch (e) {
-          debugPrint('SSE 数据解析异常: $e, 原始数据: $data');
+        } catch (e, stackTrace) {
+          ErrorHandler.handleError(e, stackTrace);
         }
       }
     }
-  }
-
-  void debugPrint(String message) {
-    // ignore: avoid_print
-    print(message);
   }
 
   Future<String> chatSync({

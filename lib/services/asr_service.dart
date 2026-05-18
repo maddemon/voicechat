@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import '../config/app_config.dart';
 import '../data/models/xunfei_asr_response.dart';
 
 class AsrService {
@@ -10,7 +11,7 @@ class AsrService {
   String _appId;
   String _apiKey;
   String _apiSecret;
-  final String _baseUrl = 'https://api.xfyun.cn/v1/service/v1/iat';
+  final String _baseUrl = AppConfig.xunfeiAsrBaseUrl;
 
   AsrService({
     String appId = '',

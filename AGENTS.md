@@ -61,6 +61,8 @@ lib/
 - 改数据模型同步更新 [data-model.md](file:///d:/Repos/LLM/docs/data-model.md)
 - API Key 禁止硬编码，通过设置页输入
 - 错误处理统一 try/catch，用户可见错误用中文
+- 临时/日志文件必须放到 `tmp/` 目录，禁止提交到 git
+- 单元测试编写规范详见 [testing-guide.md](file:///d:/Repos/LLM/docs/testing-guide.md)
 
 ## 6. 可用 Skills
 

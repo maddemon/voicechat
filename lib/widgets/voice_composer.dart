@@ -474,10 +474,10 @@ class _AnimatedTextFieldState extends State<_AnimatedTextField> {
         TextField(
           controller: widget.textController,
           focusNode: widget.focusNode,
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             hintText: '输入消息...',
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
+            contentPadding: EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 12,
             ),

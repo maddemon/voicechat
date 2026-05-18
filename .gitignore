@@ -95,3 +95,12 @@ web/flutter_service_worker.js
 *.temp
 .DS_Store
 Thumbs.db
+
+# 临时文件/分析输出
+tmp/
+logs/
+*.txt
+!LICENSE.txt
+!NOTICE.txt
+!README.txt
+!CHANGELOG.txt
