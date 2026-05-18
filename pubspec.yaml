@@ -25,7 +25,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.0
   crypto: ^3.0.0
   flutter_tts: ^4.0.0
-  record: ^5.0.0
+  record: ^6.2.0
 
 dev_dependencies:
   flutter_test:
