@@ -17,9 +17,11 @@ import '../providers/tts_provider.dart';
 import '../providers/voice_chat_service_provider.dart';
 import '../utils/markdown_sanitizer.dart';
 import '../widgets/project_home_view.dart';
+import '../widgets/reasoning_panel.dart';
 import '../widgets/voice_composer.dart';
 import '../widgets/voice_recording_overlay.dart';
 import '../widgets/welcome_view.dart';
+import '../widgets/empty_chat_view.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -476,7 +478,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       },
                     );
                   }
-                  return _EmptyChatView(
+                  return EmptyChatView(
                     projectName: context.watch<ProjectProvider>().currentProject?.name,
                   );
                 }
@@ -662,7 +664,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (reasoningText != null && reasoningText.isNotEmpty)
-                                _ReasoningPanel(
+                                ReasoningPanel(
                                   reasoning: reasoningText,
                                   isStreaming: isStreaming,
                                   messageId: messageId,
@@ -770,185 +772,6 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           const SizedBox.shrink(),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReasoningPanel extends StatelessWidget {
-  final String reasoning;
-  final bool isStreaming;
-  final String messageId;
-  final bool expanded;
-  final ValueChanged<bool> onExpandedChanged;
-
-  const _ReasoningPanel({
-    required this.reasoning,
-    required this.isStreaming,
-    required this.messageId,
-    required this.expanded,
-    required this.onExpandedChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    
-    // 判断是否正在思考（流式中且思考内容还在增长）
-    final isThinking = isStreaming;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          onTap: () => onExpandedChanged(!expanded),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isThinking)
-                  SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.colorScheme.primary.withValues(alpha: 0.7),
-                    ),
-                  )
-                else
-                  Icon(
-                    Icons.psychology_outlined,
-                    size: 14,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                  ),
-                const SizedBox(width: 6),
-                Text(
-                  isThinking ? '正在思考...' : '思考过程',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  expanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
-                  size: 14,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedCrossFade(
-          firstChild: const SizedBox.shrink(),
-          secondChild: Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(8),
-              border: Border(
-                left: BorderSide(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
-                  width: 2,
-                ),
-              ),
-            ),
-            child: MarkdownBody(
-              data: reasoning,
-              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                p: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  height: 1.4,
-                ),
-                code: TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  backgroundColor: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
-                ),
-                h1: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                h2: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                h3: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                blockquote: TextStyle(
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                ),
-                listBullet: TextStyle(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                ),
-              ),
-            ),
-          ),
-          crossFadeState: expanded
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
-          duration: const Duration(milliseconds: 200),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-class _EmptyChatView extends StatelessWidget {
-  final String? projectName;
-
-  const _EmptyChatView({this.projectName});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.chat_bubble_outline,
-            size: 64,
-            color: theme.colorScheme.primary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            projectName ?? '新对话',
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '开始输入消息，或按住话筒按钮说话',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-            ),
-          ),
         ],
       ),
     );
