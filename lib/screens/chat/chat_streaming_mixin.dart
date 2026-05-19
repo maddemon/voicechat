@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:provider/provider.dart';
 
-import '../../domain/models/message.dart' as domain;
 import '../../providers/chat_provider.dart';
-import '../../providers/tts_provider.dart';
-import '../chat_screen.dart';
+import '../../providers/settings_provider.dart';
 
 /// 抽取自 _ChatScreenState 的流式消息处理逻辑
 /// 使用 mixin 需要在 _ChatScreenState 中把字段改为 public
@@ -24,6 +22,8 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   Function(ChatProvider) get onSpeakLastAssistantMessage;
 
   StreamSubscription<ChatProvider>? _providerSubscription;
+  bool get deepThinkingEnabled;
+  set deepThinkingEnabled(bool v);
 
   void initStreamListener() {
     final context = this.context;
@@ -64,6 +64,17 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       }
 
       previousState = provider.state;
+    });
+
+    // 监听 SettingsProvider 的变化，同步深度思考状态
+    context.read<SettingsProvider>().addListener(() {
+      if (!mounted) return;
+      final settingsProvider = context.read<SettingsProvider>();
+      if (deepThinkingEnabled != settingsProvider.settings.deepThinkingEnabled) {
+        setState(() {
+          deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
+        });
+      }
     });
   }
 

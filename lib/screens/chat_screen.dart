@@ -14,6 +14,7 @@ import '../providers/tts_provider.dart';
 import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
+import 'chat/chat_streaming_mixin.dart';
 import '../widgets/bluetooth_recording_banner.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -23,22 +24,27 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
+  @override
   late InMemoryChatController chatController;
+  @override
   final ScrollController scrollController = ScrollController();
   final _currentUser = const User(id: 'user');
   final _agent = const User(id: 'agent');
   final TextEditingController textController = TextEditingController();
   final FocusNode focusNode = FocusNode();
   final GlobalKey composerKey = GlobalKey();
-  StreamSubscription<ChatProvider>? _providerSubscription;
+  @override
   bool isStreaming = false;
-  ChatState _previousState = ChatState.idle;
+  @override
+  ChatState previousState = ChatState.idle;
   bool isComposerMaximized = false;
+  @override
   bool deepThinkingEnabled = false;
 
   // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
-  static const String streamingPlaceholderId = '_streaming_';
+  @override
+  String get streamingPlaceholderId => '_streaming_';
 
   @override
   void initState() {
@@ -60,62 +66,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   @override
-  void initStreamListener() {
-    // 监听 ChatProvider 的状态变化
-    _providerSubscription = context
-        .read<ChatProvider>()
-        .stream
-        .listen((provider) {
-      if (!mounted) return;
-      final wasStreaming = isStreaming;
-      isStreaming = provider.state == ChatState.streaming;
-
-      if (_previousState == ChatState.loading && provider.state == ChatState.idle) {
-        loadCurrentMessages();
-      }
-
-      if (provider.state == ChatState.error && _previousState != ChatState.error) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(provider.errorMessage),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-
-      // 流式进行中：触发重建以更新占位消息
-      if (isStreaming) {
-        updateStreamingPlaceholder();
-        // 强制重建 ChatMessageList，确保流式内容实时显示
-        setState(() {});
-      }
-
-      if (wasStreaming && !isStreaming) {
-        removeStreamingPlaceholder();
-        loadCurrentMessages();
-        _speakLastAssistantMessage(provider);
-      }
-
-      final title = provider.lastGeneratedTitle;
-      if (title.isNotEmpty) {
-        setState(() {});
-      }
-
-      _previousState = provider.state;
-    });
-
-    // 监听 SettingsProvider 的变化，同步深度思考状态
-    context.read<SettingsProvider>().addListener(() {
-      if (!mounted) return;
-      final settingsProvider = context.read<SettingsProvider>();
-      if (deepThinkingEnabled != settingsProvider.settings.deepThinkingEnabled) {
-        setState(() {
-          deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
-        });
-      }
-    });
-  }
+  VoidCallback get onLoadCurrentMessages => loadCurrentMessages;
+  
+  @override
+  Function(ChatProvider) get onSpeakLastAssistantMessage => _speakLastAssistantMessage;
 
   void loadCurrentMessages() {
     final chatProvider = context.read<ChatProvider>();
@@ -296,6 +250,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// 更新流式占位消息:确保 chatController 中始终只有一条流式占位消息
   /// 每次调用都会更新占位消息,触发 Chat widget 重建以显示最新流式内容
+  @override
   void updateStreamingPlaceholder() {
     // 如果不在流式状态,不插入占位消息
     if (!isStreaming) return;
@@ -332,6 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// 流式完成后移除占位消息
+  @override
   void removeStreamingPlaceholder() {
     final existing = chatController.messages
         .whereType<TextMessage>()
@@ -354,7 +310,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    _providerSubscription?.cancel();
+    disposeStreaming();
     chatController.dispose();
     textController.dispose();
     focusNode.dispose();

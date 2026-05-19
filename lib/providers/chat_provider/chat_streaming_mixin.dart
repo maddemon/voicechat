@@ -1,0 +1,177 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../domain/models/message.dart';
+import '../../utils/error_handler.dart';
+import '../chat_provider.dart' show ChatState;
+
+/// ChatProvider 的流式消息处理模块
+mixin ChatStreamingMixin on ChangeNotifier {
+  // 由使用此 mixin 的类提供这些字段和方法
+  List<ChatMessage> get messages;
+  set messages(List<ChatMessage> value);
+  
+  ChatState get state;
+  set state(ChatState value);
+  
+  String get currentStreamingContent;
+  set currentStreamingContent(String value);
+  
+  String get currentStreamingReasoning;
+  set currentStreamingReasoning(String value);
+  
+  String get errorMessage;
+  set errorMessage(String value);
+  
+  String get lastGeneratedTitle;
+  set lastGeneratedTitle(String value);
+  
+  void notify();
+
+  StreamSubscription<String>? _streamSubscription;
+  Timer? _typingTimer;
+  final StringBuffer _tokenBuffer = StringBuffer();
+  final StringBuffer _reasoningBuffer = StringBuffer();
+  bool _isInThinkTag = false;
+
+  void _processToken(String token) {
+    if (token.isEmpty) return;
+
+    var remaining = _cleanInvalidUtf16(token);
+
+    while (remaining.isNotEmpty) {
+      if (!_isInThinkTag) {
+        final thinkStart = remaining.indexOf('<think>');
+        if (thinkStart == -1) {
+          _tokenBuffer.write(remaining);
+          remaining = '';
+        } else {
+          if (thinkStart > 0) {
+            _tokenBuffer.write(remaining.substring(0, thinkStart));
+          }
+          remaining = remaining.substring(thinkStart + 7);
+          _isInThinkTag = true;
+        }
+      } else {
+        final thinkEnd = remaining.indexOf('</think>');
+        if (thinkEnd == -1) {
+          _reasoningBuffer.write(remaining);
+          remaining = '';
+        } else {
+          _reasoningBuffer.write(remaining.substring(0, thinkEnd));
+          remaining = remaining.substring(thinkEnd + 8);
+          _isInThinkTag = false;
+        }
+      }
+    }
+  }
+
+  String _cleanInvalidUtf16(String input) {
+    try {
+      return input.replaceAll(
+        RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+        '',
+      );
+    } catch (_) {
+      return input;
+    }
+  }
+
+  void _flushBuffers() {
+    if (_tokenBuffer.isNotEmpty) {
+      currentStreamingContent += _tokenBuffer.toString();
+      _tokenBuffer.clear();
+    }
+    if (_reasoningBuffer.isNotEmpty) {
+      currentStreamingReasoning += _reasoningBuffer.toString();
+      _reasoningBuffer.clear();
+    }
+    notify();
+  }
+
+  void _startTypingAnimation() {
+    if (_typingTimer?.isActive ?? false) return;
+
+    _typingTimer = Timer.periodic(
+      const Duration(milliseconds: 30),
+      (timer) {
+        final hasContent = _tokenBuffer.isNotEmpty;
+        final hasReasoning = _reasoningBuffer.isNotEmpty;
+
+        if (!hasContent && !hasReasoning) {
+          timer.cancel();
+          return;
+        }
+
+        // 严格串行策略：必须等思考内容完全显示后，才开始显示回答
+        // 1. 只要思考缓冲区还有数据，就继续输出思考
+        // 2. 只有当思考缓冲区完全清空后，才开始处理正文缓冲区
+        if (hasReasoning) {
+          // 思考阶段：逐字输出 reasoning
+          final bufferText = _reasoningBuffer.toString();
+          final char = bufferText.substring(0, 1);
+          final remaining = bufferText.substring(1);
+          currentStreamingReasoning += char;
+          _reasoningBuffer
+            ..clear()
+            ..write(remaining);
+        } else if (hasContent && _reasoningBuffer.length == 0) {
+          // 回答阶段：只有思考缓冲区完全清空后，才逐字输出 content
+          // 注意：必须检查 _reasoningBuffer.length == 0，而不是 _isInThinkTag
+          // 因为 _isInThinkTag 可能在 </think> 出现时就被设为 false，
+          // 但 _reasoningBuffer 可能还有剩余字符没显示完
+          final bufferText = _tokenBuffer.toString();
+          final char = bufferText.substring(0, 1);
+          final remaining = bufferText.substring(1);
+          currentStreamingContent += char;
+          _tokenBuffer
+            ..clear()
+            ..write(remaining);
+        }
+
+        notify();
+      },
+    );
+  }
+
+  void cancelStreaming() {
+    _streamSubscription?.cancel();
+    _streamSubscription = null;
+    _typingTimer?.cancel();
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
+    currentStreamingContent = '';
+    currentStreamingReasoning = '';
+    state = ChatState.idle;
+    notify();
+  }
+
+  void disposeStreaming() {
+    _streamSubscription?.cancel();
+    _typingTimer?.cancel();
+  }
+
+  // 暴露给外部使用的方法
+  StreamSubscription<String>? get streamSubscription => _streamSubscription;
+  set streamSubscription(StreamSubscription<String>? value) {
+    _streamSubscription = value;
+  }
+
+  Timer? get typingTimer => _typingTimer;
+  set typingTimer(Timer? value) {
+    _typingTimer = value;
+  }
+
+  StringBuffer get tokenBuffer => _tokenBuffer;
+  StringBuffer get reasoningBuffer => _reasoningBuffer;
+  bool get isInThinkTag => _isInThinkTag;
+  set isInThinkTag(bool value) {
+    _isInThinkTag = value;
+  }
+
+  // 公开方法供外部调用
+  void processToken(String token) => _processToken(token);
+  void flushBuffers() => _flushBuffers();
+  void startTypingAnimation() => _startTypingAnimation();
+}

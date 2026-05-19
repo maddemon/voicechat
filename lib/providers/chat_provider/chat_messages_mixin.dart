@@ -1,0 +1,266 @@
+import 'dart:async';
+import 'dart:developer' as dev;
+
+import '../../data/repositories/chat_repository.dart';
+import '../../domain/models/chat.dart';
+import '../../domain/models/message.dart';
+import '../../domain/models/project.dart';
+import '../../domain/models/settings.dart';
+import '../../utils/error_handler.dart';
+import '../chat_provider.dart' show ChatState;
+import 'chat_streaming_mixin.dart';
+
+/// ChatProvider 的消息加载和发送模块
+mixin ChatMessagesMixin on ChatStreamingMixin {
+  // 由使用此 mixin 的类提供这些字段和方法
+  ChatRepository get repository;
+  
+  List<ChatMessage> get messages;
+  set messages(List<ChatMessage> value);
+  
+  ChatState get state;
+  set state(ChatState value);
+  
+  String get errorMessage;
+  set errorMessage(String value);
+  
+  String get lastGeneratedTitle;
+  set lastGeneratedTitle(String value);
+  
+  Chat? get currentChat;
+  set currentChat(Chat? value);
+  
+  List<Chat> get chats;
+  set chats(List<Chat> value);
+  
+  void notify();
+
+  Future<void> loadChats(String? projectId) async {
+    try {
+      chats = await repository.getChats(projectId);
+      notify();
+    } catch (e, stackTrace) {
+      errorMessage = ErrorHandler.handleError(e, stackTrace);
+      state = ChatState.error;
+      notify();
+    }
+  }
+
+  Future<Chat> createChat({String? projectId}) async {
+    final chat = await repository.createChat(projectId: projectId);
+    chats.insert(0, chat);
+    currentChat = chat;
+    messages = [];
+    state = ChatState.idle;
+    notify();
+    return chat;
+  }
+
+  Future<void> switchChat(Chat chat) async {
+    currentChat = chat;
+    await loadMessages();
+  }
+
+  Future<void> deleteChat(String chatId) async {
+    await repository.deleteChat(chatId);
+    chats.removeWhere((c) => c.id == chatId);
+    if (currentChat?.id == chatId) {
+      currentChat = null;
+      messages = [];
+    }
+    notify();
+  }
+
+  void clearCurrentChat() {
+    currentChat = null;
+    messages = [];
+    notify();
+  }
+
+  Future<void> loadMessages() async {
+    if (currentChat == null) return;
+    state = ChatState.loading;
+    notify();
+
+    try {
+      messages = await repository.getHistory(currentChat!.id);
+      state = ChatState.idle;
+    } catch (e, stackTrace) {
+      errorMessage = ErrorHandler.handleError(e, stackTrace);
+      state = ChatState.error;
+    }
+
+    notify();
+  }
+
+  Future<void> sendMessage({
+    required Project? project,
+    required String content,
+    String? audioPath,
+    bool deepThinkingEnabled = false,
+    AppSettings? settings,
+  }) async {
+    if (content.trim().isEmpty && audioPath == null) return;
+    if (currentChat == null) return;
+
+    dev.log('[ChatProvider] sendMessage called with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+
+    final chatId = currentChat!.id;
+
+    final userMessage = await repository.saveUserMessage(
+      chatId: chatId,
+      content: content.trim(),
+      audioPath: audioPath,
+    );
+
+    final isFirstMessage = messages.isEmpty;
+    messages.add(userMessage);
+    state = ChatState.streaming;
+    currentStreamingContent = '';
+    currentStreamingReasoning = '';
+    lastGeneratedTitle = '';
+    isInThinkTag = false;
+    notify();
+    
+    if (isFirstMessage) {
+      repository.generateTitle(content.trim()).then((title) {
+        lastGeneratedTitle = title;
+        repository.updateChatTitle(chatId, title);
+        currentChat = Chat(
+          id: currentChat!.id,
+          projectId: currentChat!.projectId,
+          title: title,
+          summary: currentChat!.summary,
+          createdAt: currentChat!.createdAt,
+          updatedAt: DateTime.now(),
+        );
+        notify();
+      });
+    }
+
+    try {
+      final history = messages.where((m) => m.id != userMessage.id).toList();
+
+      final projectOrDefault = project ?? Project(name: 'default', systemPrompt: '');
+      final hasDocuments = projectOrDefault.documents.isNotEmpty;
+      dev.log('[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}', name: 'Debug');
+      final stream = hasDocuments
+          ? repository.chatStreamWithTools(
+              project: projectOrDefault,
+              history: history,
+              userMessage: content.trim(),
+              chatSummary: currentChat?.summary,
+              projectSummary: projectOrDefault.summary,
+              deepThinkingEnabled: deepThinkingEnabled,
+              defaultModel: settings?.model,
+            )
+          : repository.chatStream(
+              project: projectOrDefault,
+              history: history,
+              userMessage: content.trim(),
+              chatSummary: currentChat?.summary,
+              projectSummary: projectOrDefault.summary,
+              deepThinkingEnabled: deepThinkingEnabled,
+              defaultModel: settings?.model,
+            );
+
+      streamSubscription = stream.listen(
+        (token) {
+          processToken(token);
+          startTypingAnimation();
+        },
+        onDone: () async {
+          typingTimer?.cancel();
+          if (tokenBuffer.isNotEmpty || reasoningBuffer.isNotEmpty) {
+            flushBuffers();
+          }
+          if (currentStreamingContent.isNotEmpty ||
+              currentStreamingReasoning.isNotEmpty) {
+            final fullContent = currentStreamingReasoning.isNotEmpty
+                ? '<think>$currentStreamingReasoning</think>\n\n$currentStreamingContent'
+                : currentStreamingContent;
+            final assistantMessage =
+                await repository.saveAssistantMessage(
+              chatId: chatId,
+              content: fullContent,
+            );
+            // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
+            // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
+            final cleanContent = currentStreamingReasoning.isNotEmpty
+                ? currentStreamingContent
+                : fullContent;
+            final reasoning = currentStreamingReasoning.isNotEmpty
+                ? currentStreamingReasoning
+                : null;
+            messages.add(assistantMessage.copyWith(
+              content: cleanContent,
+              reasoningContent: reasoning,
+            ));
+          }
+          currentStreamingContent = '';
+          currentStreamingReasoning = '';
+          state = ChatState.idle;
+          notify();
+
+          unawaited(repository.updateChatSummary(chatId));
+        },
+        onError: (error, stackTrace) {
+          typingTimer?.cancel();
+          tokenBuffer.clear();
+          reasoningBuffer.clear();
+          errorMessage = ErrorHandler.handleError(error, stackTrace);
+          state = ChatState.error;
+          notify();
+        },
+      );
+    } catch (e, stackTrace) {
+      errorMessage = ErrorHandler.handleError(e, stackTrace);
+      state = ChatState.error;
+      notify();
+    }
+  }
+
+  Future<void> sendAudioMessage({
+    required Project? project,
+    required String audioPath,
+    required String xunfeiAppId,
+    required String xunfeiApiKey,
+    required String xunfeiApiSecret,
+    AppSettings? settings,
+  }) async {
+    repository.updateAsrCredentials(
+      appId: xunfeiAppId,
+      apiKey: xunfeiApiKey,
+      apiSecret: xunfeiApiSecret,
+    );
+
+    state = ChatState.loading;
+    errorMessage = '';
+    notify();
+
+    String content;
+    try {
+      content = await repository.transcribeAudio(audioPath);
+    } catch (e, stackTrace) {
+      errorMessage = ErrorHandler.handleError(e, stackTrace);
+      state = ChatState.error;
+      notify();
+      return;
+    }
+    if (content.isEmpty) {
+      errorMessage = '未能识别到语音内容，请重试';
+      state = ChatState.error;
+      notify();
+      return;
+    }
+    final deepThinkingEnabled = settings?.deepThinkingEnabled ?? false;
+    dev.log('[ChatProvider] sendAudioMessage with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+    await sendMessage(
+      project: project,
+      content: content,
+      audioPath: audioPath,
+      deepThinkingEnabled: deepThinkingEnabled,
+      settings: settings,
+    );
+  }
+}
