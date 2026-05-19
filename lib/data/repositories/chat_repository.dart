@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
 import 'dart:io';
 
 import '../../data/models/tool_call.dart';
@@ -99,6 +100,8 @@ class ChatRepository {
     required String userMessage,
     String? chatSummary,
     String? projectSummary,
+    bool deepThinkingEnabled = false,
+    String? defaultModel,
   }) {
     if (_llmService == null) {
       throw Exception('API Key 未设置，请在设置中配置');
@@ -110,10 +113,14 @@ class ChatRepository {
       chatSummary: chatSummary,
       projectSummary: projectSummary,
     );
+    // 优先使用传入的 defaultModel（来自设置），否则使用 project.model
+    final model = defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
+    dev.log('[ChatRepository] chatStream using model: $model (defaultModel: $defaultModel, project.model: ${project.model})', name: 'Debug');
     return _llmService!.chatStream(
       messages: context,
-      model: project.model,
+      model: model,
       temperature: project.temperature,
+      deepThinkingEnabled: deepThinkingEnabled,
     );
   }
 
@@ -306,10 +313,15 @@ class ChatRepository {
     required String userMessage,
     String? chatSummary,
     String? projectSummary,
+    bool deepThinkingEnabled = false,
+    String? defaultModel,
   }) async* {
     if (_llmService == null) {
       throw Exception('API Key 未设置，请在设置中配置');
     }
+
+    // 优先使用传入的 defaultModel（来自设置），否则使用 project.model
+    final model = defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
 
     final context = buildContext(
       project: project,
@@ -326,8 +338,9 @@ class ChatRepository {
     final rawResponse = await _llmService!.chatWithTools(
       messages: messages,
       tools: _getEnabledTools(project),
-      model: project.model,
+      model: model,
       temperature: project.temperature,
+      deepThinkingEnabled: deepThinkingEnabled,
     );
 
     final toolCalls = _llmService!.parseToolCalls(rawResponse);
@@ -362,8 +375,9 @@ class ChatRepository {
 
     yield* _llmService!.chatStream(
       messages: messages,
-      model: project.model,
+      model: model,
       temperature: project.temperature,
+      deepThinkingEnabled: deepThinkingEnabled,
     );
   }
 

@@ -22,6 +22,7 @@ class AppSettings {
   final String xunfeiApiSecret;
   final SearchEngine searchEngine;
   final String searchApiKey;
+  final bool deepThinkingEnabled;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -35,6 +36,7 @@ class AppSettings {
     this.xunfeiApiSecret = '',
     this.searchEngine = SearchEngine.duckduckgo,
     this.searchApiKey = '',
+    this.deepThinkingEnabled = false,
   });
 
   AppSettings copyWith({
@@ -49,6 +51,7 @@ class AppSettings {
     String? xunfeiApiSecret,
     SearchEngine? searchEngine,
     String? searchApiKey,
+    bool? deepThinkingEnabled,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -62,6 +65,7 @@ class AppSettings {
       xunfeiApiSecret: xunfeiApiSecret ?? this.xunfeiApiSecret,
       searchEngine: searchEngine ?? this.searchEngine,
       searchApiKey: searchApiKey ?? this.searchApiKey,
+      deepThinkingEnabled: deepThinkingEnabled ?? this.deepThinkingEnabled,
     );
   }
 
@@ -78,6 +82,7 @@ class AppSettings {
       'xunfeiApiSecret': xunfeiApiSecret,
       'searchEngine': searchEngine.name,
       'searchApiKey': searchApiKey,
+      'deepThinkingEnabled': deepThinkingEnabled.toString(),
     };
   }
 
@@ -100,6 +105,7 @@ class AppSettings {
         orElse: () => SearchEngine.duckduckgo,
       ),
       searchApiKey: map['searchApiKey'] ?? '',
+      deepThinkingEnabled: map['deepThinkingEnabled'] == 'true',
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
+
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
@@ -35,7 +37,27 @@ class LlmService {
     required List<Map<String, Object?>> messages,
     String model = 'deepseek-chat',
     double temperature = 0.7,
+    bool deepThinkingEnabled = false,
   }) async* {
+    final Map<String, Object?> requestData = {
+      'model': model,
+      'messages': messages,
+      'stream': true,
+    };
+
+    if (deepThinkingEnabled) {
+      requestData['reasoning_effort'] = 'high';
+      requestData['extra_body'] = <String, Object>{
+        'thinking': <String, Object>{'type': 'enabled'},
+      };
+      dev.log('[LLM] Deep thinking enabled, request has reasoning_effort: ${requestData.containsKey('reasoning_effort')}', name: 'DeepThinking');
+    } else {
+      requestData['temperature'] = temperature;
+    }
+
+    dev.log('[LLM] Full request: ${jsonEncode(requestData)}', name: 'DeepThinking');
+    dev.log('[LLM] Using model: $model, deepThinking: $deepThinkingEnabled', name: 'Debug');
+
     final response = await _dio.post(
       '/chat/completions',
       options: Options(
@@ -45,19 +67,14 @@ class LlmService {
         },
         responseType: ResponseType.stream,
       ),
-      data: {
-        'model': model,
-        'messages': messages,
-        'stream': true,
-        'temperature': temperature,
-      },
+      data: requestData,
     );
 
     final stream = response.data.stream as Stream<List<int>>;
     String buffer = '';
 
     await for (final chunk in stream) {
-      buffer += utf8.decode(chunk);
+      buffer += utf8.decode(chunk, allowMalformed: true);
       final lines = buffer.split('\n');
       buffer = lines.removeLast();
 
@@ -70,6 +87,18 @@ class LlmService {
           final json = jsonDecode(data) as Map<String, dynamic>;
           final delta = json['choices']?[0]?['delta'] as Map<String, dynamic>?;
           final content = delta?['content'] as String?;
+          final reasoningContentRaw = delta?['reasoning_content'];
+          final reasoningContent = (reasoningContentRaw is String && reasoningContentRaw.isNotEmpty && reasoningContentRaw != 'null')
+              ? reasoningContentRaw
+              : null;
+          dev.log('[LLM] delta: content="${content ?? 'null'}", reasoning="${reasoningContent ?? 'null'}"', name: 'DeepThinking');
+          
+          // 优先输出 reasoning_content（思考阶段）
+          if (reasoningContent != null) {
+            yield '<think>$reasoningContent</think>';
+          }
+          // 然后输出 content（回答阶段）
+          // 注意：即使 reasoningContent 不为 null，也要输出 content，避免丢失数据
           if (content != null && content.isNotEmpty) {
             yield content;
           }
@@ -106,20 +135,31 @@ class LlmService {
     required List<Map<String, dynamic>> tools,
     String model = 'deepseek-chat',
     double temperature = 0.7,
+    bool deepThinkingEnabled = false,
   }) async {
+    final requestData = <String, Object?>{
+      'model': model,
+      'messages': messages,
+      'stream': false,
+      'tools': tools,
+    };
+
+    if (deepThinkingEnabled) {
+      requestData['reasoning_effort'] = 'high';
+      requestData['extra_body'] = {
+        'thinking': {'type': 'enabled'},
+      };
+    } else {
+      requestData['temperature'] = temperature;
+    }
+
     final response = await _dio.post(
       '/chat/completions',
       options: Options(headers: {
         'Authorization': 'Bearer $_apiKey',
         'Content-Type': 'application/json',
       }),
-      data: {
-        'model': model,
-        'messages': messages,
-        'stream': false,
-        'temperature': temperature,
-        'tools': tools,
-      },
+      data: requestData,
     );
     if (response.data is! Map<String, dynamic>) {
       throw Exception('API 返回格式异常: 期望 Map，实际为 ${response.data.runtimeType}');

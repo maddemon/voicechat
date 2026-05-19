@@ -6,6 +6,7 @@ class MarkdownSanitizer {
 
     var result = text;
 
+    result = _cleanInvalidUtf16(result);
     result = _sanitizeInlineCode(result);
     result = _sanitizeCodeBlock(result);
     result = _sanitizeBold(result);
@@ -14,6 +15,17 @@ class MarkdownSanitizer {
     result = _sanitizeLink(result);
 
     return result;
+  }
+
+  static String _cleanInvalidUtf16(String input) {
+    try {
+      return input.replaceAll(
+        RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+        '',
+      );
+    } catch (_) {
+      return input;
+    }
   }
 
   static String _sanitizeInlineCode(String text) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as dev;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
@@ -39,6 +40,10 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isStreaming = false;
   ChatState _previousState = ChatState.idle;
   bool _isComposerMaximized = false;
+  bool _deepThinkingEnabled = false;
+  
+  // 用于保存每个消息的思考面板展开状态
+  final Map<String, bool> _reasoningExpandedStates = {};
 
   // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
   static const String _streamingPlaceholderId = '_streaming_';
@@ -47,6 +52,10 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _chatController = InMemoryChatController();
+    // 从设置中加载深度思考状态
+    final settingsProvider = context.read<SettingsProvider>();
+    _deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
+    dev.log('[ChatScreen] initState - model: ${settingsProvider.settings.model}, deepThinking: $_deepThinkingEnabled', name: 'Debug');
     _initStreamListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chatProvider = context.read<ChatProvider>();
@@ -59,6 +68,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _initStreamListener() {
+    // 监听 ChatProvider 的状态变化
     _providerSubscription = context
         .read<ChatProvider>()
         .stream
@@ -81,12 +91,9 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
 
-      // 流式进行中：实时更新占位消息让用户看到中间内容
+      // 流式进行中：触发重建以更新占位消息
       if (_isStreaming) {
-        _updateStreamingContent(
-          provider.currentStreamingContent,
-          provider.currentStreamingReasoning,
-        );
+        _updateStreamingPlaceholder();
       }
 
       if (wasStreaming && !_isStreaming) {
@@ -102,12 +109,33 @@ class _ChatScreenState extends State<ChatScreen> {
 
       _previousState = provider.state;
     });
+
+    // 监听 SettingsProvider 的变化，同步深度思考状态
+    context.read<SettingsProvider>().addListener(() {
+      if (!mounted) return;
+      final settingsProvider = context.read<SettingsProvider>();
+      if (_deepThinkingEnabled != settingsProvider.settings.deepThinkingEnabled) {
+        setState(() {
+          _deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
+        });
+      }
+    });
   }
 
   void _loadCurrentMessages() {
     final chatProvider = context.read<ChatProvider>();
+
+    // 如果正在 streaming，排除最后一条 assistant 消息（正在生成的）
+    // 流式内容由 textMessageBuilder 直接通过 ChatProvider 获取并显示
+    List<domain.ChatMessage> messagesToShow;
+    if (_isStreaming && chatProvider.messages.isNotEmpty && chatProvider.messages.last.role == domain.MessageRole.assistant) {
+      messagesToShow = chatProvider.messages.take(chatProvider.messages.length - 1).toList();
+    } else {
+      messagesToShow = chatProvider.messages;
+    }
+
     _chatController.setMessages(
-      chatProvider.messages.map(_toChatUiMessage).toList(),
+      messagesToShow.map(_toChatUiMessage).toList(),
     );
     _scrollToBottom();
   }
@@ -154,21 +182,19 @@ class _ChatScreenState extends State<ChatScreen> {
       await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
     }
 
-    await _chatController.insertMessage(
-      TextMessage(
-        id: 'pending_${DateTime.now().millisecondsSinceEpoch}',
-        authorId: _currentUser.id,
-        createdAt: DateTime.now().toUtc(),
-        text: text.trim(),
-      ),
-    );
     _textController.clear();
-    _scrollToBottom();
+    // 不直接插入消息到 _chatController，由 _loadCurrentMessages 统一加载
+    // 避免消息重复（ChatProvider 也会将消息加入 _messages）
 
     try {
+      final deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
+      final model = settingsProvider.settings.model;
+      dev.log('[ChatScreen] Sending message with model: $model, deepThinking: $deepThinkingEnabled', name: 'Debug');
       await chatProvider.sendMessage(
         project: projectProvider.currentProject,
         content: text.trim(),
+        deepThinkingEnabled: deepThinkingEnabled,
+        settings: settingsProvider.settings,
       );
     } catch (e) {
       if (!mounted) return;
@@ -221,6 +247,7 @@ class _ChatScreenState extends State<ChatScreen> {
       xunfeiAppId: settingsProvider.settings.xunfeiAppId,
       xunfeiApiKey: settingsProvider.settings.xunfeiApiKey,
       xunfeiApiSecret: settingsProvider.settings.xunfeiApiSecret,
+      settings: settingsProvider.settings,
     );
     if (!mounted) return;
 
@@ -272,48 +299,46 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatController.setMessages([]);
   }
 
-  /// 更新流式占位消息内容
-  void _updateStreamingContent(String content, String reasoning) {
-    final fullText = reasoning.isNotEmpty
-        ? '<think>$reasoning</think>\n\n$content'
-        : content;
+  /// 更新流式占位消息：确保 _chatController 中始终只有一条流式占位消息
+  void _updateStreamingPlaceholder() {
+    // 如果不在流式状态，不插入占位消息
+    if (!_isStreaming) return;
 
-    final existing = _chatController.messages
+    final provider = context.read<ChatProvider>();
+    final content = provider.currentStreamingContent;
+    final reasoning = provider.currentStreamingReasoning;
+
+    // 如果流式内容为空，不显示占位消息
+    if (content.isEmpty && reasoning.isEmpty) return;
+
+    // 检查是否已经有流式占位消息
+    final hasPlaceholder = _chatController.messages
         .whereType<TextMessage>()
-        .firstWhere(
-          (m) => m.id == _streamingPlaceholderId,
-          orElse: () => TextMessage(
-            id: '',
-            authorId: '',
-            createdAt: DateTime.now().toUtc(),
-            text: '',
-          ),
-        );
+        .any((m) => m.id == _streamingPlaceholderId);
 
-    if (existing.id.isEmpty) {
+    if (!hasPlaceholder) {
+      // 只有当不存在时才插入，避免重复
       _chatController.insertMessage(
         TextMessage(
           id: _streamingPlaceholderId,
           authorId: _agent.id,
           createdAt: DateTime.now().toUtc(),
-          text: fullText,
+          text: '...', // 占位文本，实际内容由 textMessageBuilder 动态构建
         ),
       );
       _scrollToBottom();
-      return;
     }
+  }
 
-    if (existing.text == fullText) return;
-
-    _chatController.updateMessage(
-      existing,
-      TextMessage(
-        id: _streamingPlaceholderId,
-        authorId: _agent.id,
-        createdAt: existing.createdAt,
-        text: fullText,
-      ),
-    );
+  String _cleanInvalidUtf16(String input) {
+    try {
+      return input.replaceAll(
+        RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+        '',
+      );
+    } catch (_) {
+      return input;
+    }
   }
 
   /// 流式完成后移除占位消息
@@ -331,6 +356,9 @@ class _ChatScreenState extends State<ChatScreen> {
         );
     if (existing.id.isNotEmpty) {
       _chatController.removeMessage(existing);
+      dev.log('[ChatScreen] Removed streaming placeholder', name: 'Debug');
+    } else {
+      dev.log('[ChatScreen] No streaming placeholder to remove', name: 'Debug');
     }
   }
 
@@ -417,8 +445,10 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           Expanded(
-            child: Consumer<ChatProvider>(
-              builder: (context, chatProvider, _) {
+            child: GestureDetector(
+              onTap: () => _focusNode.unfocus(),
+              child: Consumer<ChatProvider>(
+                builder: (context, chatProvider, _) {
                 if (chatProvider.state == ChatState.loading &&
                     _chatController.messages.isEmpty) {
                   return const Center(child: CircularProgressIndicator());
@@ -465,6 +495,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         itemBuilder: itemBuilder,
                         insertAnimationDuration: Duration.zero,
                         removeAnimationDuration: Duration.zero,
+                        physics: const AlwaysScrollableScrollPhysics(),
                       );
                     },
                     composerBuilder: (context) => const SizedBox.shrink(),
@@ -475,162 +506,220 @@ class _ChatScreenState extends State<ChatScreen> {
                       required isSentByMe,
                       groupStatus,
                     }) {
-                      final isStreamingMessage =
-                          message.id == _streamingPlaceholderId;
-                      final displayText = isStreamingMessage && !isSentByMe
-                          ? MarkdownSanitizer.sanitize(message.text)
-                          : message.text;
+                      final isStreamingMessage = message.id == _streamingPlaceholderId;
 
-                      final baseTextStyle = TextStyle(
-                        color: isSentByMe
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurface,
-                        fontSize: 15.0,
-                      );
+                      // 如果是流式消息但不在 streaming 状态，说明已经结束，不应该显示
+                      if (isStreamingMessage && !_isStreaming) {
+                        return const SizedBox.shrink();
+                      }
 
-                      Widget contentWidget;
-                      if (isSentByMe) {
-                        contentWidget = SelectableText(
-                          displayText,
-                          style: baseTextStyle,
+                      // ─── 构建消息内容的内联函数 ───
+                      Widget buildMessageContent({
+                        required BuildContext context,
+                        required ThemeData theme,
+                        required bool isSentByMe,
+                        required String? reasoningText,
+                        required String displayText,
+                        required bool isStreaming,
+                        required String messageId,
+                      }) {
+                        final baseTextStyle = TextStyle(
+                          color: isSentByMe
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurface,
+                          fontSize: 15.0,
                         );
-                      } else {
-                        final isDark = theme.brightness == Brightness.dark;
-                        final codeBackground = isDark
-                            ? theme.colorScheme.surfaceContainer
-                            : theme.colorScheme.surfaceContainerHighest;
-                        final blockquoteBorderColor = isDark
-                            ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                            : theme.colorScheme.primary.withValues(alpha: 0.3);
-                        final blockquoteBackground = isDark
-                            ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.5)
-                            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
 
-                        final markdownStyle =
-                            MarkdownStyleSheet.fromTheme(theme).copyWith(
-                          p: baseTextStyle,
-                          h1: baseTextStyle.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          h2: baseTextStyle.copyWith(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          h3: baseTextStyle.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          h4: baseTextStyle.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          h5: baseTextStyle.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          h6: baseTextStyle.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          code: baseTextStyle.copyWith(
-                            fontFamily: 'monospace',
-                            backgroundColor: codeBackground,
-                          ),
-                          codeblockDecoration: BoxDecoration(
-                            color: codeBackground,
-                            borderRadius: BorderRadius.circular(8),
-                            border: isDark
-                                ? Border.all(
-                                    color: theme.colorScheme.outline.withValues(
-                                      alpha: 0.2,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          blockquote: baseTextStyle.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.7,
+                        Widget contentWidget;
+                        if (isSentByMe) {
+                          contentWidget = SelectableText(
+                            displayText,
+                            style: baseTextStyle,
+                          );
+                        } else {
+                          final isDark = theme.brightness == Brightness.dark;
+                          final codeBackground = isDark
+                              ? theme.colorScheme.surfaceContainer
+                              : theme.colorScheme.surfaceContainerHighest;
+                          final blockquoteBorderColor = isDark
+                              ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                              : theme.colorScheme.primary.withValues(alpha: 0.3);
+                          final blockquoteBackground = isDark
+                              ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.5)
+                              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
+
+                          final markdownStyle =
+                              MarkdownStyleSheet.fromTheme(theme).copyWith(
+                            p: baseTextStyle,
+                            h1: baseTextStyle.copyWith(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
                             ),
-                            fontStyle: FontStyle.italic,
-                          ),
-                          blockquoteDecoration: BoxDecoration(
-                            color: blockquoteBackground,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border(
-                              left: BorderSide(
-                                color: blockquoteBorderColor,
-                                width: 3,
+                            h2: baseTextStyle.copyWith(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            h3: baseTextStyle.copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            h4: baseTextStyle.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            h5: baseTextStyle.copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            h6: baseTextStyle.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            code: baseTextStyle.copyWith(
+                              fontFamily: 'monospace',
+                              backgroundColor: codeBackground,
+                            ),
+                            codeblockDecoration: BoxDecoration(
+                              color: codeBackground,
+                              borderRadius: BorderRadius.circular(8),
+                              border: isDark
+                                  ? Border.all(
+                                      color: theme.colorScheme.outline.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            blockquote: baseTextStyle.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.7,
                               ),
+                              fontStyle: FontStyle.italic,
                             ),
-                          ),
-                          listBullet: baseTextStyle,
-                          a: baseTextStyle.copyWith(
-                            color: theme.colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                          horizontalRuleDecoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                color: theme.dividerColor.withValues(
-                                  alpha: 0.5,
+                            blockquoteDecoration: BoxDecoration(
+                              color: blockquoteBackground,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border(
+                                left: BorderSide(
+                                  color: blockquoteBorderColor,
+                                  width: 3,
                                 ),
-                                width: 1,
                               ),
                             ),
+                            listBullet: baseTextStyle,
+                            a: baseTextStyle.copyWith(
+                              color: theme.colorScheme.primary,
+                              decoration: TextDecoration.underline,
+                            ),
+                            horizontalRuleDecoration: BoxDecoration(
+                              border: Border(
+                                top: BorderSide(
+                                  color: theme.dividerColor.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                            tableHead: baseTextStyle.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            tableBorder: TableBorder.all(
+                              color: theme.dividerColor.withValues(alpha: 0.3),
+                              width: 1,
+                            ),
+                            tableCellsPadding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                          );
+                          contentWidget = MarkdownBody(
+                            data: displayText,
+                            styleSheet: markdownStyle,
+                            selectable: true,
+                          );
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.symmetric(vertical: 2.0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 10.0,
                           ),
-                          tableHead: baseTextStyle.copyWith(
-                            fontWeight: FontWeight.bold,
+                          decoration: BoxDecoration(
+                            color: isSentByMe
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(20.0),
+                              topRight: const Radius.circular(20.0),
+                              bottomLeft: Radius.circular(isSentByMe ? 20.0 : 4.0),
+                              bottomRight: Radius.circular(isSentByMe ? 4.0 : 20.0),
+                            ),
                           ),
-                          tableBorder: TableBorder.all(
-                            color: theme.dividerColor.withValues(alpha: 0.3),
-                            width: 1,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (reasoningText != null && reasoningText.isNotEmpty)
+                                _ReasoningPanel(
+                                  reasoning: reasoningText,
+                                  isStreaming: isStreaming,
+                                  messageId: messageId,
+                                  // 流式消息默认展开思考面板，非流式消息保持用户的选择
+                                  expanded: isStreaming 
+                                      ? true 
+                                      : (_reasoningExpandedStates[messageId] ?? false),
+                                  onExpandedChanged: (expanded) {
+                                    setState(() {
+                                      _reasoningExpandedStates[messageId] = expanded;
+                                    });
+                                  },
+                                ),
+                              contentWidget,
+                            ],
                           ),
-                          tableCellsPadding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                        );
-                        contentWidget = MarkdownBody(
-                          data: displayText,
-                          styleSheet: markdownStyle,
-                          selectable: true,
                         );
                       }
 
-                      final reasoningText = isStreamingMessage
-                          ? context.read<ChatProvider>().currentStreamingReasoning
-                          : null;
+                      // ─── 流式消息：用 Consumer 实时响应 ChatProvider 变化 ───
+                      if (isStreamingMessage) {
+                        return Consumer<ChatProvider>(
+                          builder: (context, provider, _) {
+                            final reasoningText = provider.currentStreamingReasoning.isNotEmpty
+                                ? provider.currentStreamingReasoning
+                                : null;
+                            final displayText = provider.currentStreamingContent;
 
-                      return Container(
-                        margin: const EdgeInsets.symmetric(vertical: 2.0),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 10.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSentByMe
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(20.0),
-                            topRight: const Radius.circular(20.0),
-                            bottomLeft: Radius.circular(isSentByMe ? 20.0 : 4.0),
-                            bottomRight: Radius.circular(isSentByMe ? 4.0 : 20.0),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (reasoningText != null && reasoningText.isNotEmpty)
-                              _ReasoningPanel(
-                                reasoning: reasoningText,
-                                isStreaming: isStreamingMessage && _isStreaming,
-                              ),
-                            contentWidget,
-                          ],
-                        ),
+                            return buildMessageContent(
+                              context: context,
+                              theme: theme,
+                              isSentByMe: isSentByMe,
+                              reasoningText: reasoningText,
+                              displayText: displayText,
+                              isStreaming: true,
+                              messageId: message.id,
+                            );
+                          },
+                        );
+                      }
+
+                      // ─── 历史消息：从 ChatProvider.messages 中获取 reasoningContent ───
+                      final chatProvider = context.read<ChatProvider>();
+                      final domainMsg = chatProvider.messages
+                          .where((m) => m.id == message.id)
+                          .firstOrNull;
+                      final reasoningText = domainMsg?.reasoningContent;
+                      final displayText = message.text;
+
+                      return buildMessageContent(
+                        context: context,
+                        theme: theme,
+                        isSentByMe: isSentByMe,
+                        reasoningText: reasoningText,
+                        displayText: displayText,
+                        isStreaming: false,
+                        messageId: message.id,
                       );
                     },
                   ),
@@ -638,6 +727,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
+        ),
           Consumer<RecordingProvider>(
             builder: (context, recordingProvider, _) {
               final composer = Stack(
@@ -658,6 +748,16 @@ class _ChatScreenState extends State<ChatScreen> {
                           _isComposerMaximized = maximized;
                         });
                       },
+                      deepThinkingEnabled: _deepThinkingEnabled,
+                      onDeepThinkingChanged: (value) async {
+                        final settingsProvider = context.read<SettingsProvider>();
+                        await settingsProvider.updateDeepThinkingEnabled(value);
+                        if (mounted) {
+                          setState(() {
+                            _deepThinkingEnabled = value;
+                          });
+                        }
+                      },
                     ),
                     if (recordingProvider.isRecording)
                       const VoiceRecordingOverlay(),
@@ -676,32 +776,34 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-class _ReasoningPanel extends StatefulWidget {
+class _ReasoningPanel extends StatelessWidget {
   final String reasoning;
   final bool isStreaming;
+  final String messageId;
+  final bool expanded;
+  final ValueChanged<bool> onExpandedChanged;
 
   const _ReasoningPanel({
     required this.reasoning,
     required this.isStreaming,
+    required this.messageId,
+    required this.expanded,
+    required this.onExpandedChanged,
   });
-
-  @override
-  State<_ReasoningPanel> createState() => _ReasoningPanelState();
-}
-
-class _ReasoningPanelState extends State<_ReasoningPanel> {
-  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    
+    // 判断是否正在思考（流式中且思考内容还在增长）
+    final isThinking = isStreaming;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
-          onTap: () => setState(() => _expanded = !_expanded),
+          onTap: () => onExpandedChanged(!expanded),
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 10,
@@ -714,7 +816,7 @@ class _ReasoningPanelState extends State<_ReasoningPanel> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.isStreaming)
+                if (isThinking)
                   SizedBox(
                     width: 12,
                     height: 12,
@@ -727,19 +829,19 @@ class _ReasoningPanelState extends State<_ReasoningPanel> {
                   Icon(
                     Icons.psychology_outlined,
                     size: 14,
-                    color: theme.colorScheme.primary.withValues(alpha: 0.7),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 const SizedBox(width: 6),
                 Text(
-                  widget.isStreaming ? '正在思考...' : '已思考',
+                  isThinking ? '正在思考...' : '思考过程',
                   style: TextStyle(
                     fontSize: 12,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Icon(
-                  _expanded
+                  expanded
                       ? Icons.keyboard_arrow_up
                       : Icons.keyboard_arrow_down,
                   size: 14,
@@ -756,33 +858,56 @@ class _ReasoningPanelState extends State<_ReasoningPanel> {
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.4),
+              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(8),
               border: Border(
                 left: BorderSide(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
                   width: 2,
                 ),
               ),
             ),
             child: MarkdownBody(
-              data: widget.reasoning,
+              data: reasoning,
               styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
                 p: TextStyle(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                   height: 1.4,
                 ),
                 code: TextStyle(
                   fontSize: 12,
                   fontFamily: 'monospace',
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  backgroundColor: theme.colorScheme.surfaceContainer,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  backgroundColor: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
+                ),
+                h1: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+                h2: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+                h3: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+                blockquote: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                ),
+                listBullet: TextStyle(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                 ),
               ),
             ),
           ),
-          crossFadeState: _expanded
+          crossFadeState: expanded
               ? CrossFadeState.showSecond
               : CrossFadeState.showFirst,
           duration: const Duration(milliseconds: 200),

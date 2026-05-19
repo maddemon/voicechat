@@ -38,6 +38,12 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateDeepThinkingEnabled(bool enabled) async {
+    _settings = _settings.copyWith(deepThinkingEnabled: enabled);
+    await _persistSettings();
+    notifyListeners();
+  }
+
   Future<void> updateSettings(AppSettings newSettings) async {
     _settings = newSettings;
     await _persistSettings();

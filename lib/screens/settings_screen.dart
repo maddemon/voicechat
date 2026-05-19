@@ -194,13 +194,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(
-                      value: 'deepseek-chat',
-                      child: Text('DeepSeek Chat'),
+                      value: 'deepseek-v4-pro',
+                      child: Text('DeepSeek V4 Pro'),
                     ),
                     DropdownMenuItem(
-                      value: 'deepseek-reasoner',
-                      child: Text('DeepSeek Reasoner'),
+                      value: 'deepseek-v4-flash',
+                      child: Text('DeepSeek V4 Flash'),
                     ),
+                    
                   ],
                   onChanged: (value) {
                     if (value != null) {

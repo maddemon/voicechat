@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as dev;
 
 import 'package:flutter/foundation.dart';
 
@@ -135,9 +136,13 @@ class ChatProvider extends ChangeNotifier {
     required Project? project,
     required String content,
     String? audioPath,
+    bool deepThinkingEnabled = false,
+    AppSettings? settings,
   }) async {
     if (content.trim().isEmpty && audioPath == null) return;
     if (_currentChat == null) return;
+
+    dev.log('[ChatProvider] sendMessage called with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
 
     final chatId = _currentChat!.id;
 
@@ -177,6 +182,7 @@ class ChatProvider extends ChangeNotifier {
 
       final projectOrDefault = project ?? Project(name: 'default', systemPrompt: '');
       final hasDocuments = projectOrDefault.documents.isNotEmpty;
+      dev.log('[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}', name: 'Debug');
       final stream = hasDocuments
           ? _repository.chatStreamWithTools(
               project: projectOrDefault,
@@ -184,6 +190,8 @@ class ChatProvider extends ChangeNotifier {
               userMessage: content.trim(),
               chatSummary: _currentChat?.summary,
               projectSummary: projectOrDefault.summary,
+              deepThinkingEnabled: deepThinkingEnabled,
+              defaultModel: settings?.model,
             )
           : _repository.chatStream(
               project: projectOrDefault,
@@ -191,6 +199,8 @@ class ChatProvider extends ChangeNotifier {
               userMessage: content.trim(),
               chatSummary: _currentChat?.summary,
               projectSummary: projectOrDefault.summary,
+              deepThinkingEnabled: deepThinkingEnabled,
+              defaultModel: settings?.model,
             );
 
       _streamSubscription = stream.listen(
@@ -213,7 +223,18 @@ class ChatProvider extends ChangeNotifier {
               chatId: chatId,
               content: fullContent,
             );
-            _messages.add(assistantMessage);
+            // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
+            // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
+            final cleanContent = _currentStreamingReasoning.isNotEmpty
+                ? _currentStreamingContent
+                : fullContent;
+            final reasoning = _currentStreamingReasoning.isNotEmpty
+                ? _currentStreamingReasoning
+                : null;
+            _messages.add(assistantMessage.copyWith(
+              content: cleanContent,
+              reasoningContent: reasoning,
+            ));
           }
           _currentStreamingContent = '';
           _currentStreamingReasoning = '';
@@ -244,6 +265,7 @@ class ChatProvider extends ChangeNotifier {
     required String xunfeiAppId,
     required String xunfeiApiKey,
     required String xunfeiApiSecret,
+    AppSettings? settings,
   }) async {
     _repository.updateAsrCredentials(
       appId: xunfeiAppId,
@@ -270,7 +292,15 @@ class ChatProvider extends ChangeNotifier {
       _notify();
       return;
     }
-    await sendMessage(project: project, content: content, audioPath: audioPath);
+    final deepThinkingEnabled = settings?.deepThinkingEnabled ?? false;
+    dev.log('[ChatProvider] sendAudioMessage with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+    await sendMessage(
+      project: project,
+      content: content,
+      audioPath: audioPath,
+      deepThinkingEnabled: deepThinkingEnabled,
+      settings: settings,
+    );
   }
 
   Future<String> generateTitle(String firstMessage) async {
@@ -280,7 +310,7 @@ class ChatProvider extends ChangeNotifier {
   void _processToken(String token) {
     if (token.isEmpty) return;
 
-    var remaining = token;
+    var remaining = _cleanInvalidUtf16(token);
 
     while (remaining.isNotEmpty) {
       if (!_isInThinkTag) {
@@ -306,6 +336,17 @@ class ChatProvider extends ChangeNotifier {
           _isInThinkTag = false;
         }
       }
+    }
+  }
+
+  String _cleanInvalidUtf16(String input) {
+    try {
+      return input.replaceAll(
+        RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+        '',
+      );
+    } catch (_) {
+      return input;
     }
   }
 
@@ -335,7 +376,11 @@ class ChatProvider extends ChangeNotifier {
           return;
         }
 
+        // 严格串行策略：必须等思考内容完全显示后，才开始显示回答
+        // 1. 只要思考缓冲区还有数据，就继续输出思考
+        // 2. 只有当思考缓冲区完全清空后，才开始处理正文缓冲区
         if (hasReasoning) {
+          // 思考阶段：逐字输出 reasoning
           final bufferText = _reasoningBuffer.toString();
           final char = bufferText.substring(0, 1);
           final remaining = bufferText.substring(1);
@@ -343,9 +388,11 @@ class ChatProvider extends ChangeNotifier {
           _reasoningBuffer
             ..clear()
             ..write(remaining);
-        }
-
-        if (hasContent) {
+        } else if (hasContent && _reasoningBuffer.length == 0) {
+          // 回答阶段：只有思考缓冲区完全清空后，才逐字输出 content
+          // 注意：必须检查 _reasoningBuffer.length == 0，而不是 _isInThinkTag
+          // 因为 _isInThinkTag 可能在 </think> 出现时就被设为 false，
+          // 但 _reasoningBuffer 可能还有剩余字符没显示完
           final bufferText = _tokenBuffer.toString();
           final char = bufferText.substring(0, 1);
           final remaining = bufferText.substring(1);

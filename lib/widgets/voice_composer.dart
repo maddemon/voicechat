@@ -15,6 +15,8 @@ class VoiceComposer extends StatefulWidget {
   final Future<bool> Function() onVoiceStart;
   final Future<void> Function() onVoiceEnd;
   final ValueChanged<bool>? onMaximizeChanged;
+  final bool deepThinkingEnabled;
+  final ValueChanged<bool>? onDeepThinkingChanged;
 
   const VoiceComposer({
     super.key,
@@ -27,6 +29,8 @@ class VoiceComposer extends StatefulWidget {
     required this.onVoiceStart,
     required this.onVoiceEnd,
     this.onMaximizeChanged,
+    this.deepThinkingEnabled = false,
+    this.onDeepThinkingChanged,
   });
 
   @override
@@ -122,6 +126,25 @@ class _VoiceComposerState extends State<VoiceComposer> {
                           ),
                         );
                       },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.psychology,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text('深度思考'),
+                trailing: Switch(
+                  value: widget.deepThinkingEnabled,
+                  onChanged: (value) {
+                    widget.onDeepThinkingChanged?.call(value);
+                    Navigator.pop(context);
+                  },
+                ),
+                onTap: () {
+                  widget.onDeepThinkingChanged
+                      ?.call(!widget.deepThinkingEnabled);
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
