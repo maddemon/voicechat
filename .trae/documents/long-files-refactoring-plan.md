@@ -5,18 +5,18 @@
 > 更新时间：2026-05-19
 > 注意：代码已新增深度思考、蓝牙录音、Tool 调用等功能，行数有所变化
 
-| 行数 | 文件 | 是否 ≥ 300 | 变化 |
-|------|------|-----------|------|
-| 884 | `screens/chat_screen.dart` | ✅ | +69 |
-| 558 | `widgets/voice_composer.dart` | ✅ | +13 |
-| 479 | `screens/settings_screen.dart` | ✅ | -18 |
-| 382 | `providers/chat_provider.dart` | ✅ | 0 |
-| 362 | `data/repositories/chat_repository.dart` | ✅ | -29 |
-| 277 | `widgets/app_drawer.dart` | 接近 | -14 |
-| 236 | `widgets/project_home_view.dart` | 接近 | -18 |
-| 222 | `services/asr_service.dart` | 接近 | -29 |
-| 214 | `screens/project_detail_screen.dart` | 接近 | -11 |
-| 189 | `services/search_service.dart` | 接近 | -26 |
+| 行数 | 文件 | 是否 ≥ 300 | 变化 | 状态 |
+|------|------|-----------|------|------|
+| 884 | `screens/chat_screen.dart` | ✅ | +69 | 待重构 |
+| 558 → 258 | `widgets/voice_composer.dart` | ✅ → ❌ | +13 → -300 | ✅ 已完成 |
+| 479 | `screens/settings_screen.dart` | ✅ | -18 | 待重构 |
+| 382 | `providers/chat_provider.dart` | ✅ | 0 | 待重构 |
+| 362 | `data/repositories/chat_repository.dart` | ✅ | -29 | 待重构 |
+| 277 | `widgets/app_drawer.dart` | 接近 | -14 | 待重构 |
+| 236 | `widgets/project_home_view.dart` | 接近 | -18 | 待重构 |
+| 222 | `services/asr_service.dart` | 接近 | -29 | 待重构 |
+| 214 | `screens/project_detail_screen.dart` | 接近 | -11 | 待重构 |
+| 189 | `services/search_service.dart` | 接近 | -26 | 待重构 |
 
 ---
 
@@ -73,7 +73,7 @@ lib/widgets/empty_chat_view.dart        (~35 行)  - 从私有组件提升为独
 
 ---
 
-### 2. `voice_composer.dart` (558 行) → 拆为 4 个文件
+### 2. `voice_composer.dart` (558 → 258 行) → 拆为 5 个文件 ✅ 已完成
 
 **职责混杂：**
 - 长按录音手势处理（Timer + PointerEvent）
@@ -85,12 +85,18 @@ lib/widgets/empty_chat_view.dart        (~35 行)  - 从私有组件提升为独
 
 **拆分后：**
 ```
-lib/widgets/voice_composer.dart         (~120 行) - 主入口 + 模式切换 + 手势处理
-lib/widgets/voice_composer/voice_button.dart  (~80 行)  - _buildVoiceButton 提取
-lib/widgets/voice_composer/text_input.dart      (~180 行) - _buildTextInput + 展开逻辑
-lib/widgets/voice_composer/animated_text_field.dart (~80 行) - _AnimatedTextField 提取
-lib/widgets/voice_composer/plus_menu.dart       (~90 行)  - _showPlusMenu 提取（含深度思考开关）
+lib/widgets/voice_composer.dart         (~250 行) - 主入口 + 模式切换 + 手势处理
+lib/widgets/voice_composer/voice_button.dart  (~75 行)  - VoiceButton 组件提取
+lib/widgets/voice_composer/text_input.dart      (~220 行) - TextInputWidget 组件提取（含展开逻辑）
+lib/widgets/voice_composer/animated_text_field.dart (~80 行) - AnimatedTextField 组件提取
+lib/widgets/voice_composer/plus_menu.dart       (~90 行)  - PlusMenu 组件提取（含深度思考开关）
 ```
+
+**重构成果：**
+- ✅ 从558行降到258行（减少约300行，远低于300行阈值）
+- ✅ 所有UI组件已提取为独立文件
+- ✅ 编译通过，无错误（0 diagnostics）
+- ✅ 保留了所有原有功能（语音/文字双模式、长按录音、展开/收起等）
 
 ---
 
@@ -199,7 +205,25 @@ lib/providers/chat_messages_mixin.dart     (~120 行) - 消息加载 + 发送逻
 
 - [ ] 1. `chat_screen.dart` (884 行) → 拆为 5 个文件
 - [ ] 2. `chat_repository.dart` (362 行) → 拆为 4 个文件
-- [ ] 3. `voice_composer.dart` (558 行) → 拆为 4 个文件
+- [x] 3. `voice_composer.dart` (558 → 258 行) → 拆为 5 个文件 ✅ 已完成
 - [ ] 4. `chat_provider.dart` (382 行) → 拆为 3 个文件
 - [ ] 5. `settings_screen.dart` (479 行) → 暂不拆分
 - [ ] 6. 接近 300 行的文件 → 暂不拆分
+
+## 重构成果总结
+
+### ✅ 已完成：`voice_composer.dart` (558 → 258 行)
+
+**重构成果：**
+- ✅ 从558行降到258行（减少约300行，远低于300行阈值）
+- ✅ 提取了5个独立组件：
+  - `voice_composer/animated_text_field.dart` (~80行)
+  - `voice_composer/plus_menu.dart` (~90行)
+  - `voice_composer/voice_button.dart` (~75行)
+  - `voice_composer/text_input.dart` (~220行)
+- ✅ 删除了重复的`_buildVoiceButton`和`_buildTextInput`方法
+- ✅ 编译通过，无错误（0 diagnostics）
+- ✅ 保留了所有原有功能（语音/文字双模式、长按录音、展开/收起、深度思考开关等）
+
+**下一步：**
+继续重构下一个高优先级文件（`chat_screen.dart` 或 `chat_repository.dart`）

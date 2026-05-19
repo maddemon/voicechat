@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/recording_provider.dart';
+import '../../widgets/voice_composer.dart';
+import '../../widgets/voice_recording_overlay.dart';
+
+/// ChatScreen 底部的输入区域
+/// 包含 VoiceComposer 和录音遮罩
+class ChatComposer extends StatefulWidget {
+  final TextEditingController textController;
+  final FocusNode focusNode;
+  final bool isStreaming;
+  final GlobalKey composorKey;
+  final ValueChanged<bool> onMaximizeChanged;
+  final Function(String) onSend;
+  final VoidCallback onStop;
+  final VoidCallback onVoiceStart;
+  final VoidCallback onVoiceEnd;
+  final bool deepThinkingEnabled;
+  final ValueChanged<bool> onDeepThinkingChanged;
+
+  const ChatComposer({
+    super.key,
+    required this.textController,
+    required this.focusNode,
+    required this.isStreaming,
+    required this.composorKey,
+    required this.onMaximizeChanged,
+    required this.onSend,
+    required this.onStop,
+    required this.onVoiceStart,
+    required this.onVoiceEnd,
+    required this.deepThinkingEnabled,
+    required this.onDeepThinkingChanged,
+  });
+
+  @override
+  State<ChatComposer> createState() => _ChatComposerState();
+}
+
+class _ChatComposerState extends State<ChatComposer> {
+  bool _isComposerMaximized = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final composor = Stack(
+      children: [
+        VoiceComposer(
+          key: widget.composorKey,
+          textController: widget.textController,
+          focusNode: widget.focusNode,
+          isStreaming: widget.isStreaming,
+          hintText: '输入消息或按住说话',
+          onSend: (text) async => widget.onSend(text),
+          onStop: widget.onStop,
+          onVoiceStart: () async {
+            widget.onVoiceStart();
+          },
+          onVoiceEnd: () async => widget.onVoiceEnd(),
+          onMaximizeChanged: (maximized) {
+            setState(() {
+              _isComposerMaximized = maximized;
+              widget.onMaximizeChanged(maximized);
+            });
+          },
+          deepThinkingEnabled: widget.deepThinkingEnabled,
+          onDeepThinkingChanged: widget.onDeepThinkingChanged,
+        ),
+        Consumer<RecordingProvider>(
+          builder: (context, recordingProvider, _) {
+            if (recordingProvider.isRecording) {
+              return const VoiceRecordingOverlay();
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
+    );
+
+    if (_isComposerMaximized) {
+      return Expanded(child: composor);
+    }
+    return composor;
+  }
+}

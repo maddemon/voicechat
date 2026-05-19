@@ -23,6 +23,7 @@ class AppDrawer extends StatelessWidget {
               chatProvider.clearCurrentChat();
               projectProvider.clearCurrentProject();
               Navigator.pop(context);
+              context.go('/chat');
             },
             child: Container(
               padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
@@ -121,6 +122,7 @@ class AppDrawer extends StatelessWidget {
                               chatProvider.clearCurrentChat();
                             }
                             Navigator.pop(context);
+                            context.go('/chat');
                           },
                         );
                       }),
@@ -178,9 +180,12 @@ class AppDrawer extends StatelessWidget {
                           title: chat.title,
                           subtitle: formatRelativeTime(chat.updatedAt),
                           isSelected: isCurrent,
-                          onTap: () {
-                            chatProvider.switchChat(chat);
-                            Navigator.pop(context);
+                          onTap: () async {
+                            await chatProvider.switchChat(chat);
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                              context.go('/chat');
+                            }
                           },
                         );
                       }),
