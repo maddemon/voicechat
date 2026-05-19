@@ -16,12 +16,14 @@ import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import '../providers/voice_chat_service_provider.dart';
 import '../utils/markdown_sanitizer.dart';
+import '../utils/string_utils.dart';
 import '../widgets/project_home_view.dart';
 import '../widgets/reasoning_panel.dart';
 import '../widgets/voice_composer.dart';
 import '../widgets/voice_recording_overlay.dart';
 import '../widgets/welcome_view.dart';
 import '../widgets/empty_chat_view.dart';
+import 'chat/chat_message_list.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -43,9 +45,6 @@ class _ChatScreenState extends State<ChatScreen> {
   ChatState _previousState = ChatState.idle;
   bool _isComposerMaximized = false;
   bool _deepThinkingEnabled = false;
-  
-  // 用于保存每个消息的思考面板展开状态
-  final Map<String, bool> _reasoningExpandedStates = {};
 
   // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
   static const String _streamingPlaceholderId = '_streaming_';
@@ -96,6 +95,8 @@ class _ChatScreenState extends State<ChatScreen> {
       // 流式进行中：触发重建以更新占位消息
       if (_isStreaming) {
         _updateStreamingPlaceholder();
+        // 强制重建 ChatMessageList，确保流式内容实时显示
+        setState(() {});
       }
 
       if (wasStreaming && !_isStreaming) {
@@ -302,6 +303,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// 更新流式占位消息：确保 _chatController 中始终只有一条流式占位消息
+  /// 每次调用都会更新占位消息，触发 Chat widget 重建以显示最新流式内容
   void _updateStreamingPlaceholder() {
     // 如果不在流式状态，不插入占位消息
     if (!_isStreaming) return;
@@ -314,32 +316,26 @@ class _ChatScreenState extends State<ChatScreen> {
     if (content.isEmpty && reasoning.isEmpty) return;
 
     // 检查是否已经有流式占位消息
-    final hasPlaceholder = _chatController.messages
-        .whereType<TextMessage>()
-        .any((m) => m.id == _streamingPlaceholderId);
+    final existingIndex = _chatController.messages
+        .indexWhere((m) => m.id == _streamingPlaceholderId);
 
-    if (!hasPlaceholder) {
-      // 只有当不存在时才插入，避免重复
-      _chatController.insertMessage(
-        TextMessage(
-          id: _streamingPlaceholderId,
-          authorId: _agent.id,
-          createdAt: DateTime.now().toUtc(),
-          text: '...', // 占位文本，实际内容由 textMessageBuilder 动态构建
-        ),
+    final placeholderMsg = TextMessage(
+      id: _streamingPlaceholderId,
+      authorId: _agent.id,
+      createdAt: DateTime.now().toUtc(),
+      text: content, // 使用实际内容，触发 Chat widget 重建
+    );
+
+    if (existingIndex >= 0) {
+      // 已存在：更新占位消息，触发 Chat widget 重建
+      _chatController.updateMessage(
+        _chatController.messages[existingIndex],
+        placeholderMsg,
       );
+    } else {
+      // 不存在：插入新的占位消息
+      _chatController.insertMessage(placeholderMsg);
       _scrollToBottom();
-    }
-  }
-
-  String _cleanInvalidUtf16(String input) {
-    try {
-      return input.replaceAll(
-        RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
-        '',
-      );
-    } catch (_) {
-      return input;
     }
   }
 
@@ -447,289 +443,17 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           Expanded(
-            child: GestureDetector(
-              onTap: () => _focusNode.unfocus(),
-              child: Consumer<ChatProvider>(
-                builder: (context, chatProvider, _) {
-                if (chatProvider.state == ChatState.loading &&
-                    _chatController.messages.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (chatProvider.messages.isEmpty &&
-                    chatProvider.currentStreamingContent.isEmpty) {
-                  if (chatProvider.currentChat == null) {
-                    final project = context.watch<ProjectProvider>().currentProject;
-                    if (project != null) {
-                      return ProjectHomeView(
-                        project: project,
-                        onNewChat: _handleNewChat,
-                        onChatSelected: () {
-                          _loadCurrentMessages();
-                          setState(() {});
-                        },
-                      );
-                    }
-                    return WelcomeView(
-                      onNewChat: _handleNewChat,
-                      onChatSelected: () {
-                        _loadCurrentMessages();
-                        setState(() {});
-                      },
-                    );
-                  }
-                  return EmptyChatView(
-                    projectName: context.watch<ProjectProvider>().currentProject?.name,
-                  );
-                }
-
-                return Chat(
-                  currentUserId: _currentUser.id,
-                  chatController: _chatController,
-                  resolveUser: (id) => Future.value(
-                    id == _currentUser.id ? _currentUser : _agent,
-                  ),
-                  theme: ChatTheme.fromThemeData(theme),
-                  builders: Builders(
-                    chatAnimatedListBuilder: (context, itemBuilder) {
-                      return ChatAnimatedList(
-                        scrollController: _scrollController,
-                        itemBuilder: itemBuilder,
-                        insertAnimationDuration: Duration.zero,
-                        removeAnimationDuration: Duration.zero,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                      );
-                    },
-                    composerBuilder: (context) => const SizedBox.shrink(),
-                    textMessageBuilder: (
-                      context,
-                      message,
-                      index, {
-                      required isSentByMe,
-                      groupStatus,
-                    }) {
-                      final isStreamingMessage = message.id == _streamingPlaceholderId;
-
-                      // 如果是流式消息但不在 streaming 状态，说明已经结束，不应该显示
-                      if (isStreamingMessage && !_isStreaming) {
-                        return const SizedBox.shrink();
-                      }
-
-                      // ─── 构建消息内容的内联函数 ───
-                      Widget buildMessageContent({
-                        required BuildContext context,
-                        required ThemeData theme,
-                        required bool isSentByMe,
-                        required String? reasoningText,
-                        required String displayText,
-                        required bool isStreaming,
-                        required String messageId,
-                      }) {
-                        final baseTextStyle = TextStyle(
-                          color: isSentByMe
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurface,
-                          fontSize: 15.0,
-                        );
-
-                        Widget contentWidget;
-                        if (isSentByMe) {
-                          contentWidget = SelectableText(
-                            displayText,
-                            style: baseTextStyle,
-                          );
-                        } else {
-                          final isDark = theme.brightness == Brightness.dark;
-                          final codeBackground = isDark
-                              ? theme.colorScheme.surfaceContainer
-                              : theme.colorScheme.surfaceContainerHighest;
-                          final blockquoteBorderColor = isDark
-                              ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                              : theme.colorScheme.primary.withValues(alpha: 0.3);
-                          final blockquoteBackground = isDark
-                              ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.5)
-                              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
-
-                          final markdownStyle =
-                              MarkdownStyleSheet.fromTheme(theme).copyWith(
-                            p: baseTextStyle,
-                            h1: baseTextStyle.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h2: baseTextStyle.copyWith(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h3: baseTextStyle.copyWith(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h4: baseTextStyle.copyWith(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h5: baseTextStyle.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            h6: baseTextStyle.copyWith(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            code: baseTextStyle.copyWith(
-                              fontFamily: 'monospace',
-                              backgroundColor: codeBackground,
-                            ),
-                            codeblockDecoration: BoxDecoration(
-                              color: codeBackground,
-                              borderRadius: BorderRadius.circular(8),
-                              border: isDark
-                                  ? Border.all(
-                                      color: theme.colorScheme.outline.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            blockquote: baseTextStyle.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.7,
-                              ),
-                              fontStyle: FontStyle.italic,
-                            ),
-                            blockquoteDecoration: BoxDecoration(
-                              color: blockquoteBackground,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border(
-                                left: BorderSide(
-                                  color: blockquoteBorderColor,
-                                  width: 3,
-                                ),
-                              ),
-                            ),
-                            listBullet: baseTextStyle,
-                            a: baseTextStyle.copyWith(
-                              color: theme.colorScheme.primary,
-                              decoration: TextDecoration.underline,
-                            ),
-                            horizontalRuleDecoration: BoxDecoration(
-                              border: Border(
-                                top: BorderSide(
-                                  color: theme.dividerColor.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  width: 1,
-                                ),
-                              ),
-                            ),
-                            tableHead: baseTextStyle.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            tableBorder: TableBorder.all(
-                              color: theme.dividerColor.withValues(alpha: 0.3),
-                              width: 1,
-                            ),
-                            tableCellsPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                          );
-                          contentWidget = MarkdownBody(
-                            data: displayText,
-                            styleSheet: markdownStyle,
-                            selectable: true,
-                          );
-                        }
-
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 2.0),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0,
-                            vertical: 10.0,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSentByMe
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(20.0),
-                              topRight: const Radius.circular(20.0),
-                              bottomLeft: Radius.circular(isSentByMe ? 20.0 : 4.0),
-                              bottomRight: Radius.circular(isSentByMe ? 4.0 : 20.0),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (reasoningText != null && reasoningText.isNotEmpty)
-                                ReasoningPanel(
-                                  reasoning: reasoningText,
-                                  isStreaming: isStreaming,
-                                  messageId: messageId,
-                                  // 流式消息默认展开思考面板，非流式消息保持用户的选择
-                                  expanded: isStreaming 
-                                      ? true 
-                                      : (_reasoningExpandedStates[messageId] ?? false),
-                                  onExpandedChanged: (expanded) {
-                                    setState(() {
-                                      _reasoningExpandedStates[messageId] = expanded;
-                                    });
-                                  },
-                                ),
-                              contentWidget,
-                            ],
-                          ),
-                        );
-                      }
-
-                      // ─── 流式消息：用 Consumer 实时响应 ChatProvider 变化 ───
-                      if (isStreamingMessage) {
-                        return Consumer<ChatProvider>(
-                          builder: (context, provider, _) {
-                            final reasoningText = provider.currentStreamingReasoning.isNotEmpty
-                                ? provider.currentStreamingReasoning
-                                : null;
-                            final displayText = provider.currentStreamingContent;
-
-                            return buildMessageContent(
-                              context: context,
-                              theme: theme,
-                              isSentByMe: isSentByMe,
-                              reasoningText: reasoningText,
-                              displayText: displayText,
-                              isStreaming: true,
-                              messageId: message.id,
-                            );
-                          },
-                        );
-                      }
-
-                      // ─── 历史消息：从 ChatProvider.messages 中获取 reasoningContent ───
-                      final chatProvider = context.read<ChatProvider>();
-                      final domainMsg = chatProvider.messages
-                          .where((m) => m.id == message.id)
-                          .firstOrNull;
-                      final reasoningText = domainMsg?.reasoningContent;
-                      final displayText = message.text;
-
-                      return buildMessageContent(
-                        context: context,
-                        theme: theme,
-                        isSentByMe: isSentByMe,
-                        reasoningText: reasoningText,
-                        displayText: displayText,
-                        isStreaming: false,
-                        messageId: message.id,
-                      );
-                    },
-                  ),
-                );
-              },
+            child: ChatMessageList(
+              chatController: _chatController,
+              scrollController: _scrollController,
+              currentUser: _currentUser,
+              agent: _agent,
+              isStreaming: _isStreaming,
+              streamingPlaceholderId: _streamingPlaceholderId,
+              onNewChat: _handleNewChat,
+              onLoadCurrentMessages: _loadCurrentMessages,
             ),
           ),
-        ),
           Consumer<RecordingProvider>(
             builder: (context, recordingProvider, _) {
               final composer = Stack(
