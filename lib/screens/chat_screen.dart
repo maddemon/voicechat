@@ -28,15 +28,17 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  late ChatController _chatController;
+  late InMemoryChatController _chatController;
   final ScrollController _scrollController = ScrollController();
   final _currentUser = const User(id: 'user');
   final _agent = const User(id: 'agent');
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  final GlobalKey _composerKey = GlobalKey();
   StreamSubscription<ChatProvider>? _providerSubscription;
   bool _isStreaming = false;
   ChatState _previousState = ChatState.idle;
+  bool _isComposerMaximized = false;
 
   // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
   static const String _streamingPlaceholderId = '_streaming_';
@@ -80,8 +82,11 @@ class _ChatScreenState extends State<ChatScreen> {
       }
 
       // 流式进行中：实时更新占位消息让用户看到中间内容
-      if (_isStreaming && provider.currentStreamingContent.isNotEmpty) {
-        _updateStreamingContent(provider.currentStreamingContent);
+      if (_isStreaming) {
+        _updateStreamingContent(
+          provider.currentStreamingContent,
+          provider.currentStreamingReasoning,
+        );
       }
 
       if (wasStreaming && !_isStreaming) {
@@ -268,33 +273,65 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// 更新流式占位消息内容
-  void _updateStreamingContent(String content) {
-    final msgs = _chatController.messages.toList();
-    final idx = msgs.indexWhere((m) => m.id == _streamingPlaceholderId);
-    if (idx >= 0) {
-      msgs[idx] = TextMessage(
-        id: _streamingPlaceholderId,
-        authorId: _agent.id,
-        createdAt: DateTime.now().toUtc(),
-        text: content,
+  void _updateStreamingContent(String content, String reasoning) {
+    final fullText = reasoning.isNotEmpty
+        ? '<think>$reasoning</think>\n\n$content'
+        : content;
+
+    final existing = _chatController.messages
+        .whereType<TextMessage>()
+        .firstWhere(
+          (m) => m.id == _streamingPlaceholderId,
+          orElse: () => TextMessage(
+            id: '',
+            authorId: '',
+            createdAt: DateTime.now().toUtc(),
+            text: '',
+          ),
+        );
+
+    if (existing.id.isEmpty) {
+      _chatController.insertMessage(
+        TextMessage(
+          id: _streamingPlaceholderId,
+          authorId: _agent.id,
+          createdAt: DateTime.now().toUtc(),
+          text: fullText,
+        ),
       );
-    } else {
-      msgs.add(TextMessage(
+      _scrollToBottom();
+      return;
+    }
+
+    if (existing.text == fullText) return;
+
+    _chatController.updateMessage(
+      existing,
+      TextMessage(
         id: _streamingPlaceholderId,
         authorId: _agent.id,
-        createdAt: DateTime.now().toUtc(),
-        text: content,
-      ));
-    }
-    _chatController.setMessages(msgs);
-    _scrollToBottom();
+        createdAt: existing.createdAt,
+        text: fullText,
+      ),
+    );
   }
 
   /// 流式完成后移除占位消息
   void _removeStreamingPlaceholder() {
-    final msgs = _chatController.messages.toList();
-    msgs.removeWhere((m) => m.id == _streamingPlaceholderId);
-    _chatController.setMessages(msgs);
+    final existing = _chatController.messages
+        .whereType<TextMessage>()
+        .firstWhere(
+          (m) => m.id == _streamingPlaceholderId,
+          orElse: () => TextMessage(
+            id: '',
+            authorId: '',
+            createdAt: DateTime.now().toUtc(),
+            text: '',
+          ),
+        );
+    if (existing.id.isNotEmpty) {
+      _chatController.removeMessage(existing);
+    }
   }
 
   @override
@@ -603,28 +640,33 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           Consumer<RecordingProvider>(
             builder: (context, recordingProvider, _) {
-              return SizedBox(
-                height: recordingProvider.isRecording ? 220 : null,
-                child: Stack(
-                  children: [
-                    VoiceComposer(
-                      textController: _textController,
+              final composer = Stack(
+                children: [
+                  VoiceComposer(
+                    key: _composerKey,
+                    textController: _textController,
                       focusNode: _focusNode,
                       isStreaming: _isStreaming,
-                      hintText: '输入消息...',
+                      hintText: '输入消息或按住说话',
                       onSend: _sendMessage,
                       onStop: () => context.read<ChatProvider>().cancelStreaming(),
                       onVoiceStart: () =>
                           context.read<RecordingProvider>().startRecording(),
                       onVoiceEnd: _handleVoiceSend,
+                      onMaximizeChanged: (maximized) {
+                        setState(() {
+                          _isComposerMaximized = maximized;
+                        });
+                      },
                     ),
                     if (recordingProvider.isRecording)
-                      const Positioned.fill(
-                        child: VoiceRecordingOverlay(),
-                      ),
+                      const VoiceRecordingOverlay(),
                   ],
-                ),
-              );
+                );
+              if (_isComposerMaximized) {
+                return Expanded(child: composer);
+              }
+              return composer;
             },
           ),
           const SizedBox.shrink(),

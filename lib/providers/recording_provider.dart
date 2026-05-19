@@ -34,16 +34,20 @@ class RecordingProvider extends ChangeNotifier {
         final status = await Permission.microphone.status;
         if (!status.isGranted) {
           final result = await Permission.microphone.request();
-          // 检查启动是否被取消（用户可能在权限请求期间松手）
           if (!_isStarting) {
             debugPrint('录音启动被取消（权限请求期间）');
             return false;
           }
-          if (!result.isGranted) {
-            debugPrint('麦克风权限未授予');
+          if (result.isGranted) {
+            // 权限已授予，但不自动开始录音
+            // 用户需要再次按住才会开始
+            debugPrint('麦克风权限已授予，用户需再次按住开始录音');
             _isStarting = false;
             return false;
           }
+          debugPrint('麦克风权限未授予');
+          _isStarting = false;
+          return false;
         }
       }
 

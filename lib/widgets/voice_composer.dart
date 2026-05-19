@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,19 +12,21 @@ class VoiceComposer extends StatefulWidget {
   final String hintText;
   final Future<void> Function(String) onSend;
   final VoidCallback onStop;
-  final Future<void> Function() onVoiceStart;
+  final Future<bool> Function() onVoiceStart;
   final Future<void> Function() onVoiceEnd;
+  final ValueChanged<bool>? onMaximizeChanged;
 
   const VoiceComposer({
     super.key,
     required this.textController,
     required this.focusNode,
     required this.isStreaming,
-    this.hintText = '输入消息...',
+    this.hintText = '输入消息或按住说话',
     required this.onSend,
     required this.onStop,
     required this.onVoiceStart,
     required this.onVoiceEnd,
+    this.onMaximizeChanged,
   });
 
   @override
@@ -38,9 +38,8 @@ class _VoiceComposerState extends State<VoiceComposer> {
   final int _maxLines = 5;
   final int _defaultLines = 1;
   bool _isMaximized = false;
-  // 默认语音模式
   bool _isVoiceMode = true;
-  Timer? _longPressTimer;
+  bool _isTextFieldActive = false;
 
   @override
   void initState() {
@@ -49,8 +48,16 @@ class _VoiceComposerState extends State<VoiceComposer> {
 
   @override
   void dispose() {
-    _longPressTimer?.cancel();
     super.dispose();
+  }
+
+  void _activateTextField() {
+    setState(() {
+      _isTextFieldActive = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.focusNode.requestFocus();
+    });
   }
 
   Future<void> _handleSubmitted(String text) async {
@@ -61,6 +68,7 @@ class _VoiceComposerState extends State<VoiceComposer> {
         if (_isMaximized) {
           _isMaximized = false;
         }
+        _isTextFieldActive = false;
         // 发送后切回语音模式
         _isVoiceMode = true;
       });
@@ -123,19 +131,18 @@ class _VoiceComposerState extends State<VoiceComposer> {
   }
 
   void _toggleMaximize() {
+    widget.focusNode.unfocus();
     setState(() {
       _isMaximized = !_isMaximized;
     });
+    widget.onMaximizeChanged?.call(_isMaximized);
   }
 
   void _toggleInputMode() {
     setState(() {
       _isVoiceMode = !_isVoiceMode;
-      if (!_isVoiceMode) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          widget.focusNode.requestFocus();
-        });
-      } else {
+      if (_isVoiceMode) {
+        _isTextFieldActive = false;
         widget.focusNode.unfocus();
       }
     });
@@ -143,41 +150,38 @@ class _VoiceComposerState extends State<VoiceComposer> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      child: _buildNormalMode(),
-    );
-  }
+    final isTextActive = !_isVoiceMode && _isTextFieldActive;
 
-  void _onPointerDown(PointerDownEvent event) {
-    if (widget.isStreaming) return;
-    _longPressTimer?.cancel();
-    _longPressTimer = Timer(const Duration(milliseconds: 500), () {
-      widget.onVoiceStart();
-    });
-  }
+    Widget child = _buildNormalMode();
 
-  void _onPointerMove(PointerMoveEvent event) {
-    final recordingProvider = context.read<RecordingProvider>();
-    if (recordingProvider.isRecording) {
-      final offset = event.localPosition.dy;
-      recordingProvider.setCancelling(offset < -80.0);
+    if (!isTextActive) {
+      child = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onLongPressStart: (_) async {
+          if (widget.isStreaming) return;
+          await widget.onVoiceStart();
+        },
+        onLongPressMoveUpdate: (details) {
+          final provider = context.read<RecordingProvider>();
+          if (provider.isRecording) {
+            provider.setCancelling(details.localOffsetFromOrigin.dy < -80.0);
+          }
+        },
+        onLongPressEnd: (_) {
+          final provider = context.read<RecordingProvider>();
+          if (!provider.isRecording) return;
+          if (provider.isCancelling) {
+            provider.cancelRecording();
+          } else {
+            widget.onVoiceEnd();
+          }
+          provider.setCancelling(false);
+        },
+        child: _buildNormalMode(),
+      );
     }
-  }
 
-  void _onPointerUp(PointerUpEvent event) {
-    _longPressTimer?.cancel();
-    final recordingProvider = context.read<RecordingProvider>();
-    if (!recordingProvider.isRecording) return;
-    if (recordingProvider.isCancelling) {
-      recordingProvider.cancelRecording();
-    } else {
-      widget.onVoiceEnd();
-    }
-    recordingProvider.setCancelling(false);
+    return child;
   }
 
   Widget _buildNormalMode() {
@@ -188,9 +192,12 @@ class _VoiceComposerState extends State<VoiceComposer> {
     final borderColor = theme.colorScheme.outlineVariant;
 
     return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).padding.bottom,
-      ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
+      padding: isRecording
+          ? EdgeInsets.zero
+          : EdgeInsets.only(
+              bottom: MediaQuery.of(context).padding.bottom,
+            ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
+      height: isRecording ? 0 : null,
       child: Stack(
         children: [
           // 层级 1: 语音模式 - 空闲
@@ -206,7 +213,9 @@ class _VoiceComposerState extends State<VoiceComposer> {
             opacity: (!isRecording && !_isVoiceMode) ? 1.0 : 0.0,
             child: IgnorePointer(
               ignoring: isRecording || _isVoiceMode,
-              child: _buildTextInput(theme, borderColor),
+              child: _isTextFieldActive
+                  ? _buildTextInput(theme, borderColor)
+                  : _buildTextPlaceholder(theme, borderColor),
             ),
           ),
         ],
@@ -259,8 +268,92 @@ class _VoiceComposerState extends State<VoiceComposer> {
     );
   }
 
-  /// 文字模式：左侧麦克风图标 + 文本输入框 + 发送/Plus 按钮
+  /// 文字模式：左侧麦克风图标 + 文本输入框 + 发送/Plus/展开按钮
   Widget _buildTextInput(ThemeData theme, Color borderColor) {
+    final currentLines = widget.textController.text.split('\n').length.clamp(1, _maxLines);
+    final showSend = widget.textController.text.isNotEmpty || widget.isStreaming;
+    final showExpand = currentLines >= _maxLines || _isMaximized;
+
+    final iconRow = Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (showSend)
+          IconButton(
+            icon: Icon(
+              widget.isStreaming ? Icons.stop_circle : Icons.arrow_circle_up_outlined,
+              color: widget.isStreaming ? Colors.red : theme.colorScheme.primary,
+            ),
+            onPressed: widget.isStreaming
+                ? widget.onStop
+                : () => _handleSubmitted(widget.textController.text),
+            tooltip: widget.isStreaming ? '停止' : '发送',
+            padding: const EdgeInsets.all(8),
+            constraints: const BoxConstraints(),
+          ),
+        IconButton(
+          icon: const Icon(Icons.add_circle_outline),
+          onPressed: _showPlusMenu,
+          tooltip: '更多',
+          padding: const EdgeInsets.all(8),
+          constraints: const BoxConstraints(),
+        ),
+        if (showExpand)
+          IconButton(
+            icon: Icon(
+              _isMaximized ? Icons.close_fullscreen : Icons.open_in_full,
+              size: 20,
+              color: theme.colorScheme.outline,
+            ),
+            onPressed: _toggleMaximize,
+            tooltip: _isMaximized ? '收起' : '展开',
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(),
+          ),
+      ],
+    );
+
+    if (_isMaximized) {
+      return SizedBox.expand(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              border: Border.all(color: borderColor, width: 1),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            padding: const EdgeInsets.only(left: 4, right: 4, top: 8, bottom: 4),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: TextField(
+                      controller: widget.textController,
+                      focusNode: widget.focusNode,
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      style: theme.textTheme.bodyLarge,
+                      textInputAction: TextInputAction.newline,
+                      maxLines: null,
+                      expands: true,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                    ),
+                  ),
+                ),
+                iconRow,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
@@ -269,7 +362,7 @@ class _VoiceComposerState extends State<VoiceComposer> {
           border: Border.all(color: borderColor, width: 1),
           borderRadius: BorderRadius.circular(24),
         ),
-        padding: const EdgeInsets.only(left: 4.0, right: 4.0),
+        padding: const EdgeInsets.only(left: 4.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -295,7 +388,7 @@ class _VoiceComposerState extends State<VoiceComposer> {
                 hintText: widget.hintText,
               ),
             ),
-            if (widget.textController.text.isNotEmpty || widget.isStreaming)
+            if (showSend)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: IconButton(
@@ -323,7 +416,70 @@ class _VoiceComposerState extends State<VoiceComposer> {
                 constraints: const BoxConstraints(),
               ),
             ),
+            if (showExpand)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: IconButton(
+                  icon: Icon(
+                    _isMaximized ? Icons.close_fullscreen : Icons.open_in_full,
+                    size: 20,
+                    color: theme.colorScheme.outline,
+                  ),
+                  onPressed: _toggleMaximize,
+                  tooltip: _isMaximized ? '收起' : '展开',
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(),
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 文字模式占位区：无 TextField，点击后激活输入
+  Widget _buildTextPlaceholder(ThemeData theme, Color borderColor) {
+    return GestureDetector(
+      onTap: _activateTextField,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            border: Border.all(color: borderColor, width: 1),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          height: 48,
+          child: Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.mic_outlined),
+                onPressed: _toggleInputMode,
+                tooltip: '切换到语音输入',
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    widget.hintText,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: _showPlusMenu,
+                tooltip: '更多',
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -409,46 +565,6 @@ class _AnimatedTextFieldState extends State<_AnimatedTextField> {
           maxLines: maxLines,
           keyboardType: TextInputType.multiline,
         ),
-        if (_currentMaxLines >= widget.maxLines && !widget.isMaximized)
-          Positioned(
-            right: 4,
-            top: 4,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: widget.toggleMaximize,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  child: Icon(
-                    Icons.open_in_full,
-                    size: 16,
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (widget.isMaximized)
-          Positioned(
-            right: 4,
-            top: 4,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: widget.toggleMaximize,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  child: Icon(
-                    Icons.close_fullscreen,
-                    size: 16,
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }

@@ -1,0 +1,161 @@
+# 长文件拆分分析报告
+
+## 文件长度统计（≥ 100 行）
+
+| 行数 | 文件 | 是否 ≥ 300 |
+|------|------|-----------|
+| 815 | `screens/chat_screen.dart` | ✅ |
+| 545 | `widgets/voice_composer.dart` | ✅ |
+| 497 | `screens/settings_screen.dart` | ✅ |
+| 391 | `data/repositories/chat_repository.dart` | ✅ |
+| 382 | `providers/chat_provider.dart` | ✅ |
+| 291 | `widgets/app_drawer.dart` | 接近 |
+| 254 | `widgets/project_home_view.dart` | 接近 |
+| 251 | `services/asr_service.dart` | 接近 |
+| 225 | `screens/project_detail_screen.dart` | 接近 |
+| 215 | `services/search_service.dart` | 接近 |
+
+---
+
+## 拆分方案
+
+### 1. `chat_screen.dart` (815 行) → 拆为 4 个文件
+
+**职责混杂：**
+- 聊天消息列表渲染（Chat UI + 自定义 builders）
+- Markdown 样式配置（~80 行，chat_screen.dart:482-591）
+- 流式消息处理（占位符、实时更新、buffer）
+- 新对话创建/切换逻辑
+- 语音消息发送逻辑
+- TTS 播报触发
+- AppBar 和蓝牙录音状态栏
+- 空聊天/欢迎页切换
+- `_ReasoningPanel` 组件（~100 行）
+- `_EmptyChatView` 组件（~35 行）
+
+**拆分后：**
+```
+lib/screens/chat_screen.dart           (~150 行) - 主入口 + build 骨架
+lib/screens/chat/chat_message_list.dart (~200 行) - Chat widget + builders + Markdown 样式
+lib/screens/chat/chat_streaming_handler.dart (~150 行) - 流式消息逻辑（placeholder, update, remove）
+lib/screens/chat/chat_actions.dart      (~120 行) - sendMessage, handleVoiceSend, handleNewChat, speakLast
+lib/widgets/reasoning_panel.dart        (~100 行) - 从私有组件提升为独立文件
+lib/widgets/empty_chat_view.dart        (~35 行)  - 从私有组件提升为独立文件
+```
+
+**核心原则：** `_ReasoningPanel` 和 `_EmptyChatView` 虽然是私有组件，但逻辑独立，且 `_ReasoningPanel` 包含了完整的状态管理和样式配置，应该独立出去。
+
+---
+
+### 2. `voice_composer.dart` (545 行) → 拆为 3 个文件
+
+**职责混杂：**
+- 长按录音手势处理（Timer + PointerEvent）
+- 语音/文字双模式切换
+- Plus 菜单（联网搜索开关）
+- 语音模式按钮 UI（_buildVoiceButton）
+- 文字模式输入框 UI（_buildTextInput，包含展开/收起逻辑）
+- `_AnimatedTextField` 组件（~80 行）
+
+**拆分后：**
+```
+lib/widgets/voice_composer.dart         (~120 行) - 主入口 + 模式切换 + 手势处理
+lib/widgets/voice_composer/voice_button.dart  (~80 行)  - _buildVoiceButton 提取
+lib/widgets/voice_composer/text_input.dart      (~180 行) - _buildTextInput + 展开逻辑
+lib/widgets/voice_composer/animated_text_field.dart (~80 行) - _AnimatedTextField 提取
+lib/widgets/voice_composer/plus_menu.dart       (~60 行)  - _showPlusMenu 提取
+```
+
+---
+
+### 3. `settings_screen.dart` (497 行) → 拆为 3 个文件
+
+**需要查看内容确认拆分点**（预计按功能区域拆分：基础设置、搜索设置、TTS 设置等）
+
+**拆分后（初步方案）：**
+```
+lib/screens/settings_screen.dart        (~100 行) - 主入口 + Scaffold 骨架
+lib/screens/settings/settings_sections.dart (~300 行) - 各个设置 Card/Section
+lib/screens/settings/settings_form.dart (~100 行)  - 表单输入逻辑
+```
+
+---
+
+### 4. `chat_repository.dart` (391 行) → 拆为 3 个文件
+
+**职责混杂：**
+- 基础聊天 CRUD（getChat, createChat, deleteChat, getChats）
+- 消息操作（saveUserMessage, saveAssistantMessage, getHistory）
+- LLM 流式对话（chatStream）
+- Tool 调用（chatStreamWithTools, _executeToolCall, _readDocumentFile）
+- Tool 定义（documentTools, webSearchTool）
+- 摘要生成（updateChatSummary, generateProjectSummary）
+- 标题生成（generateTitle）
+- ASR 语音识别（transcribeAudio）
+- 上下文构建（buildContext）
+- 配置更新（setApiKey, updateSearchConfig, updateAsrCredentials）
+
+**拆分后：**
+```
+lib/data/repositories/chat_repository.dart       (~80 行)  - 主入口 + 委托到其他模块
+lib/data/repositories/chat_repository/chat_crud.dart    (~100 行) - CRUD + 消息操作
+lib/data/repositories/chat_repository/chat_stream.dart  (~150 行) - chatStream + Tool 调用
+lib/data/repositories/chat_repository/chat_summary.dart (~100 行) - 摘要 + 标题生成
+```
+
+---
+
+### 5. `chat_provider.dart` (382 行) → 拆为 3 个文件
+
+**职责混杂：**
+- 状态管理（state, messages, streaming content, error）
+- 流式消息处理（_processToken, _flushBuffers, _startTypingAnimation, cancelStreaming）
+- Think 标签解析（<think>/</think> 状态机）
+- 聊天 CRUD 委托（loadChats, createChat, switchChat, deleteChat）
+- 消息加载（loadMessages）
+- 发送消息（sendMessage, sendAudioMessage）
+- 封装方法（isChatEmpty, updateApiKey, updateSearchConfig）
+
+**拆分后：**
+```
+lib/providers/chat_provider.dart           (~80 行)  - 主入口 + 状态 + CRUD 委托
+lib/providers/chat_streaming_mixin.dart    (~150 行) - 流式处理 + Token 解析 + Typing 动画
+lib/providers/chat_messages_mixin.dart     (~120 行) - 消息加载 + 发送逻辑
+```
+
+使用 `mixin` 方式拆分 Provider，避免过度抽象。每个 mixin 负责一组相关的状态和操作。
+
+---
+
+### 6. 接近 300 行的文件（可选拆分）
+
+这些文件暂时不需要拆分，但可以考虑将 UI 部分提取为独立组件：
+
+| 文件 | 建议 |
+|------|------|
+| `app_drawer.dart` (291 行) | 可将 `ProjectListTile`、`ChatListTile` 等提取为独立小组件 |
+| `project_home_view.dart` (254 行) | 可将 Action Card 列表提取 |
+| `asr_service.dart` (251 行) | WebSocket 连接逻辑可独立，但职责单一，暂不拆 |
+| `project_detail_screen.dart` (225 行) | 三个 Card（基本信息、全局提示词、文档）可提取为独立组件 |
+| `search_service.dart` (215 行) | 职责单一，暂不拆 |
+
+---
+
+## 优先级排序
+
+1. **高优先级** - `chat_screen.dart` (815 行)：最长，职责最混杂，build 方法嵌套过深
+2. **高优先级** - `voice_composer.dart` (545 行)：UI 构建逻辑可清晰拆分
+3. **中优先级** - `settings_screen.dart` (497 行)：可按设置区域拆分
+4. **中优先级** - `chat_repository.dart` (391 行)：职责较多但边界清晰
+5. **中优先级** - `chat_provider.dart` (382 行)：用 mixin 拆分可保持内聚
+6. **低优先级** - 接近 300 行的文件：暂不拆分，后续优化
+
+---
+
+## 拆分原则
+
+1. **单一职责**：每个文件只负责一个明确的关注点
+2. **保持内聚**：相关的逻辑放在一起，不要为了拆而拆
+3. **渐进式**：先拆最严重的，验证无误后再继续
+4. **测试覆盖**：拆分前确保有测试，拆分后验证功能不变
+5. **不引入抽象**：除非必要，不要创建新的接口/基类，保持简单
