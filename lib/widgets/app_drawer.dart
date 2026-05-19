@@ -72,7 +72,7 @@ class AppDrawer extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Projects',
+                            '主题',
                             style: TextStyle(
                               fontSize: 12.0,
                               fontWeight: FontWeight.w600,
@@ -97,7 +97,7 @@ class AppDrawer extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16.0, vertical: 8.0),
                         child: Text(
-                          '暂无 Project',
+                          '暂无主题',
                           style: TextStyle(
                             fontSize: 13.0,
                             color: colorScheme.outline.withValues(alpha: 0.7),
@@ -111,6 +111,19 @@ class AppDrawer extends StatelessWidget {
                           icon: Icons.folder_open,
                           title: project.name,
                           isSelected: isCurrent,
+                          trailing: isCurrent
+                              ? IconButton(
+                                  icon: const Icon(Icons.close, size: 18),
+                                  tooltip: '取消选中',
+                                  onPressed: () {
+                                    projectProvider.clearCurrentProject();
+                                    chatProvider.loadChats(null);
+                                    chatProvider.clearCurrentChat();
+                                    Navigator.pop(context);
+                                    context.go('/chat');
+                                  },
+                                )
+                              : null,
                           onTap: () {
                             if (isCurrent) {
                               projectProvider.clearCurrentProject();
@@ -136,7 +149,7 @@ class AppDrawer extends StatelessWidget {
                             Navigator.pop(context);
                           },
                           child: Text(
-                            '查看更多 Projects (${projects.length})',
+                            '查看全部主题 (${projects.length})',
                             style: TextStyle(
                               fontSize: 13.0,
                               color: colorScheme.primary,
@@ -239,6 +252,7 @@ class _DrawerMenuItem extends StatelessWidget {
   final String? subtitle;
   final bool isSelected;
   final bool isCompact;
+  final Widget? trailing;
   final VoidCallback onTap;
 
   const _DrawerMenuItem({
@@ -247,6 +261,7 @@ class _DrawerMenuItem extends StatelessWidget {
     this.subtitle,
     this.isSelected = false,
     this.isCompact = false,
+    this.trailing,
     required this.onTap,
   });
 
@@ -287,9 +302,8 @@ class _DrawerMenuItem extends StatelessWidget {
           color: Theme.of(context).colorScheme.outline,
         ),
       ) : null,
+      trailing: trailing,
       selected: isSelected,
-      selectedTileColor: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
-      selectedColor: Theme.of(context).colorScheme.primary,
       onTap: onTap,
     );
   }

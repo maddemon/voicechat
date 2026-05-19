@@ -1,13 +1,18 @@
 import 'package:flutter/foundation.dart';
 import '../domain/models/project.dart';
 import '../data/repositories/project_repository.dart';
+import '../utils/document_path_resolver.dart';
 
 class ProjectProvider extends ChangeNotifier {
   final ProjectRepository _repository;
+  final DocumentPathResolver _pathResolver = DocumentPathResolver();
 
   List<Project> _projects = [];
   Project? _currentProject;
   bool _isLoading = false;
+
+  // Expose for UI access (e.g., viewing document content)
+  DocumentPathResolver get pathResolver => _pathResolver;
 
   ProjectProvider({required ProjectRepository repository})
       : _repository = repository;
@@ -80,12 +85,13 @@ class ProjectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addDocument(String projectId, String documentPath) async {
-    await _repository.addDocument(projectId, documentPath);
+  Future<void> addDocument(String projectId, String sourcePath) async {
+    final relativePath = await _pathResolver.copyFileToProject(projectId, sourcePath);
+    await _repository.addDocument(projectId, relativePath);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
-      final updatedDocs = [...project.documents, documentPath];
+      final updatedDocs = [...project.documents, relativePath];
       _projects[index] = project.copyWith(documents: updatedDocs);
       if (_currentProject?.id == projectId) {
         _currentProject = _projects[index];
@@ -94,12 +100,13 @@ class ProjectProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> removeDocument(String projectId, String documentPath) async {
-    await _repository.removeDocument(projectId, documentPath);
+  Future<void> removeDocument(String projectId, String relativePath) async {
+    await _pathResolver.deleteDocumentFile(relativePath);
+    await _repository.removeDocument(projectId, relativePath);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
-      final updatedDocs = project.documents.where((d) => d != documentPath).toList();
+      final updatedDocs = project.documents.where((d) => d != relativePath).toList();
       _projects[index] = project.copyWith(documents: updatedDocs);
       if (_currentProject?.id == projectId) {
         _currentProject = _projects[index];

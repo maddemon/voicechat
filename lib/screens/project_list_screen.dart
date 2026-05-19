@@ -26,7 +26,7 @@ class ProjectListScreen extends StatelessWidget {
               icon: const Icon(Icons.menu),
               onPressed: () => scaffoldKey.currentState?.openDrawer(),
             ),
-            title: const Text('Projects'),
+            title: const Text('主题'),
           ),
           Expanded(
             child: Consumer<ProjectProvider>(
@@ -47,7 +47,7 @@ class ProjectListScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16.0),
                         Text(
-                          '暂无 Project',
+                          '暂无主题',
                           style: TextStyle(
                             fontSize: 18.0,
                             color: Theme.of(context).colorScheme.outline,
@@ -55,7 +55,7 @@ class ProjectListScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8.0),
                         Text(
-                          '点击右下角 + 创建第一个 Project',
+                          '点击右下角 + 创建第一个主题',
                           style: TextStyle(
                             fontSize: 14.0,
                             color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.7),

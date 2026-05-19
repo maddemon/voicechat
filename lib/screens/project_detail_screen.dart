@@ -86,7 +86,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Project 设置'),
+        title: const Text('主题设置'),
         actions: [
           IconButton(
             icon: _isSaving

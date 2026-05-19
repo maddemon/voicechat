@@ -11,7 +11,7 @@ void showCreateProjectDialog(BuildContext context) {
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('创建 Project'),
+      title: const Text('创建主题'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -50,6 +50,7 @@ void showCreateProjectDialog(BuildContext context) {
                 ),
               );
               if (context.mounted) {
+                Navigator.pop(context);
                 context.go('/chat');
               }
             }
