@@ -1,23 +1,15 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/annotations.dart';
 import 'package:voicechat_app/services/asr_service.dart';
 
-import 'asr_service_test.mocks.dart';
-
-@GenerateMocks([Dio])
 void main() {
   group('AsrService 测试', () {
-    late MockDio mockDio;
     late AsrService asrService;
 
     setUp(() {
-      mockDio = MockDio();
       asrService = AsrService(
         appId: 'test_app_id',
         apiKey: 'test_api_key',
         apiSecret: 'test_api_secret',
-        dio: mockDio,
       );
     });
 

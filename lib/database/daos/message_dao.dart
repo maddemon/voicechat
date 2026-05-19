@@ -61,13 +61,25 @@ class MessageDao {
   }
 
   ChatMessage _toDomain(MessageRow row) {
+    final reasoning = _extractReasoning(row.content);
+    final content = _extractContent(row.content);
     return ChatMessage(
       id: row.id,
       chatId: row.chatId,
       role: row.role == 'user' ? MessageRole.user : MessageRole.assistant,
-      content: row.content,
+      content: content,
       timestamp: row.timestamp,
       audioPath: row.audioPath,
+      reasoningContent: reasoning.isNotEmpty ? reasoning : null,
     );
+  }
+
+  String _extractReasoning(String text) {
+    final match = RegExp(r'<think>(.*?)</think>', dotAll: true).firstMatch(text);
+    return match?.group(1)?.trim() ?? '';
+  }
+
+  String _extractContent(String text) {
+    return text.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '').trim();
   }
 }

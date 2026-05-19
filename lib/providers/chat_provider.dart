@@ -19,11 +19,16 @@ class ChatProvider extends ChangeNotifier {
   List<ChatMessage> _messages = [];
   ChatState _state = ChatState.idle;
   String _currentStreamingContent = '';
+  String _currentStreamingReasoning = '';
   String _errorMessage = '';
   String _lastGeneratedTitle = '';
   Chat? _currentChat;
   List<Chat> _chats = [];
   StreamSubscription<String>? _streamSubscription;
+  Timer? _typingTimer;
+  final StringBuffer _tokenBuffer = StringBuffer();
+  final StringBuffer _reasoningBuffer = StringBuffer();
+  bool _isInThinkTag = false;
 
   ChatProvider({required ChatRepository repository})
       : _repository = repository;
@@ -55,6 +60,7 @@ class ChatProvider extends ChangeNotifier {
   List<ChatMessage> get messages => _messages;
   ChatState get state => _state;
   String get currentStreamingContent => _currentStreamingContent;
+  String get currentStreamingReasoning => _currentStreamingReasoning;
   String get errorMessage => _errorMessage;
   String get lastGeneratedTitle => _lastGeneratedTitle;
   Chat? get currentChat => _currentChat;
@@ -145,7 +151,9 @@ class ChatProvider extends ChangeNotifier {
     _messages.add(userMessage);
     _state = ChatState.streaming;
     _currentStreamingContent = '';
+    _currentStreamingReasoning = '';
     _lastGeneratedTitle = '';
+    _isInThinkTag = false;
     _notify();
     if (isFirstMessage) {
       _repository.generateTitle(content.trim()).then((title) {
@@ -187,25 +195,37 @@ class ChatProvider extends ChangeNotifier {
 
       _streamSubscription = stream.listen(
         (token) {
-          _currentStreamingContent += token;
-          _notify();
+          _processToken(token);
+          _startTypingAnimation();
         },
         onDone: () async {
-          if (_currentStreamingContent.isNotEmpty) {
+          _typingTimer?.cancel();
+          if (_tokenBuffer.isNotEmpty || _reasoningBuffer.isNotEmpty) {
+            _flushBuffers();
+          }
+          if (_currentStreamingContent.isNotEmpty ||
+              _currentStreamingReasoning.isNotEmpty) {
+            final fullContent = _currentStreamingReasoning.isNotEmpty
+                ? '<think>$_currentStreamingReasoning</think>\n\n$_currentStreamingContent'
+                : _currentStreamingContent;
             final assistantMessage =
                 await _repository.saveAssistantMessage(
               chatId: chatId,
-              content: _currentStreamingContent,
+              content: fullContent,
             );
             _messages.add(assistantMessage);
           }
           _currentStreamingContent = '';
+          _currentStreamingReasoning = '';
           _state = ChatState.idle;
           _notify();
 
           unawaited(_repository.updateChatSummary(chatId));
         },
         onError: (error, stackTrace) {
+          _typingTimer?.cancel();
+          _tokenBuffer.clear();
+          _reasoningBuffer.clear();
           _errorMessage = ErrorHandler.handleError(error, stackTrace);
           _state = ChatState.error;
           _notify();
@@ -257,10 +277,97 @@ class ChatProvider extends ChangeNotifier {
     return _repository.generateTitle(firstMessage);
   }
 
+  void _processToken(String token) {
+    if (token.isEmpty) return;
+
+    var remaining = token;
+
+    while (remaining.isNotEmpty) {
+      if (!_isInThinkTag) {
+        final thinkStart = remaining.indexOf('<think>');
+        if (thinkStart == -1) {
+          _tokenBuffer.write(remaining);
+          remaining = '';
+        } else {
+          if (thinkStart > 0) {
+            _tokenBuffer.write(remaining.substring(0, thinkStart));
+          }
+          remaining = remaining.substring(thinkStart + 7);
+          _isInThinkTag = true;
+        }
+      } else {
+        final thinkEnd = remaining.indexOf('</think>');
+        if (thinkEnd == -1) {
+          _reasoningBuffer.write(remaining);
+          remaining = '';
+        } else {
+          _reasoningBuffer.write(remaining.substring(0, thinkEnd));
+          remaining = remaining.substring(thinkEnd + 8);
+          _isInThinkTag = false;
+        }
+      }
+    }
+  }
+
+  void _flushBuffers() {
+    if (_tokenBuffer.isNotEmpty) {
+      _currentStreamingContent += _tokenBuffer.toString();
+      _tokenBuffer.clear();
+    }
+    if (_reasoningBuffer.isNotEmpty) {
+      _currentStreamingReasoning += _reasoningBuffer.toString();
+      _reasoningBuffer.clear();
+    }
+    _notify();
+  }
+
+  void _startTypingAnimation() {
+    if (_typingTimer?.isActive ?? false) return;
+
+    _typingTimer = Timer.periodic(
+      const Duration(milliseconds: 30),
+      (timer) {
+        final hasContent = _tokenBuffer.isNotEmpty;
+        final hasReasoning = _reasoningBuffer.isNotEmpty;
+
+        if (!hasContent && !hasReasoning) {
+          timer.cancel();
+          return;
+        }
+
+        if (hasReasoning) {
+          final bufferText = _reasoningBuffer.toString();
+          final char = bufferText.substring(0, 1);
+          final remaining = bufferText.substring(1);
+          _currentStreamingReasoning += char;
+          _reasoningBuffer
+            ..clear()
+            ..write(remaining);
+        }
+
+        if (hasContent) {
+          final bufferText = _tokenBuffer.toString();
+          final char = bufferText.substring(0, 1);
+          final remaining = bufferText.substring(1);
+          _currentStreamingContent += char;
+          _tokenBuffer
+            ..clear()
+            ..write(remaining);
+        }
+
+        _notify();
+      },
+    );
+  }
+
   void cancelStreaming() {
     _streamSubscription?.cancel();
     _streamSubscription = null;
+    _typingTimer?.cancel();
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
     _currentStreamingContent = '';
+    _currentStreamingReasoning = '';
     _state = ChatState.idle;
     _notify();
   }
@@ -268,6 +375,7 @@ class ChatProvider extends ChangeNotifier {
   @override
   void dispose() {
     _streamSubscription?.cancel();
+    _typingTimer?.cancel();
     _stateController.close();
     super.dispose();
   }

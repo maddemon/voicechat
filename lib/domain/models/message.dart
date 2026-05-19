@@ -9,6 +9,7 @@ class ChatMessage {
   final String content;
   final DateTime timestamp;
   final String? audioPath;
+  final String? reasoningContent;
 
   ChatMessage({
     String? id,
@@ -17,6 +18,7 @@ class ChatMessage {
     required this.content,
     DateTime? timestamp,
     this.audioPath,
+    this.reasoningContent,
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -25,6 +27,26 @@ class ChatMessage {
       'role': role == MessageRole.user ? 'user' : 'assistant',
       'content': content,
     };
+  }
+
+  ChatMessage copyWith({
+    String? id,
+    String? chatId,
+    MessageRole? role,
+    String? content,
+    DateTime? timestamp,
+    String? audioPath,
+    String? reasoningContent,
+  }) {
+    return ChatMessage(
+      id: id ?? this.id,
+      chatId: chatId ?? this.chatId,
+      role: role ?? this.role,
+      content: content ?? this.content,
+      timestamp: timestamp ?? this.timestamp,
+      audioPath: audioPath ?? this.audioPath,
+      reasoningContent: reasoningContent ?? this.reasoningContent,
+    );
   }
 }
 
