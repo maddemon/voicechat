@@ -8,6 +8,11 @@ import '../domain/models/settings.dart';
 import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
+import 'settings/deepseek_config_card.dart';
+import 'settings/xunfei_config_card.dart';
+import 'settings/search_config_card.dart';
+import 'settings/tts_config_card.dart';
+import 'settings/about_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -110,390 +115,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16.0),
             children: [
-              _buildDeepseekCard(),
+              DeepseekConfigCard(
+                apiKeyController: _apiKeyController,
+                obscureApiKey: _obscureApiKey,
+                onToggleObscure: () => setState(() => _obscureApiKey = !_obscureApiKey),
+                onScheduleSave: _scheduleAutoSave,
+              ),
               const SizedBox(height: 16.0),
-              _buildXunfeiCard(),
+              XunfeiConfigCard(
+                appIdController: _xunfeiAppIdController,
+                apiKeyController: _xunfeiApiKeyController,
+                apiSecretController: _xunfeiApiSecretController,
+                obscureApiKey: _obscureXunfeiKey,
+                obscureApiSecret: _obscureXunfeiSecret,
+                onToggleObscureKey: () => setState(() => _obscureXunfeiKey = !_obscureXunfeiKey),
+                onToggleObscureSecret: () => setState(() => _obscureXunfeiSecret = !_obscureXunfeiSecret),
+                onScheduleSave: _scheduleAutoSave,
+              ),
               const SizedBox(height: 16.0),
-              _buildSearchCard(),
+              SearchConfigCard(
+                searchEngine: _searchEngine,
+                apiKeyController: _searchApiKeyController,
+                onSearchEngineChanged: (value) => setState(() => _searchEngine = value),
+                onScheduleSave: _scheduleAutoSave,
+              ),
               const SizedBox(height: 16.0),
-              _buildTtsCard(),
+              TtsConfigCard(
+                ttsSpeed: _ttsSpeed,
+                onTtsSpeedChanged: (value) => setState(() => _ttsSpeed = value),
+                onScheduleSave: _scheduleAutoSave,
+              ),
               const SizedBox(height: 16.0),
-              _buildAboutCard(),
+              const AboutCard(),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildDeepseekCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('大模型配置 (DeepSeek)', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Consumer<SettingsProvider>(
-                  builder: (context, provider, _) {
-                    final hasKey = provider.settings.deepseekApiKey.isNotEmpty;
-                    return _StatusBadge(
-                      isReady: hasKey,
-                      readyText: '已就绪',
-                      pendingText: '待配置',
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '在 platform.deepseek.com 获取 API Key',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            TextField(
-              controller: _apiKeyController,
-              obscureText: _obscureApiKey,
-              onChanged: (_) => _scheduleAutoSave(),
-              decoration: InputDecoration(
-                hintText: 'sk-xxxxxxxxxxxxxxxx',
-                border: const OutlineInputBorder(),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        _obscureApiKey ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
-                    ),
-                    if (_apiKeyController.text.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => _apiKeyController.clear(),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12.0),
-            Consumer<SettingsProvider>(
-              builder: (context, settingsProvider, _) {
-                return DropdownButtonFormField<String>(
-                  initialValue: settingsProvider.settings.model,
-                  decoration: const InputDecoration(
-                    labelText: '默认模型',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'deepseek-v4-pro',
-                      child: Text('DeepSeek V4 Pro'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'deepseek-v4-flash',
-                      child: Text('DeepSeek V4 Flash'),
-                    ),
-                    
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      settingsProvider.updateSettings(
-                        settingsProvider.settings.copyWith(model: value),
-                      );
-                    }
-                  },
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildXunfeiCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.mic, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('语音识别配置 (讯飞)', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Consumer<SettingsProvider>(
-                  builder: (context, provider, _) {
-                    final s = provider.settings;
-                    final hasCredentials = s.xunfeiAppId.isNotEmpty &&
-                        s.xunfeiApiKey.isNotEmpty &&
-                        s.xunfeiApiSecret.isNotEmpty;
-                    return _StatusBadge(
-                      isReady: hasCredentials,
-                      readyText: '已就绪',
-                      pendingText: '待配置',
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '在 xfyun.cn 获取语音听写 API 凭证',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            TextField(
-              controller: _xunfeiAppIdController,
-              onChanged: (_) => _scheduleAutoSave(),
-              decoration: const InputDecoration(
-                labelText: 'App ID',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12.0),
-            TextField(
-              controller: _xunfeiApiKeyController,
-              obscureText: _obscureXunfeiKey,
-              onChanged: (_) => _scheduleAutoSave(),
-              decoration: InputDecoration(
-                labelText: 'API Key',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureXunfeiKey ? Icons.visibility_off : Icons.visibility,
-                  ),
-                  onPressed: () => setState(() => _obscureXunfeiKey = !_obscureXunfeiKey),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12.0),
-            TextField(
-              controller: _xunfeiApiSecretController,
-              obscureText: _obscureXunfeiSecret,
-              onChanged: (_) => _scheduleAutoSave(),
-              decoration: InputDecoration(
-                labelText: 'API Secret',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureXunfeiSecret ? Icons.visibility_off : Icons.visibility,
-                  ),
-                  onPressed: () => setState(() => _obscureXunfeiSecret = !_obscureXunfeiSecret),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchCard() {
-    final theme = Theme.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.language, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('联网搜索', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                _StatusBadge(
-                  isReady: _searchEngine == SearchEngine.duckduckgo ||
-                      _searchApiKeyController.text.isNotEmpty,
-                  readyText: switch (_searchEngine) {
-                    SearchEngine.duckduckgo => '免费，需翻墙',
-                    SearchEngine.bing => 'Bing 已就绪',
-                    SearchEngine.yandex => 'Yandex 已就绪',
-                  },
-                  pendingText: '待配置',
-                  readyColor: _searchEngine == SearchEngine.duckduckgo
-                      ? Colors.orange
-                      : Colors.green,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12.0),
-            DropdownButtonFormField<SearchEngine>(
-              initialValue: _searchEngine,
-              decoration: const InputDecoration(
-                labelText: '搜索引擎',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: SearchEngine.duckduckgo,
-                  child: Text('DuckDuckGo（免费）'),
-                ),
-                DropdownMenuItem(
-                  value: SearchEngine.bing,
-                  child: Text('Bing'),
-                ),
-                DropdownMenuItem(
-                  value: SearchEngine.yandex,
-                  child: Text('Yandex'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _searchEngine = value);
-                  _scheduleAutoSave();
-                }
-              },
-            ),
-            if (_searchEngine != SearchEngine.duckduckgo) ...[
-              const SizedBox(height: 12.0),
-              TextField(
-                controller: _searchApiKeyController,
-                onChanged: (_) => _scheduleAutoSave(),
-                decoration: const InputDecoration(
-                  labelText: 'API Key',
-                  border: OutlineInputBorder(),
-                  hintText: '请输入搜索服务 API Key',
-                ),
-              ),
-            ],
-            const SizedBox(height: 12.0),
-            Text(
-              _searchEngine == SearchEngine.duckduckgo
-                  ? '已启用 DuckDuckGo 免费搜索引擎（需翻墙）'
-                  : '请配置对应搜索引擎的 API Key',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTtsCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.volume_up, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('语音合成配置 (TTS)', style: theme.textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Consumer<SettingsProvider>(
-              builder: (context, settingsProvider, _) {
-                return SwitchListTile(
-                  title: const Text('自动朗读 AI 回复'),
-                  value: settingsProvider.settings.ttsEnabled,
-                  contentPadding: EdgeInsets.zero,
-                  onChanged: (value) {
-                    settingsProvider.updateSettings(
-                      settingsProvider.settings.copyWith(ttsEnabled: value),
-                    );
-                  },
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('语速'),
-              subtitle: Slider(
-                value: _ttsSpeed,
-                min: 0.5,
-                max: 2.0,
-                divisions: 15,
-                label: _ttsSpeed.toStringAsFixed(2),
-                onChanged: (value) {
-                  setState(() => _ttsSpeed = value);
-                  _scheduleAutoSave();
-                },
-              ),
-              trailing: SizedBox(
-                width: 40,
-                child: Text(
-                  '${_ttsSpeed.toStringAsFixed(1)}x',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAboutCard() {
-    return Card(
-      child: ListTile(
-        leading: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
-        title: const Text('关于 VoiceChat'),
-        subtitle: const Text('v0.1.0'),
-      ),
-    );
-  }
-}
-
-/// 可复用的配置状态徽章组件
-class _StatusBadge extends StatelessWidget {
-  final bool isReady;
-  final String readyText;
-  final String pendingText;
-  final Color? readyColor;
-
-  const _StatusBadge({
-    required this.isReady,
-    required this.readyText,
-    required this.pendingText,
-    this.readyColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isReady ? (readyColor ?? Colors.green) : Colors.grey;
-    final text = isReady ? readyText : pendingText;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withAlpha(30),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(fontSize: 12, color: color),
-          ),
-        ],
-      ),
     );
   }
 }

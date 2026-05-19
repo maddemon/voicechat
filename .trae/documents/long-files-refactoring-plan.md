@@ -207,7 +207,7 @@ lib/providers/chat_messages_mixin.dart     (~120 行) - 消息加载 + 发送逻
 - [x] 2. `chat_repository.dart` (405 → 183 行) → 拆分为 4 个文件 ✅ 已完成
 - [x] 3. `voice_composer.dart` (558 → 258 行) → 拆分为 5 个文件 ✅ 已完成
 - [x] 4. `chat_provider.dart` (429 → 115 行) → 拆分为 3 个文件 ✅ 已完成
-- [ ] 5. `settings_screen.dart` (479 行) → 暂不拆分
+- [x] 5. `settings_screen.dart` (499 → 156 行) → 拆分为 6 个文件 ✅ 已完成
 - [ ] 6. 接近 300 行的文件 → 暂不拆分
 
 ## 重构成果总结
@@ -265,6 +265,22 @@ lib/providers/chat_messages_mixin.dart     (~120 行) - 消息加载 + 发送逻
 - ✅ 编译通过，无错误
 - ✅ 保留了所有原有功能（流式响应、Think标签解析、语音消息等）
 
+### ✅ 已完成：`settings_screen.dart` (499 → 156 行)
+
+**重构成果：**
+- ✅ 从499行降到156行（减少约343行，-69%）
+- ✅ 拆分为6个文件：
+  - `settings_screen.dart` (~156行) - 主入口 + 状态管理 + 布局骨架
+  - `settings/status_badge.dart` (~50行) - 可复用的状态徽章组件
+  - `settings/deepseek_config_card.dart` (~120行) - DeepSeek配置卡片
+  - `settings/xunfei_config_card.dart` (~117行) - 讯飞配置卡片
+  - `settings/search_config_card.dart` (~110行) - 搜索配置卡片
+  - `settings/tts_config_card.dart` (~82行) - TTS配置卡片
+  - `settings/about_card.dart` (~18行) - 关于信息卡片
+- ✅ 所有配置卡片提取为独立的 StatefulWidget/StatelessWidget 组件
+- ✅ 编译通过，无错误（0 diagnostics）
+- ✅ 保留了所有原有功能（自动保存、密码显示/隐藏、模型选择等）
+
 ### 📊 总体成果
 
 **代码行数减少统计：**
@@ -272,14 +288,16 @@ lib/providers/chat_messages_mixin.dart     (~120 行) - 消息加载 + 发送逻
 - `chat_repository.dart`: 405 → 183 行（减少 222 行，-55%）
 - `chat_provider.dart`: 429 → 115 行（减少 314 行，-73%）
 - `voice_composer.dart`: 558 → 258 行（减少 300 行，-54%）
+- `settings_screen.dart`: 499 → 156 行（减少 343 行，-69%）
 
-**总计：** 从 2276 行降到 884 行，共减少 1392 行（-61%）
+**总计：** 从 2775 行降到 1040 行，共减少 1735 行（-63%）
 
 **新增文件：**
 - `chat_screen.dart` 相关：6个文件
 - `chat_repository.dart` 相关：3个文件
 - `chat_provider.dart` 相关：2个文件
 - `voice_composer.dart` 相关：4个文件
+- `settings_screen.dart` 相关：6个文件
 
 **重构原则遵循：**
 - ✅ 单一职责：每个文件只负责一个明确的关注点
