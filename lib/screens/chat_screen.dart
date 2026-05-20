@@ -12,6 +12,7 @@ import '../providers/recording_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import '../providers/voice_chat_orchestrator.dart';
+import '../providers/voice_chat_service_provider.dart';
 import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
@@ -395,11 +396,23 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
               onSend: (text) async => sendMessage(text),
               onStop: () => context.read<ChatProvider>().cancelStreaming(),
               onVoiceStart: () async {
+                final orchestrator = context.read<VoiceChatOrchestrator>();
+                final serviceProvider =
+                    context.read<VoiceChatServiceProvider>();
+                if (serviceProvider.isInConversationMode) {
+                  await orchestrator.pauseVdaForVoiceKeyboard();
+                }
                 context.read<TtsProvider>().stop();
                 context.read<RecordingProvider>().startRecording();
               },
               onVoiceEnd: () async {
                 await _handleVoiceSend();
+                final orchestrator = context.read<VoiceChatOrchestrator>();
+                final serviceProvider =
+                    context.read<VoiceChatServiceProvider>();
+                if (serviceProvider.isInConversationMode) {
+                  await orchestrator.resumeVdaForVoiceKeyboard();
+                }
               },
               deepThinkingEnabled: deepThinkingEnabled,
               onDeepThinkingChanged: (value) async {

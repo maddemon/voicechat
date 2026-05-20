@@ -59,7 +59,8 @@ void main() {
         createdAt: DateTime.now(),
       );
 
-      when(mockChatDao.create(projectId: anyNamed('projectId'), title: anyNamed('title')))
+      when(mockChatDao.create(
+              projectId: anyNamed('projectId'), title: anyNamed('title')))
           .thenAnswer((_) async => mockChat);
 
       final result = await repository.createChat();

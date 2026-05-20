@@ -52,3 +52,4 @@ flutter:
     - assets/sherpa_models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx
     - assets/sherpa_models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt
     - assets/test_audio/sample.wav
+    - assets/sounds/

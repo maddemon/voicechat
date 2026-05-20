@@ -2,20 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../services/sherpa_onnx_vad_asr_service.dart';
-import '../services/sherpa_onnx_model_manager.dart';
-import '../services/nonsense_filter_service.dart';
+import '../domain/models/chat.dart';
+import '../domain/models/project.dart';
+import '../domain/models/sound_alert_type.dart';
 import '../services/barge_in_detection_service.dart';
 import '../services/input_content_merger.dart';
-import '../domain/models/project.dart';
-import '../domain/models/chat.dart';
-import '../domain/models/sound_alert_type.dart';
+import '../services/nonsense_filter_service.dart';
+import '../services/sherpa_onnx_model_manager.dart';
+import '../services/sherpa_onnx_vad_asr_service.dart';
 import '../utils/tts_text_filter.dart';
 import 'chat_provider.dart' show ChatProvider, ChatState;
 import 'settings_provider.dart';
+import 'sound_alert_provider.dart';
 import 'tts_provider.dart';
 import 'voice_chat_service_provider.dart';
-import 'sound_alert_provider.dart';
 
 enum ConversationMode {
   idle,
@@ -49,9 +49,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   bool _isDownloading = false;
   double _downloadProgress = 0;
   String _downloadStatus = '';
+  bool _isVdaPaused = false;
 
-  double _vadThresholdNormal = 0.5;
-  double _vadThresholdDuringTts = 0.5;
+  final double _vadThresholdNormal = 0.5;
+  final double _vadThresholdDuringTts = 0.5;
 
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
@@ -69,6 +70,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   bool get isDownloading => _isDownloading;
   double get downloadProgress => _downloadProgress;
   String get downloadStatus => _downloadStatus;
+  bool get isVdaPaused => _isVdaPaused;
 
   void bindProviders({
     required ChatProvider chatProvider,
@@ -207,10 +209,17 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   Future<bool> startManualRecording() async {
     if (_isManualRecording) return true;
 
+    if (_mode == ConversationMode.speaking) {
+      debugPrint('[Orchestrator] 语音键盘启动时检测到TTS播放中，直接打断');
+      _executeBargeIn();
+    }
+
     if (_vadAsrService.isListening) {
       try {
         await _vadAsrService.stopListening();
         _cancelVadSubscriptions();
+        _isVdaPaused = true;
+        debugPrint('[Orchestrator] VDA已暂停，切换为手动录音');
       } catch (e) {
         debugPrint('[Orchestrator] VDA暂停失败: $e');
         return false;
@@ -236,7 +245,43 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     await _startVadListening();
   }
 
+  Future<void> pauseVdaForVoiceKeyboard() async {
+    if (_isVdaPaused || _mode == ConversationMode.idle) return;
+
+    debugPrint('[Orchestrator] 语音键盘启动，暂停VDA');
+    _isVdaPaused = true;
+
+    try {
+      await _vadAsrService.stopListening();
+      _cancelVadSubscriptions();
+      debugPrint('[Orchestrator] VDA暂停成功');
+    } catch (e) {
+      debugPrint('[Orchestrator] VDA暂停失败: $e');
+      _isVdaPaused = false;
+    }
+  }
+
+  Future<void> resumeVdaForVoiceKeyboard() async {
+    if (!_isVdaPaused) return;
+
+    debugPrint('[Orchestrator] 语音键盘发送完成，恢复VDA');
+    _isVdaPaused = false;
+
+    if (_mode != ConversationMode.idle) {
+      _mode = ConversationMode.listening;
+      _statusText = '对话模式：监听中...';
+      notifyListeners();
+      await _startVadListening();
+    }
+  }
+
   Future<void> _startVadListening() async {
+    // 如果VAD已在运行，只重置定时器，不取消订阅（避免中断语音检测）
+    if (_vadAsrService.isListening) {
+      await _vadAsrService.restartListening();
+      return;
+    }
+
     _cancelVadSubscriptions();
 
     _vadEventSubscription = _vadAsrService.vadEventStream.listen((event) {
@@ -266,8 +311,25 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       _partialAsrText = '';
       notifyListeners();
     } else if (_mode == ConversationMode.speaking) {
-      _handleBargeIn();
+      _executeBargeIn();
+    } else if (_mode == ConversationMode.processing) {
+      _handleThinkingBargeIn();
     }
+  }
+
+  void _handleThinkingBargeIn() {
+    _llmSubscription?.cancel();
+    _llmSubscription = null;
+    _chatProvider?.cancelStreaming();
+
+    debugPrint('[Orchestrator] 思考被打断，保持VAD继续监听用户说话');
+
+    _mode = ConversationMode.listening;
+    _statusText = '对话模式：思考已打断，继续监听...';
+    notifyListeners();
+
+    // 不调用 _startVadListening()，保持当前 VAD 状态
+    // 用户正在说的话会被 VAD 继续捕获，speechEnd 后触发 ASR 识别
   }
 
   Future<void> _onVadSpeechEnd() async {
@@ -277,30 +339,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       notifyListeners();
 
       await _vadAsrService.stopListening();
+    } else if (_mode == ConversationMode.listening) {
+      // 思考打断后的 speechEnd，VAD 内部已完成 ASR 识别
+      // 不处理，让 VAD 继续运行等待下一轮
     }
-  }
-
-  void _handleBargeIn() {
-    _isBargeIn = true;
-    _statusText = '对话模式：确认打断中...';
-    notifyListeners();
-
-    _bargeInConfirmationSubscription?.cancel();
-    _bargeInConfirmationSubscription =
-        _bargeInDetection.confirmationStream.listen((confirmed) {
-      _bargeInConfirmationSubscription?.cancel();
-      _bargeInConfirmationSubscription = null;
-
-      if (confirmed) {
-        debugPrint('[Orchestrator] 打断二次确认通过，执行打断');
-        _executeBargeIn();
-      } else {
-        debugPrint('[Orchestrator] 打断二次确认失败(噪音)，继续TTS播报');
-        _isBargeIn = false;
-        _statusText = '对话模式：AI 回复中...';
-        notifyListeners();
-      }
-    });
   }
 
   void _executeBargeIn() {
@@ -309,19 +351,22 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       _inputMerger.setPending(currentAsrText);
     }
 
+    debugPrint('[Orchestrator] 打断TTS: 停止播放，保持VAD继续监听');
+    _ttsProvider?.stop();
+
+    _isBargeIn = true;
     _mode = ConversationMode.recording;
-    _statusText = '对话模式：打断，新录音中...';
-    _partialAsrText = '';
+    _statusText = '对话模式：打断录音中...';
     notifyListeners();
 
-    _ttsProvider?.stop();
+    // 保持VAD继续运行，不主动停止，直到用户自然说完
     _llmSubscription?.cancel();
     _llmSubscription = null;
     _chatProvider?.cancelStreaming();
   }
 
   void _onAsrResult(String asrText) {
-    debugPrint('[Orchestrator] ASR 结果: "$asrText"');
+    debugPrint('[Orchestrator] ASR 结果: "$asrText" mode=$_mode');
 
     final filterResult = _nonsenseFilter.filter(asrText);
     if (!filterResult.isValid) {
@@ -331,7 +376,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       _statusText = '对话模式：监听中...';
       _partialAsrText = '';
       notifyListeners();
-      _startVadListening();
       return;
     }
 
@@ -414,6 +458,9 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       chatProvider.state = ChatState.streaming;
       chatProvider.notify();
 
+      // 在LLM流式输出前启动VAD，允许用户在思考/播报期间说话打断
+      await _startVadListening();
+
       _llmSubscription = stream.listen(
         (token) {
           if (_mode == ConversationMode.idle) return;
@@ -430,7 +477,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
               chatProvider.reasoningBuffer.isNotEmpty) {
             chatProvider.flushBuffers();
           }
-          _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmComplete);
           _onLlmStreamComplete();
         },
         onError: (e) {

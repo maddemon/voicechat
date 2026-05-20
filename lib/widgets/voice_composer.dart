@@ -19,6 +19,7 @@ class VoiceComposer extends StatefulWidget {
   final ValueChanged<bool>? onMaximizeChanged;
   final bool deepThinkingEnabled;
   final ValueChanged<bool>? onDeepThinkingChanged;
+  final bool initialVoiceMode;
 
   const VoiceComposer({
     super.key,
@@ -33,6 +34,7 @@ class VoiceComposer extends StatefulWidget {
     this.onMaximizeChanged,
     this.deepThinkingEnabled = false,
     this.onDeepThinkingChanged,
+    this.initialVoiceMode = true,
   });
 
   @override
@@ -44,12 +46,13 @@ class _VoiceComposerState extends State<VoiceComposer> {
   final int _maxLines = 5;
   final int _defaultLines = 1;
   bool _isMaximized = false;
-  bool _isVoiceMode = true;
+  late bool _isVoiceMode;
   bool _isTextFieldActive = false;
 
   @override
   void initState() {
     super.initState();
+    _isVoiceMode = widget.initialVoiceMode;
   }
 
   @override

@@ -37,6 +37,7 @@ class NativeTtsService(private val context: Context) {
                 "setSpeed" -> {
                     speechRate = (call.argument<Double>("speed") ?: 0.5).toFloat()
                     tts?.setSpeechRate(speechRate)
+                    Log.d("NativeTts", "setSpeed=$speechRate")
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -190,6 +191,7 @@ class NativeTtsService(private val context: Context) {
     }
 
     private fun doSpeak(text: String) {
+        tts?.setSpeechRate(speechRate)
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voicechat_${System.currentTimeMillis()}")
     }
 

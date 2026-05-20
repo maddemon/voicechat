@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart' as audioplayers;
+import 'package:flutter/foundation.dart';
 
 import '../domain/models/sound_alert_type.dart';
 
@@ -22,9 +22,8 @@ class SoundAlertService {
 
     _isPlaying = true;
     try {
+      await _player.setReleaseMode(audioplayers.ReleaseMode.stop);
       await _player.play(audioplayers.AssetSource(path));
-      await _player.onPlayerComplete.first
-          .timeout(const Duration(seconds: 3), onTimeout: () => '');
     } catch (e) {
       debugPrint('[SoundAlert] 音效播放失败: $e');
     } finally {

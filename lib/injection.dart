@@ -19,6 +19,8 @@ import 'providers/tts_provider.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'providers/voice_chat_orchestrator.dart';
 import 'providers/input_mode_provider.dart';
+import 'providers/sound_alert_provider.dart';
+import 'services/sound_alert_service.dart';
 
 final getIt = GetIt.instance;
 
@@ -74,6 +76,11 @@ Future<void> configureDependencies() async {
     () => InputModeProvider(),
   );
 
+  // ─── SoundAlertProvider（需要 SoundAlertService）───────────
+  getIt.registerFactory<SoundAlertProvider>(
+    () => SoundAlertProvider(soundAlertService: SoundAlertService()),
+  );
+
   // ─── SettingsProvider（需要异步初始化）────────────────────
   final settingsProvider = SettingsProvider();
   await settingsProvider.loadSettings();
@@ -102,6 +109,7 @@ class InjectedProviders extends StatelessWidget {
         ChangeNotifierProvider.value(value: getIt<VoiceChatServiceProvider>()),
         ChangeNotifierProvider.value(value: getIt<VoiceChatOrchestrator>()),
         ChangeNotifierProvider.value(value: getIt<InputModeProvider>()),
+        ChangeNotifierProvider.value(value: getIt<SoundAlertProvider>()),
       ],
       child: child,
     );

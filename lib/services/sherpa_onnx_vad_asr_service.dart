@@ -129,13 +129,26 @@ class SherpaOnnxVadAsrService {
     _isListening = true;
     _isSpeechDetected = false;
 
-    _maxRecordingTimer?.cancel();
-    _maxRecordingTimer = Timer(
-      Duration(milliseconds: _maxRecordingDurationMs),
-      _onMaxRecordingTimeout,
-    );
-
+    // 不在启动时启动最大录音时长定时器
+    // 定时器将在检测到 speechStart 时启动，speechEnd 时取消
     debugPrint('VAD+ASR 开始监听 (AEC=${_aecRecorder.aecEnabled})');
+  }
+
+  Future<void> restartListening() async {
+    if (!_isInitialized) return;
+
+    // 只保持VAD状态，不启动最大录音时长定时器
+    // 定时器由 speechStart/speechEnd 控制
+
+    if (!_aecRecorder.isRecording) {
+      debugPrint('VAD+ASR 录音不在运行，重新启动');
+      await _aecRecorder.start((samples) {
+        _processInt16Samples(samples);
+      });
+      _isListening = true;
+    }
+
+    debugPrint('VAD+ASR 重新开始监听（保持VAD状态）');
   }
 
   static const int _windowSize = 512;
@@ -180,6 +193,14 @@ class SherpaOnnxVadAsrService {
         _audioBuffer.add(chunk);
       }
       _ringBuffer.clear();
+
+      // 用户开始说话，启动最大录音时长定时器
+      _maxRecordingTimer?.cancel();
+      _maxRecordingTimer = Timer(
+        Duration(milliseconds: _maxRecordingDurationMs),
+        _onMaxRecordingTimeout,
+      );
+
       if (!_vadEventController.isClosed) {
         _vadEventController.add(VadEvent.speechStart);
       }
@@ -193,6 +214,10 @@ class SherpaOnnxVadAsrService {
         _vadEventController.add(VadEvent.speechEnd);
       }
       _isSpeechDetected = false;
+
+      // 用户说话结束，取消最大录音时长定时器
+      _maxRecordingTimer?.cancel();
+
       final audioToRecognize = List<Float32List>.from(_audioBuffer);
       _audioBuffer.clear();
       _recognizeBufferedAudio(audioToRecognize);
@@ -253,7 +278,7 @@ class SherpaOnnxVadAsrService {
     try {
       final raw = await File(path).readAsBytes();
       if (raw.length < 44) return null;
-      final dataOffset = 44;
+      const dataOffset = 44;
       final numSamples = (raw.length - dataOffset) ~/ 2;
       final samples = Float32List(numSamples);
       for (var i = 0; i < numSamples; i++) {

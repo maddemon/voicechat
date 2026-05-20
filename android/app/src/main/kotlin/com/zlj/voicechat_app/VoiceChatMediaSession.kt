@@ -7,6 +7,8 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -18,6 +20,9 @@ class VoiceChatMediaSession(private val context: Context) {
     private var eventCallback: ((String) -> Unit)? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var audioFocusChangeListener: AudioManager.OnAudioFocusChangeListener? = null
+    private var lastButtonEventTime = 0L
+    private val debounceHandler = Handler(Looper.getMainLooper())
+    private var pendingButtonEvent: Runnable? = null
 
     val compatSession get() = mediaSession
     val sessionToken get() = mediaSession.sessionToken
@@ -36,7 +41,7 @@ class VoiceChatMediaSession(private val context: Context) {
             override fun onMediaButtonEvent(mediaButtonIntent: Intent?): Boolean {
                 val keyEvent = mediaButtonIntent?.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
                 keyEvent?.let { event ->
-                    Log.d("MediaButton", "onMediaButtonEvent keyCode=${event.keyCode} keyName=${KeyEvent.keyCodeToString(event.keyCode)} action=${if (event.action == KeyEvent.ACTION_DOWN) "DOWN" else "UP"}")
+                    Log.d("MediaButton", "onMediaButtonEvent keyCode=${event.keyCode} keyName=${KeyEvent.keyCodeToString(event.keyCode)} action=${if (event.action == KeyEvent.ACTION_DOWN) "DOWN" else "UP"} repeatCount=${event.repeatCount}")
 
                     when (event.keyCode) {
                         KeyEvent.KEYCODE_HEADSETHOOK,
@@ -46,6 +51,12 @@ class VoiceChatMediaSession(private val context: Context) {
                         KeyEvent.KEYCODE_MEDIA_NEXT,
                         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
                             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                val currentTime = System.currentTimeMillis()
+                                if (currentTime - lastButtonEventTime < 150) {
+                                    Log.d("MediaButton", "忽略快速重复按键，间隔=${currentTime - lastButtonEventTime}ms")
+                                    return true
+                                }
+                                lastButtonEventTime = currentTime
                                 eventCallback?.invoke("onButtonDown")
                             }
                             if (event.action == KeyEvent.ACTION_UP) {

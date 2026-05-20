@@ -123,6 +123,7 @@ class _AppShellState extends State<_AppShell> {
         ttsProvider: context.read<TtsProvider>(),
         serviceProvider: context.read<VoiceChatServiceProvider>(),
         settingsProvider: context.read<SettingsProvider>(),
+        soundAlertProvider: context.read<SoundAlertProvider>(),
       );
       debugPrint('VoiceChatOrchestrator providers 绑定成功');
     } catch (e) {
@@ -179,7 +180,7 @@ class _AppShellState extends State<_AppShell> {
       drawer: const AppDrawer(),
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
-        canPop: false,
+        canPop: GoRouterState.of(context).matchedLocation == '/chat',
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           final scaffold = scaffoldKey.currentState;

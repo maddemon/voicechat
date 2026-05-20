@@ -11,25 +11,39 @@ class VoiceChatServiceProvider extends ChangeNotifier {
   bool _isServiceRunning = false;
   bool _isButtonDown = false;
   bool _isInConversationMode = false;
+  bool _isToggling = false;
   StreamSubscription? _eventSubscription;
 
   VoidCallback? onConversationModeEnter;
   VoidCallback? onConversationModeExit;
+  VoidCallback? onToggleComplete;
 
   bool get isServiceRunning => _isServiceRunning;
   bool get isButtonDown => _isButtonDown;
   bool get isInConversationMode => _isInConversationMode;
 
   void _onButtonDown() {
+    if (_isToggling) {
+      debugPrint('[VoiceChatService] 忽略重复按键，上一次切换尚未完成');
+      return;
+    }
+
     _isButtonDown = true;
+    _isToggling = true;
+    debugPrint('[VoiceChatService] 蓝牙按键按下');
+
     if (_isInConversationMode) {
       _isInConversationMode = false;
       notifyListeners();
+      debugPrint('[VoiceChatService] 蓝牙按键: 退出对话模式');
       onConversationModeExit?.call();
+      _isToggling = false;
     } else {
       _isInConversationMode = true;
       notifyListeners();
+      debugPrint('[VoiceChatService] 蓝牙按键: 进入对话模式');
       onConversationModeEnter?.call();
+      _isToggling = false;
     }
   }
 

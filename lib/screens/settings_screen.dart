@@ -26,6 +26,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _obscureApiKey = true;
   double _ttsSpeed = 0.5;
   double _vadMinSilenceDuration = 3.0;
+  int _interruptDelayMs = 1000;
+  double _audioDetectionThreshold = 0.5;
+  int _maxRecordingDurationMs = 60000;
   final _searchApiKeyController = TextEditingController();
   late SearchEngine _searchEngine;
   Timer? _saveDebounce;
@@ -37,6 +40,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _apiKeyController = TextEditingController(text: settings.deepseekApiKey);
     _ttsSpeed = settings.ttsSpeed;
     _vadMinSilenceDuration = settings.vadMinSilenceDuration;
+    _interruptDelayMs = settings.interruptDelayMs;
+    _audioDetectionThreshold = settings.audioDetectionThreshold;
+    _maxRecordingDurationMs = settings.maxRecordingDurationMs;
     _searchApiKeyController.text = settings.searchApiKey;
     _searchEngine = settings.searchEngine;
   }
@@ -68,6 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           vadMinSilenceDuration: _vadMinSilenceDuration,
           searchEngine: _searchEngine,
           searchApiKey: _searchApiKeyController.text.trim(),
+          interruptDelayMs: _interruptDelayMs,
+          audioDetectionThreshold: _audioDetectionThreshold,
+          maxRecordingDurationMs: _maxRecordingDurationMs,
         ),
       );
       final currentSpeed = settingsProvider.settings.ttsSpeed;
@@ -115,6 +124,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               AsrConfigCard(onScheduleSave: _scheduleAutoSave),
               const SizedBox(height: 16.0),
               _buildVadConfigCard(),
+              const SizedBox(height: 16.0),
+              _buildInterruptDelayCard(),
+              const SizedBox(height: 16.0),
+              _buildAudioDetectionCard(),
+              const SizedBox(height: 16.0),
+              _buildMaxRecordingDurationCard(),
               const SizedBox(height: 16.0),
               SearchConfigCard(
                 searchEngine: _searchEngine,
@@ -176,6 +191,148 @@ class _SettingsScreenState extends State<SettingsScreen> {
               label: '${_vadMinSilenceDuration.toStringAsFixed(1)} 秒',
               onChanged: (value) {
                 setState(() => _vadMinSilenceDuration = value);
+                _scheduleAutoSave();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInterruptDelayCard() {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.timer, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('打断延迟', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Text(
+                  '${_interruptDelayMs}ms',
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8.0),
+            Text(
+              '检测到用户说话后延迟开始打断的时间，范围 100~1000ms',
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+            ),
+            const SizedBox(height: 12.0),
+            Slider(
+              value: _interruptDelayMs.toDouble(),
+              min: 100,
+              max: 1000,
+              divisions: 9,
+              label: '${_interruptDelayMs}ms',
+              onChanged: (value) {
+                setState(() => _interruptDelayMs = value.toInt());
+                _scheduleAutoSave();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAudioDetectionCard() {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.graphic_eq, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('音频检测阈值', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Text(
+                  '${_audioDetectionThreshold.toStringAsFixed(2)}',
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8.0),
+            Text(
+              '音频信号检测灵敏度，值越小越容易检测到声音',
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+            ),
+            const SizedBox(height: 12.0),
+            Slider(
+              value: _audioDetectionThreshold,
+              min: 0.0,
+              max: 1.0,
+              divisions: 10,
+              label: _audioDetectionThreshold.toStringAsFixed(2),
+              onChanged: (value) {
+                setState(() => _audioDetectionThreshold = value);
+                _scheduleAutoSave();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMaxRecordingDurationCard() {
+    final theme = Theme.of(context);
+    final durationSeconds = _maxRecordingDurationMs ~/ 1000;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.mic, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('最大录音时长', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Text(
+                  '${durationSeconds}秒',
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8.0),
+            Text(
+              '单次录音的最大持续时间，范围 10~120 秒',
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+            ),
+            const SizedBox(height: 12.0),
+            Slider(
+              value: _maxRecordingDurationMs.toDouble(),
+              min: 10000,
+              max: 120000,
+              divisions: 11,
+              label: '${durationSeconds}秒',
+              onChanged: (value) {
+                setState(() => _maxRecordingDurationMs = value.toInt());
                 _scheduleAutoSave();
               },
             ),

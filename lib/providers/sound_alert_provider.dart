@@ -27,7 +27,7 @@ class SoundAlertProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void onSoundTrigger(SoundAlertType type) {
-    if (!_isScreenOff || !_soundAlertEnabled) return;
+    if (_isScreenOff || !_soundAlertEnabled) return;
     _soundAlertService.play(type);
   }
 
