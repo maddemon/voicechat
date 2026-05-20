@@ -1,28 +1,26 @@
 package com.zlj.voicechat_app
 
-import android.content.BroadcastReceiver
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.session.MediaSession
 import android.os.Build
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import android.util.Log
 import android.view.KeyEvent
 
 class VoiceChatMediaSession(private val context: Context) {
-    private val mediaSession = MediaSession(context, "VoiceChat")
+    private val mediaSession = MediaSessionCompat(context, "VoiceChat")
     private var eventCallback: ((String) -> Unit)? = null
-    private var isRegistered = false
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var audioFocusChangeListener: AudioManager.OnAudioFocusChangeListener? = null
 
-    private val mediaButtonReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (Intent.ACTION_MEDIA_BUTTON == intent.action) {
-                val keyEvent = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
-                keyEvent?.let { handleKeyEvent(it) }
-                abortBroadcast()
-            }
-        }
-    }
+    val compatSession get() = mediaSession
+    val sessionToken get() = mediaSession.sessionToken
 
     fun setEventCallback(callback: (String) -> Unit) {
         eventCallback = callback
@@ -30,61 +28,161 @@ class VoiceChatMediaSession(private val context: Context) {
 
     init {
         mediaSession.setFlags(
-            MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
-            MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+            MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
+            MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
         )
 
-        mediaSession.setCallback(object : MediaSession.Callback() {
+        mediaSession.setCallback(object : MediaSessionCompat.Callback() {
+            override fun onMediaButtonEvent(mediaButtonIntent: Intent?): Boolean {
+                val keyEvent = mediaButtonIntent?.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                keyEvent?.let { event ->
+                    Log.d("MediaButton", "onMediaButtonEvent keyCode=${event.keyCode} keyName=${KeyEvent.keyCodeToString(event.keyCode)} action=${if (event.action == KeyEvent.ACTION_DOWN) "DOWN" else "UP"}")
+
+                    when (event.keyCode) {
+                        KeyEvent.KEYCODE_HEADSETHOOK,
+                        KeyEvent.KEYCODE_MEDIA_PLAY,
+                        KeyEvent.KEYCODE_MEDIA_PAUSE,
+                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        KeyEvent.KEYCODE_MEDIA_NEXT,
+                        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                eventCallback?.invoke("onButtonDown")
+                            }
+                            if (event.action == KeyEvent.ACTION_UP) {
+                                eventCallback?.invoke("onButtonUp")
+                            }
+                            return true
+                        }
+                    }
+                }
+                return super.onMediaButtonEvent(mediaButtonIntent)
+            }
+
             override fun onPlay() {
+                Log.d("MediaButton", "onPlay -> start recording")
                 eventCallback?.invoke("onButtonDown")
+                updatePlaybackState(true)
             }
 
             override fun onPause() {
+                Log.d("MediaButton", "onPause -> stop recording")
+                eventCallback?.invoke("onButtonDown")
+                updatePlaybackState(false)
+            }
+
+            override fun onSkipToNext() {
+                Log.d("MediaButton", "onSkipToNext -> toggle recording")
+                eventCallback?.invoke("onButtonDown")
+            }
+
+            override fun onSkipToPrevious() {
+                Log.d("MediaButton", "onSkipToPrevious -> toggle recording")
+                eventCallback?.invoke("onButtonDown")
+            }
+
+            override fun onStop() {
+                Log.d("MediaButton", "onStop")
                 eventCallback?.invoke("onButtonUp")
+                updatePlaybackState(false)
             }
         })
     }
 
     fun activate() {
         mediaSession.isActive = true
-        if (!isRegistered) {
-            val filter = IntentFilter(Intent.ACTION_MEDIA_BUTTON)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(mediaButtonReceiver, filter, Context.RECEIVER_EXPORTED)
+        Log.d("MediaButton", "MediaSession activated")
+
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        if (launchIntent != null) {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE
             } else {
-                filter.priority = IntentFilter.SYSTEM_HIGH_PRIORITY
-                context.registerReceiver(mediaButtonReceiver, filter)
+                0
             }
-            isRegistered = true
+            mediaSession.setSessionActivity(
+                PendingIntent.getActivity(context, 0, launchIntent, flags)
+            )
         }
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.requestAudioFocus(
-            null, AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-        )
+
+        val metadataBuilder = MediaMetadataCompat.Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "VoiceChat 语音助手")
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "蓝牙对话模式")
+            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "VoiceChat")
+            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, -1L)
+        mediaSession.setMetadata(metadataBuilder.build())
+
+        updatePlaybackState(true)
+        requestAudioFocus()
     }
 
     fun deactivate() {
         mediaSession.isActive = false
-        if (isRegistered) {
-            try {
-                context.unregisterReceiver(mediaButtonReceiver)
-            } catch (_: IllegalArgumentException) {
-            }
-            isRegistered = false
-        }
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.abandonAudioFocus(null)
+        abandonAudioFocus()
+        Log.d("MediaButton", "MediaSession deactivated")
     }
 
-    private fun handleKeyEvent(event: KeyEvent) {
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_HEADSETHOOK -> {
-                when (event.action) {
-                    KeyEvent.ACTION_DOWN -> eventCallback?.invoke("onButtonDown")
-                    KeyEvent.ACTION_UP -> eventCallback?.invoke("onButtonUp")
-                }
+    private fun updatePlaybackState(isPlaying: Boolean) {
+        val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
+        val stateBuilder = PlaybackStateCompat.Builder()
+            .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+            .setActions(
+                PlaybackStateCompat.ACTION_PLAY or
+                PlaybackStateCompat.ACTION_PAUSE or
+                PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
+                PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+                PlaybackStateCompat.ACTION_STOP
+            )
+        mediaSession.setPlaybackState(stateBuilder.build())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestAudioFocus() {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+            Log.d("MediaButton", "AudioFocus change: $focusChange")
+            if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
+                focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                android.os.Handler(context.mainLooper).postDelayed({
+                    doRequestAudioFocus(audioManager)
+                }, 600)
             }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+            val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(audioAttributes)
+                .setOnAudioFocusChangeListener(audioFocusChangeListener!!)
+                .build()
+            audioFocusRequest = focusRequest
+            val result = audioManager.requestAudioFocus(focusRequest)
+            Log.d("MediaButton", "requestAudioFocus (API 26+) result=$result")
+        } else {
+            doRequestAudioFocus(audioManager)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun doRequestAudioFocus(audioManager: AudioManager) {
+        val result = audioManager.requestAudioFocus(
+            audioFocusChangeListener,
+            AudioManager.STREAM_MUSIC,
+            AudioManager.AUDIOFOCUS_GAIN
+        )
+        Log.d("MediaButton", "requestAudioFocus (legacy) result=$result")
+    }
+
+    private fun abandonAudioFocus() {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+            audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(audioFocusChangeListener)
         }
     }
 }

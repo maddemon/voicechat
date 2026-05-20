@@ -21,15 +21,23 @@ class VoiceChatServiceProvider extends ChangeNotifier {
 
   void _onButtonDown() {
     _isButtonDown = true;
-    _isBluetoothRecording = true;
-    notifyListeners();
-    onBluetoothRecordingStart?.call();
+    if (_isBluetoothRecording) {
+      // 已经在录音 → 停止（Toggle 模式）
+      _isBluetoothRecording = false;
+      notifyListeners();
+      onBluetoothRecordingEnd?.call();
+    } else {
+      // 没在录音 → 开始
+      _isBluetoothRecording = true;
+      notifyListeners();
+      onBluetoothRecordingStart?.call();
+    }
   }
 
   void _onButtonUp() {
     _isButtonDown = false;
     notifyListeners();
-    onBluetoothRecordingEnd?.call();
+    // Toggle 模式下不在 UP 时停止录音
   }
 
   void clearBluetoothRecording() {
@@ -41,12 +49,15 @@ class VoiceChatServiceProvider extends ChangeNotifier {
     _eventSubscription = _buttonEventChannel
         .receiveBroadcastStream()
         .listen((event) {
+          debugPrint('EventChannel received: $event');
           if (event == 'onButtonDown') {
             _onButtonDown();
           } else if (event == 'onButtonUp') {
             _onButtonUp();
           }
         });
+    // 自动启动前台 Service（MediaSession + WakeLock）
+    await startService();
   }
 
   Future<void> startService() async {
