@@ -24,7 +24,7 @@
 
 | 阶段                            | 内容           | 预估时间 | 当前状态 | 风险系数                               |
 | ------------------------------- | -------------- | -------- | -------- | -------------------------------------- |
-| [Phase 7](plan/phase-07-vad.md) | VAD 免按键模式 | 3-4 周   | ❌ 未开始 | ⚠️ 高（NDK 编译 + FFI 调试不确定性高） |
+| [Phase 7](plan/phase-07-vad.md) | VAD 连续对话模式（覆盖原 VAD 免按键） | 2-3 周   | ⚠️ 开发中 | 中（sherpa_onnx 替代 NDK/FFI，风险降低） |
 
 ---
 
@@ -40,7 +40,7 @@ Week 5-6:  Phase 4 ⚠️ — Project 系统已实现，修复了 Settings 持�
 Week 6-7:  Phase 5 — 息屏保活
 Week 8-9:  Phase 6 — 自测打磨，自己用爽（按键模式）
 
-Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
+Week 8-11: V0.2 — 连续对话模式（sherpa_onnx VAD+ASR + 状态机 + Barge-in）
 ```
 
 ---
@@ -56,7 +56,7 @@ Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 | Phase 4 | Project 系统 | ✅ Project CRUD、ProjectDetailScreen、Drawer 列表均完成。✅ 已实现多层上下文摘要体系（Chat 增量摘要 + Project 全局摘要 + 按需文档注入）。⚠️ 已修复：Settings 持久化不完整（所有字段 JSON 序列化持久化）|
 | Phase 5 | 息屏保活 | ❌ 未开始 |
 | Phase 6 | 自测打磨 | ❌ 未开始 |
-| Phase 7 | VAD 免按键模式 | ❌ 未开始 |
+| Phase 7 | 连续对话模式 | ⚠️ 开发中：VoiceChatOrchestrator 状态机 ✅、sherpa_onnx 集成（VAD+ASR）✅、模型网络下载 ✅、VAD→ASR→LLM→TTS 串联 ✅、Barge-in 打断 ✅、降级方案（VAD阈值调高）✅；待验证：sherpa_onnx 实际运行、录音流音频帧回调 |
 
 ---
 
@@ -70,4 +70,4 @@ Week 8-11: V0.2 — VAD 免按键模式（NDK 编译 + FFI 调试）
 | DeepSeek API 不稳定    | 低   | 高       | 支持切换其他兼容 API                         |
 | TTS 中文语音不自然     | 中   | 低       | MVP 可接受，付费版换高级 TTS                 |
 | 原生模块调试耗时超预期 | 高   | 高       | 预留缓冲时间，先验证核心链路                 |
-| VAD 误触发/漏触发      | 中   | 高       | V0.2 阶段精细调参，保留按键备选              |
+| VAD 误触发/漏触发      | 中   | 高       | Silero VAD 准确率高，Barge-in 时动态调阈值 |

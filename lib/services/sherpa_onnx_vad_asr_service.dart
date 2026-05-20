@@ -1,0 +1,274 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+
+import 'aec_recorder_service.dart';
+import 'sherpa_onnx_model_manager.dart';
+
+enum VadEvent {
+  speechStart,
+  speechEnd,
+}
+
+class SherpaOnnxVadAsrService {
+  final SherpaOnnxModelManager _modelManager = SherpaOnnxModelManager();
+  final AecRecorderService _aecRecorder = AecRecorderService();
+
+  sherpa.VoiceActivityDetector? _vad;
+  sherpa.OfflineRecognizer? _recognizer;
+
+  bool _isInitialized = false;
+  bool _isListening = false;
+  bool _isSpeechDetected = false;
+  final List<Float32List> _audioBuffer = [];
+  final int _preRecordingFramesMs = 300;
+  final List<Float32List> _ringBuffer = [];
+
+  final StreamController<VadEvent> _vadEventController = StreamController.broadcast();
+  final StreamController<String> _asrResultController = StreamController.broadcast();
+
+  Stream<VadEvent> get vadEventStream => _vadEventController.stream;
+  Stream<String> get asrResultStream => _asrResultController.stream;
+  bool get isInitialized => _isInitialized;
+  bool get isListening => _isListening;
+  bool get aecEnabled => _aecRecorder.aecEnabled;
+
+  Future<bool> initialize() async {
+    if (_isInitialized) return true;
+
+    if (!await _modelManager.isAllModelsReady()) {
+      debugPrint('sherpa_onnx 模型未就绪，请先下载模型');
+      return false;
+    }
+
+    try {
+      sherpa.initBindings();
+
+      final vadModelPath = await _modelManager.sileroVadModelPath;
+
+      final vadConfig = sherpa.VadModelConfig(
+        sileroVad: sherpa.SileroVadModelConfig(
+          model: vadModelPath,
+          threshold: 0.5,
+          minSilenceDuration: 0.25,
+          minSpeechDuration: 0.5,
+          windowSize: 512,
+          maxSpeechDuration: 8.0,
+        ),
+        numThreads: 1,
+        debug: false,
+      );
+      _vad = sherpa.VoiceActivityDetector(
+        config: vadConfig,
+        bufferSizeInSeconds: 60,
+      );
+
+      final senseVoiceModelDir = await _modelManager.senseVoiceModelPath;
+      final config = sherpa.OfflineRecognizerConfig(
+        model: sherpa.OfflineModelConfig(
+          senseVoice: sherpa.OfflineSenseVoiceModelConfig(
+            model: '$senseVoiceModelDir/model.int8.onnx',
+            language: 'auto',
+          ),
+          tokens: '$senseVoiceModelDir/tokens.txt',
+          numThreads: 2,
+          provider: 'cpu',
+        ),
+      );
+      _recognizer = sherpa.OfflineRecognizer(config);
+
+      _isInitialized = true;
+      debugPrint('sherpa_onnx VAD+ASR 初始化成功');
+      return true;
+    } catch (e) {
+      debugPrint('sherpa_onnx 初始化失败: $e');
+      return false;
+    }
+  }
+
+  Future<void> startListening() async {
+    if (!_isInitialized || _isListening) return;
+
+    _audioBuffer.clear();
+    _ringBuffer.clear();
+    _vad?.reset();
+
+    await _aecRecorder.start((samples) {
+      _processInt16Samples(samples);
+    });
+
+    if (!_aecRecorder.isRecording) {
+      debugPrint('VAD+ASR 录音启动失败，无法开始监听');
+      return;
+    }
+
+    _isListening = true;
+    _isSpeechDetected = false;
+
+    debugPrint('VAD+ASR 开始监听 (AEC=${_aecRecorder.aecEnabled})');
+  }
+
+  static const int _windowSize = 512;
+
+  void _processInt16Samples(Int16List int16Samples) {
+    final floatSamples = Float32List(int16Samples.length);
+    for (var i = 0; i < int16Samples.length; i++) {
+      floatSamples[i] = int16Samples[i] / 32768.0;
+    }
+
+    processAudioChunk(floatSamples);
+  }
+
+  void processAudioChunk(Float32List samples) {
+    if (!_isListening || _vad == null) return;
+
+    for (int i = 0; i < samples.length; i += _windowSize) {
+      final end = (i + _windowSize > samples.length) ? samples.length : i + _windowSize;
+      if (end - i < _windowSize) break;
+      final chunk = Float32List.sublistView(samples, i, end);
+      _feedVadWindow(chunk);
+    }
+
+    if (!_isSpeechDetected) {
+      _ringBuffer.add(samples);
+      final maxPreFrames = (_preRecordingFramesMs * 16000 / 1000 / max(samples.length, 1)).ceil();
+      while (_ringBuffer.length > maxPreFrames) {
+        _ringBuffer.removeAt(0);
+      }
+    }
+  }
+
+  void _feedVadWindow(Float32List window) {
+    _vad!.acceptWaveform(window);
+
+    if (_vad!.isDetected() && !_isSpeechDetected) {
+      _isSpeechDetected = true;
+      for (final chunk in _ringBuffer) {
+        _audioBuffer.add(chunk);
+      }
+      _ringBuffer.clear();
+      if (!_vadEventController.isClosed) {
+        _vadEventController.add(VadEvent.speechStart);
+      }
+    }
+
+    while (!_vad!.isEmpty()) {
+      final segment = _vad!.front();
+      _vad!.pop();
+      _audioBuffer.add(Float32List.fromList(segment.samples));
+      if (!_vadEventController.isClosed) {
+        _vadEventController.add(VadEvent.speechEnd);
+      }
+      _isSpeechDetected = false;
+      final audioToRecognize = List<Float32List>.from(_audioBuffer);
+      _audioBuffer.clear();
+      _recognizeBufferedAudio(audioToRecognize);
+    }
+  }
+
+  Future<void> _recognizeBufferedAudio(List<Float32List> audioChunks) async {
+    if (_recognizer == null || audioChunks.isEmpty) return;
+
+    int totalSamples = 0;
+    for (final chunk in audioChunks) {
+      totalSamples += chunk.length;
+    }
+
+    final allSamples = Float32List(totalSamples);
+    int offset = 0;
+    for (final chunk in audioChunks) {
+      allSamples.setRange(offset, offset + chunk.length, chunk);
+      offset += chunk.length;
+    }
+
+    try {
+      final stream = _recognizer!.createStream();
+      stream.acceptWaveform(samples: allSamples, sampleRate: 16000);
+      _recognizer!.decode(stream);
+      final result = _recognizer!.getResult(stream);
+      final text = result.text.trim();
+
+      if (!_asrResultController.isClosed) {
+        _asrResultController.add(text);
+      }
+      stream.free();
+    } catch (e) {
+      debugPrint('ASR 识别失败: $e');
+      if (!_asrResultController.isClosed) {
+        _asrResultController.add('');
+      }
+    }
+  }
+
+  Future<String> recognizeFile(String audioFilePath) async {
+    if (_recognizer == null) {
+      throw Exception('ASR 未初始化');
+    }
+
+    final stream = _recognizer!.createStream();
+    final bytes = await _readWavFile(audioFilePath);
+    if (bytes != null) {
+      stream.acceptWaveform(samples: bytes, sampleRate: 16000);
+    }
+    _recognizer!.decode(stream);
+    final result = _recognizer!.getResult(stream);
+    stream.free();
+    return result.text.trim();
+  }
+
+  Future<Float32List?> _readWavFile(String path) async {
+    try {
+      final raw = await File(path).readAsBytes();
+      if (raw.length < 44) return null;
+      final dataOffset = 44;
+      final numSamples = (raw.length - dataOffset) ~/ 2;
+      final samples = Float32List(numSamples);
+      for (var i = 0; i < numSamples; i++) {
+        final int16 = (raw[dataOffset + i * 2 + 1] << 8) | raw[dataOffset + i * 2];
+        samples[i] = int16.toSigned(16) / 32768.0;
+      }
+      return samples;
+    } catch (e) {
+      debugPrint('读取 WAV 文件失败: $e');
+      return null;
+    }
+  }
+
+  Future<void> stopListening() async {
+    _isListening = false;
+
+    if (_vad != null) {
+      _vad!.flush();
+      while (!_vad!.isEmpty()) {
+        final segment = _vad!.front();
+        _vad!.pop();
+        _audioBuffer.add(Float32List.fromList(segment.samples));
+      }
+    }
+
+    if (_audioBuffer.isNotEmpty) {
+      final audioToRecognize = List<Float32List>.from(_audioBuffer);
+      _audioBuffer.clear();
+      _recognizeBufferedAudio(audioToRecognize);
+    }
+
+    await _aecRecorder.stop();
+  }
+
+  void updateVadThreshold(double threshold) {
+    debugPrint('VAD 阈值调整请求: $threshold (需要重建 VAD 实例，暂不实现)');
+  }
+
+  void dispose() {
+    _isListening = false;
+    _vadEventController.close();
+    _asrResultController.close();
+    _aecRecorder.dispose();
+    _vad?.free();
+    _recognizer?.free();
+  }
+}

@@ -16,7 +16,7 @@ class Project {
     required this.name,
     this.systemPrompt = '',
     this.summary = '',
-    this.model = 'deepseek-chat',
+    this.model = 'deepseek-v4-flash',
     this.temperature = 0.7,
     this.documents = const [],
     DateTime? createdAt,

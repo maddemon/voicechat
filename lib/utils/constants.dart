@@ -8,10 +8,10 @@ class AppConstants {
   static const String appName = 'VoiceChat';
   
   /// @deprecated 使用 AppConfig.defaultModel
-  static const String defaultModel = 'deepseek-chat';
+  static const String defaultModel = 'deepseek-v4-flash';
   
   /// @deprecated 使用 AppConfig.deepseekBaseUrl
-  static const String deepseekBaseUrl = 'https://api.deepseek.com/v1';
+  static const String deepseekBaseUrl = 'https://api.deepseek.com';
 
   static const String prefsKeyApiKey = 'deepseek_api_key';
   static const String prefsKeySettings = 'app_settings';

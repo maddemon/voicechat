@@ -14,6 +14,7 @@ import 'providers/chat_provider.dart';
 import 'providers/recording_provider.dart';
 import 'providers/tts_provider.dart';
 import 'providers/voice_chat_service_provider.dart';
+import 'providers/voice_chat_orchestrator.dart';
 
 final getIt = GetIt.instance;
 
@@ -51,6 +52,9 @@ Future<void> configureDependencies() async {
   getIt.registerFactory<VoiceChatServiceProvider>(
     () => VoiceChatServiceProvider()..init(),
   );
+  getIt.registerFactory<VoiceChatOrchestrator>(
+    () => VoiceChatOrchestrator(),
+  );
 
   // ─── SettingsProvider（需要异步初始化）────────────────────
   final settingsProvider = SettingsProvider();
@@ -78,6 +82,7 @@ class InjectedProviders extends StatelessWidget {
         ChangeNotifierProvider.value(value: getIt<RecordingProvider>()),
         ChangeNotifierProvider.value(value: getIt<TtsProvider>()),
         ChangeNotifierProvider.value(value: getIt<VoiceChatServiceProvider>()),
+        ChangeNotifierProvider.value(value: getIt<VoiceChatOrchestrator>()),
       ],
       child: child,
     );

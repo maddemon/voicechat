@@ -25,7 +25,7 @@ class PromptPolishService {
         'Content-Type': 'application/json',
       }),
       data: {
-        'model': 'deepseek-chat',
+        'model': 'deepseek-v4-flash',
         'messages': [
           {
             'role': 'system',

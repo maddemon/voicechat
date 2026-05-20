@@ -35,7 +35,7 @@ class LlmService {
 
   Stream<String> chatStream({
     required List<Map<String, Object?>> messages,
-    String model = 'deepseek-chat',
+    String model = 'deepseek-v4-flash',
     double temperature = 0.7,
     bool deepThinkingEnabled = false,
   }) async* {
@@ -111,7 +111,7 @@ class LlmService {
 
   Future<String> chatSync({
     required List<Map<String, String>> messages,
-    String model = 'deepseek-chat',
+    String model = 'deepseek-v4-flash',
     double temperature = 0.7,
   }) async {
     final response = await _dio.post(
@@ -133,7 +133,7 @@ class LlmService {
   Future<Map<String, dynamic>> chatWithTools({
     required List<Map<String, Object?>> messages,
     required List<Map<String, dynamic>> tools,
-    String model = 'deepseek-chat',
+    String model = 'deepseek-v4-flash',
     double temperature = 0.7,
     bool deepThinkingEnabled = false,
   }) async {

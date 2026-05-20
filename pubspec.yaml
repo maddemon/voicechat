@@ -33,6 +33,7 @@ dependencies:
   xml: ^7.0.1
   web_socket_channel: ^3.0.0
   flutter_markdown_plus: ^1.0.7
+  sherpa_onnx: ^1.13.2
 
 dev_dependencies:
   flutter_test:
@@ -45,3 +46,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sherpa_models/silero_vad.onnx
+    - assets/sherpa_models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx
+    - assets/sherpa_models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt
+    - assets/test_audio/sample.wav

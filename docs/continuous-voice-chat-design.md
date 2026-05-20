@@ -1,7 +1,7 @@
 # 蓝牙连续对话模式 — 技术设计文档
 
 > 目标：实现"双击耳机进入对话模式 → VAD 持续监听 → 说话自动录音 → AI 回复 TTS → 可打断 → 双击退出"的完整体验。
-> 状态：**已确认，待开发**
+> 状态：**开发中，核心代码已实现**
 
 ---
 
@@ -68,12 +68,12 @@
                       LLM 流式完成
                             │
                             ▼
-                       [speaking]（TTS 播放中）
+                       [speaking]（TTS 播放中，VAD 持续监听）
                             │
                  ┌──────────┴──────────┐
-                 │ TTS 播完            │ Barge-in（VAD 检测人声）
+                 │ TTS 播完            │ VAD 检测到用户说话（Barge-in）
                  ▼                     ▼
-            [listening]           [recording]（打断，新一轮）
+            [listening]           [recording]（停止 TTS，新录音）
                             │
                      双击退出
                             │
@@ -122,22 +122,25 @@
 
 **需更新 tech-stack.md：VAD 改为 Silero via sherpa_onnx，ASR 改为 SenseVoice via sherpa_onnx，讯飞 ASR 保留为在线备选。**
 
-### 3.2 AEC（声学回声消除）
+### 3.2 AEC（声学回声消除）— 全双工 Barge-in
 
 Barge-in 的前提：TTS 播放时麦克风不会把 AI 回声误判为用户说话。
 
-| 方案 | 效果 | 实现 |
+**采用方案：`VOICE_COMMUNICATION` 音频源 + AEC/NS + VAD 阈值调高**
+
+| 层级 | 方案 | 说明 |
 |------|------|------|
-| Android `AcousticEchoCanceler` | 好 | 系统自带，给 AudioRecord 附加效果器即可 |
-| `NoiseSuppressor` | 辅助 | 系统自带，降噪 |
-| 纯 VAD 阈值调整 | 一般 | TTS 音量高时仍会误判 |
+| 音频源 | `MediaRecorder.AudioSource.VOICE_COMMUNICATION` | Android 自动启用系统 AEC，录音天然去回声 |
+| 音效 | `AcousticEchoCanceler` + `NoiseSuppressor` | 系统自带，附加到 AudioRecord 进一步消噪 |
+| VAD | TTS 播放时阈值从 0.5 调高到 0.6 | 防残余回声误触发 |
+| 降级 | 设备不支持 AEC → 回退 `MIC` 音频源 + 更高阈值 | 少数设备 AEC 不可用 |
 
-**推荐方案**：在原生层给录音的 `AudioRecord` 附上 `AcousticEchoCanceler` + `NoiseSuppressor`，配合 Silero VAD 做最终判定。
+**实现**：原生 Kotlin 层创建 `AecAudioRecorder`，用 `VOICE_COMMUNICATION` 创建 `AudioRecord`，通过 EventChannel 实时推送 PCM 帧给 Flutter VAD。
 
-实现方式：
-- `record` 包底层使用 `AudioRecord`，但未暴露 AEC 接口
-- 需在原生 Kotlin 层创建自定义 `AudioRecord`（开启 AEC），通过 Platform Channel 提供给 Flutter
-- 或者：录音时降低 TTS 音量到 30%，减弱回声，再用 AEC 消除残余（更简单但体验稍差）
+**全双工流程**：
+1. TTS 播放期间，VAD **持续监听**（音频源已消回声）
+2. VAD 检测到用户说话 → 立即停止 TTS → 新录音
+3. TTS 播完后恢复正常 VAD 阈值 → listening
 
 ### 3.3 VoiceChatOrchestrator（对话模式调度器）
 
@@ -291,13 +294,17 @@ lib/providers/voice_chat_orchestrator.dart
 - LLM 完成 → TTS 播放
 - TTS 完成 → 恢复 VAD 监听（循环）
 
-### Step 5：Barge-in（打断）
-- TTS 播放期间 VAD 持续监听
-- VAD 检测人声 → 停止 TTS → 停止 LLM（如还在流式）→ 新录音
+### Step 5：全双工 Barge-in
+- 原生层用 `VOICE_COMMUNICATION` 音频源录音（Android 自动 AEC）
+- 附加 `AcousticEchoCanceler` + `NoiseSuppressor`
+- TTS 播放期间 VAD 持续监听，检测人声即停止 TTS → 新录音
+- TTS 播放时 VAD 阈值调高（0.6），播完后恢复（0.5）
+- 设备不支持 AEC 时降级：MIC 音频源 + 更高阈值
 
-### Step 6：AEC 回声消除
-- 原生层给 AudioRecord 附加 AcousticEchoCanceler + NoiseSuppressor
-- 测试回声消除效果
+### Step 6：Barge-in 降级兜底
+- 检测 `AcousticEchoCanceler.isAvailable()`
+- 不可用时回退 `MIC` 音频源，VAD 阈值调更高（0.7）
+- 极端情况：设备 AEC 完全无效时，仅支持按键打断
 
 ### Step 7：TTS 升级（可选）
 - 新增 Edge TTS / 讯飞语音合成
@@ -310,7 +317,7 @@ lib/providers/voice_chat_orchestrator.dart
 | 风险/待确认项 | 影响 | 建议 |
 |---------------|------|------|
 | **Silero VAD Flutter 插件成熟度** | 如插件有 bug，需自己封装 ONNX 推理 | 先验证 `silero_vad` 插件可用性 |
-| **AEC 效果因设备而异** | 部分设备 AcousticEchoCanceler 不可用或效果差 | 降级方案：TTS 播放时降低音量 + VAD 阈值调高 |
+| **AEC 效果因设备而异** | 部分设备 AcousticEchoCanceler 不可用或效果差 | `VOICE_COMMUNICATION` 音频源兜底 + VAD 阈值动态调 + 极端情况按键打断 |
 | **持续录音功耗** | 麦克风常开耗电增加 | 对话模式才持续录音，idle 状态不录 |
 | **耳机按键映射不可控** | 不同耳机单击/双击映射不同 KEYCODE | 已兼容所有媒体 KEYCODE，不影响 |
 | **VAD 切换需更新 tech-stack.md** | 与 AGENTS.md 约束 | 需确认是否允许 |

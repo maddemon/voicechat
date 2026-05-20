@@ -13,7 +13,7 @@ class AppConfig {
   static const String deepseekBaseUrl = 'https://api.deepseek.com/v1';
 
   /// DeepSeek 默认模型
-  static const String defaultModel = 'deepseek-chat';
+  static const String defaultModel = 'deepseek-v4-flash';
 
   // ==================== 超时配置 ====================
 

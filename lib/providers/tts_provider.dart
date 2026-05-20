@@ -8,6 +8,8 @@ class TtsProvider extends ChangeNotifier {
   TtsState _state = TtsState.idle;
   double _speed = 0.5;
 
+  VoidCallback? onCompleteCallback;
+
   TtsState get state => _state;
   bool get isSpeaking => _state == TtsState.speaking;
 
@@ -19,6 +21,7 @@ class TtsProvider extends ChangeNotifier {
     _tts.onComplete = () {
       _state = TtsState.idle;
       notifyListeners();
+      onCompleteCallback?.call();
     };
     _tts.onError = (error) {
       debugPrint('TTS 播放出错: $error');

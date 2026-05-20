@@ -11,11 +11,11 @@ import '../providers/project_provider.dart';
 import '../providers/recording_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
+import '../providers/voice_chat_orchestrator.dart';
 import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
 import 'chat/chat_streaming_mixin.dart';
-import '../widgets/bluetooth_recording_banner.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -178,7 +178,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
     }
 
-    // 乐观 UI：先插入语音识别中的占位消息
     final pendingId = 'pending_voice_${DateTime.now().millisecondsSinceEpoch}';
     await chatController.insertMessage(
       TextMessage(
@@ -190,22 +189,48 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     );
     scrollToBottom();
 
-    await chatProvider.sendAudioMessage(
-      project: projectProvider.currentProject,
-      audioPath: audioPath,
-      xunfeiAppId: settingsProvider.settings.xunfeiAppId,
-      xunfeiApiKey: settingsProvider.settings.xunfeiApiKey,
-      xunfeiApiSecret: settingsProvider.settings.xunfeiApiSecret,
-      settings: settingsProvider.settings,
-    );
+    String recognizedText;
+    try {
+      final vadAsrService = context.read<VoiceChatOrchestrator>().vadAsrService;
+      if (!vadAsrService.isInitialized) {
+        await vadAsrService.initialize();
+      }
+      recognizedText = await vadAsrService.recognizeFile(audioPath);
+    } catch (e) {
+      if (!mounted) return;
+      final msgs = chatController.messages.toList();
+      msgs.removeWhere((m) => m.id == pendingId);
+      chatController.setMessages(msgs);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('语音识别失败: $e')),
+      );
+      return;
+    }
+
     if (!mounted) return;
 
-    // 移除语音识别占位消息,由 _loadCurrentMessages 替换为真实消息
-    final msgs = chatController.messages.toList();
-    msgs.removeWhere((m) => m.id == pendingId);
-    chatController.setMessages(msgs);
-    
-    loadCurrentMessages();
+    if (recognizedText.trim().isEmpty) {
+      final msgs = chatController.messages.toList();
+      msgs.removeWhere((m) => m.id == pendingId);
+      chatController.setMessages(msgs);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未识别到语音内容')),
+      );
+      return;
+    }
+
+    chatController.updateMessage(
+      chatController.messages.firstWhere((m) => m.id == pendingId),
+      TextMessage(
+        id: pendingId,
+        authorId: _currentUser.id,
+        createdAt: DateTime.now().toUtc(),
+        text: recognizedText.trim(),
+      ),
+    );
+    scrollToBottom();
+
+    await sendMessage(recognizedText.trim());
   }
 
   void _speakLastAssistantMessage(ChatProvider provider) {
@@ -334,7 +359,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
         ),
       body: Column(
         children: [
-          const BluetoothRecordingBanner(),
           Expanded(
             child: ChatMessageList(
               chatController: chatController,
@@ -360,6 +384,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
             onSend: (text) async => sendMessage(text),
             onStop: () => context.read<ChatProvider>().cancelStreaming(),
             onVoiceStart: () async {
+              context.read<TtsProvider>().stop();
               context.read<RecordingProvider>().startRecording();
             },
             onVoiceEnd: () async {

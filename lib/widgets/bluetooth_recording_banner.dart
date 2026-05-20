@@ -1,48 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/voice_chat_service_provider.dart';
+import '../providers/voice_chat_orchestrator.dart';
 
-/// 蓝牙录音状态栏
-/// 当蓝牙录音时显示绿色状态栏
 class BluetoothRecordingBanner extends StatelessWidget {
   const BluetoothRecordingBanner({super.key});
 
+  Color _bannerColor(ConversationMode mode) {
+    switch (mode) {
+      case ConversationMode.idle:
+        return Colors.transparent;
+      case ConversationMode.listening:
+        return Colors.blue.shade100;
+      case ConversationMode.recording:
+        return Colors.green.shade100;
+      case ConversationMode.processing:
+        return Colors.orange.shade100;
+      case ConversationMode.speaking:
+        return Colors.purple.shade100;
+    }
+  }
+
+  Color _dotColor(ConversationMode mode) {
+    switch (mode) {
+      case ConversationMode.idle:
+        return Colors.transparent;
+      case ConversationMode.listening:
+        return Colors.blue;
+      case ConversationMode.recording:
+        return Colors.green;
+      case ConversationMode.processing:
+        return Colors.orange;
+      case ConversationMode.speaking:
+        return Colors.purple;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Consumer<VoiceChatServiceProvider>(
-      builder: (context, service, _) {
-        if (service.isBluetoothRecording) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              vertical: 6,
-              horizontal: 16,
-            ),
-            color: Colors.green.shade100,
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Colors.green,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '蓝牙录音中...',
-                  style: TextStyle(
-                    color: Colors.green.shade800,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          );
+    return Consumer<VoiceChatOrchestrator>(
+      builder: (context, orchestrator, _) {
+        if (orchestrator.mode == ConversationMode.idle) {
+          return const SizedBox.shrink();
         }
-        return const SizedBox.shrink();
+        final mode = orchestrator.mode;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            vertical: 6,
+            horizontal: 16,
+          ),
+          color: _bannerColor(mode),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _dotColor(mode),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                orchestrator.statusText,
+                style: TextStyle(
+                  color: _dotColor(mode).withOpacity(0.8),
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }

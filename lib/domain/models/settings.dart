@@ -10,6 +10,11 @@ enum SearchEngine {
   yandex,
 }
 
+enum AsrEngine {
+  xunfei,
+  sherpaOnnx,
+}
+
 class AppSettings {
   final String deepseekApiKey;
   final String model;
@@ -23,10 +28,11 @@ class AppSettings {
   final SearchEngine searchEngine;
   final String searchApiKey;
   final bool deepThinkingEnabled;
+  final AsrEngine asrEngine;
 
   AppSettings({
     this.deepseekApiKey = '',
-    this.model = 'deepseek-chat',
+    this.model = 'deepseek-v4-flash',
     this.ttsEnabled = true,
     this.ttsSpeed = 0.5,
     this.maxHistoryLength = 20,
@@ -37,6 +43,7 @@ class AppSettings {
     this.searchEngine = SearchEngine.duckduckgo,
     this.searchApiKey = '',
     this.deepThinkingEnabled = false,
+    this.asrEngine = AsrEngine.sherpaOnnx,
   });
 
   AppSettings copyWith({
@@ -52,6 +59,7 @@ class AppSettings {
     SearchEngine? searchEngine,
     String? searchApiKey,
     bool? deepThinkingEnabled,
+    AsrEngine? asrEngine,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -66,6 +74,7 @@ class AppSettings {
       searchEngine: searchEngine ?? this.searchEngine,
       searchApiKey: searchApiKey ?? this.searchApiKey,
       deepThinkingEnabled: deepThinkingEnabled ?? this.deepThinkingEnabled,
+      asrEngine: asrEngine ?? this.asrEngine,
     );
   }
 
@@ -83,13 +92,14 @@ class AppSettings {
       'searchEngine': searchEngine.name,
       'searchApiKey': searchApiKey,
       'deepThinkingEnabled': deepThinkingEnabled.toString(),
+      'asrEngine': asrEngine.name,
     };
   }
 
   factory AppSettings.fromMap(Map<String, String> map) {
     return AppSettings(
       deepseekApiKey: map['deepseekApiKey'] ?? '',
-      model: map['model'] ?? 'deepseek-chat',
+      model: map['model'] ?? 'deepseek-v4-flash',
       ttsEnabled: map['ttsEnabled'] == 'true',
       ttsSpeed: double.tryParse(map['ttsSpeed'] ?? '') ?? 0.5,
       maxHistoryLength: int.tryParse(map['maxHistoryLength'] ?? '') ?? 20,
@@ -106,6 +116,10 @@ class AppSettings {
       ),
       searchApiKey: map['searchApiKey'] ?? '',
       deepThinkingEnabled: map['deepThinkingEnabled'] == 'true',
+      asrEngine: AsrEngine.values.firstWhere(
+        (e) => e.name == map['asrEngine'],
+        orElse: () => AsrEngine.sherpaOnnx,
+      ),
     );
   }
 }

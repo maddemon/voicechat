@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'app_scaffold.dart';
 import 'screens/chat_list_screen.dart';
 import 'screens/chat_screen.dart';
@@ -7,6 +8,12 @@ import 'screens/project_list_screen.dart';
 import 'screens/settings_screen.dart';
 import 'widgets/app_drawer.dart';
 import 'utils/dialogs.dart';
+import 'providers/voice_chat_orchestrator.dart';
+import 'providers/voice_chat_service_provider.dart';
+import 'providers/chat_provider.dart';
+import 'providers/tts_provider.dart';
+import 'providers/settings_provider.dart';
+import 'domain/models/settings.dart';
 
 class VoiceChatApp extends StatelessWidget {
   VoiceChatApp({super.key});
@@ -80,19 +87,86 @@ class VoiceChatApp extends StatelessWidget {
   }
 }
 
-class _AppShell extends StatelessWidget {
+class _AppShell extends StatefulWidget {
   final Widget child;
   final Widget? floatingActionButton;
 
   const _AppShell({required this.child, this.floatingActionButton});
 
   @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
+  bool _hasCheckedModels = false;
+  bool _hasBoundProviders = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasBoundProviders) {
+      _hasBoundProviders = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _bindProviders();
+        _checkSherpaModels();
+      });
+    }
+  }
+
+  void _bindProviders() {
+    try {
+      final orchestrator = context.read<VoiceChatOrchestrator>();
+      if (orchestrator.isBound) return;
+      orchestrator.bindProviders(
+        chatProvider: context.read<ChatProvider>(),
+        ttsProvider: context.read<TtsProvider>(),
+        serviceProvider: context.read<VoiceChatServiceProvider>(),
+        settingsProvider: context.read<SettingsProvider>(),
+      );
+      debugPrint('VoiceChatOrchestrator providers 绑定成功');
+    } catch (e) {
+      debugPrint('绑定 Orchestrator providers 失败: $e');
+    }
+  }
+
+  Future<void> _checkSherpaModels() async {
+    final orchestrator = context.read<VoiceChatOrchestrator>();
+    if (orchestrator.modelsReady || orchestrator.isDownloading) return;
+
+    if (!mounted) return;
+    final shouldDownload = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('语音识别模型'),
+        content: const Text(
+          '语音识别模型需要从 APK 中解压到本地才能使用。\n\n'
+          '首次使用会自动解压，是否现在执行？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('稍后'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('解压'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDownload == true && mounted) {
+      await orchestrator.ensureModelsReady();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
       drawer: const AppDrawer(),
-      floatingActionButton: floatingActionButton,
-      body: child,
+      floatingActionButton: widget.floatingActionButton,
+      body: widget.child,
     );
   }
 }

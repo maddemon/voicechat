@@ -17,7 +17,7 @@ class ProjectDao {
       id: const Uuid().v4(),
       name: input.name,
       systemPrompt: input.systemPrompt ?? '',
-      model: input.model ?? 'deepseek-chat',
+      model: input.model ?? 'deepseek-v4-flash',
       temperature: input.temperature ?? 0.7,
       documentsJson: null,
       updatedAt: now,

@@ -4,9 +4,8 @@ import 'package:provider/provider.dart';
 import '../../app_scaffold.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
+import '../../providers/voice_chat_orchestrator.dart';
 
-/// AppBar for ChatScreen
-/// Extracted from chat_screen.dart to reduce file length
 class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isStreaming;
   final VoidCallback onStop;
@@ -32,6 +31,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: _buildTitle(context),
       centerTitle: true,
       actions: [
+        _buildBluetoothIcon(context),
         if (isStreaming)
           IconButton(
             icon: const Icon(Icons.stop),
@@ -44,6 +44,46 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: '新对话',
         ),
       ],
+    );
+  }
+
+  Widget _buildBluetoothIcon(BuildContext context) {
+    return Consumer<VoiceChatOrchestrator>(
+      builder: (context, orchestrator, _) {
+        final mode = orchestrator.mode;
+        final isInConversation = mode != ConversationMode.idle;
+
+        Color iconColor;
+        if (isInConversation) {
+          switch (mode) {
+            case ConversationMode.recording:
+              iconColor = Colors.green;
+              break;
+            case ConversationMode.speaking:
+              iconColor = Colors.purple;
+              break;
+            case ConversationMode.processing:
+              iconColor = Colors.orange;
+              break;
+            case ConversationMode.listening:
+              iconColor = Colors.blue;
+              break;
+            default:
+              iconColor = Colors.green;
+          }
+        } else {
+          iconColor = Colors.grey;
+        }
+
+        return IconButton(
+          icon: Icon(
+            Icons.headset_mic,
+            color: iconColor,
+          ),
+          onPressed: () => orchestrator.toggleConversationMode(),
+          tooltip: isInConversation ? '退出对话模式' : '进入对话模式',
+        );
+      },
     );
   }
 

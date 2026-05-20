@@ -8,9 +8,9 @@
 | 语言       | Dart                                | 3.x        | AI 辅助下学习成本极低           |
 | 状态管理   | Provider / Riverpod                 | 最新       | 声明式，接近 React 思维         |
 | 录音       | record (Flutter) + 原生通道         | 最新       | 支持 WAV，16kHz 单声道          |
-| VAD        | WebRTC VAD (C) via FFI              | -          | 端侧语音活动检测，低功耗        |
-| TTS        | flutter_tts                         | 最新       | 系统 TTS 引擎                   |
-| ASR        | 讯飞一句话识别 API                  | REST       | 非流式，松开即识别              |
+| VAD        | Silero VAD via sherpa_onnx          | ^1.13.2    | 端侧深度学习 VAD，准确率高        |
+| TTS        | NativeTts (MethodChannel)           | -          | 系统 TTS 引擎，flutter_tts 不可用   |
+| ASR        | SenseVoice via sherpa_onnx          | ^1.13.2    | 端侧离线 ASR，中英混合好          |
 | LLM        | DeepSeek API (OpenAI 兼容)          | REST + SSE | 流式输出                        |
 | 本地存储   | sqflite (drift)                     | 最新       | SQLite ORM，类型安全            |
 | 后台服务   | 原生 Kotlin (Foreground Service)    | -          | 息屏保活                        |
@@ -100,22 +100,24 @@ dependencies:
 
 ---
 
-### 3.2 语音识别 (ASR)：讯飞一句话识别
+### 3.2 语音识别 (ASR)：SenseVoice via sherpa_onnx
 
 **选型理由：**
 
-- 国内服务，网络延迟低
-- 对蓝牙耳机通话音质（16kHz 单声道）支持好
-- 一句话识别（非流式）集成简单，适合 MVP
-- 免费额度充足（新用户 5 万次/天）
+- 端侧离线运行，无网络延迟（~100ms vs 讯飞 ~500ms）
+- 中英混合准确率高（deepseek → deepseek，讯飞 → deep sick）
+- 完全免费，无额度限制
+- 息屏无需网络可用
+- 支持 中/英/日/韩/粤语
+- 与 Silero VAD 共用 sherpa_onnx 依赖
+
+**模型：** `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`（~130MB，首次启动网络下载）
 
 **备选方案：**
 | 服务 | 优点 | 缺点 |
 |------|------|------|
-| 讯飞 | 国内网络好，蓝牙优化好 | 需要注册审核 |
-| 阿里云 | 接入简单，文档好 | 免费额度较少 |
-| Deepgram | 准确率高 | 海外服务，延迟高 |
-| OpenAI Whisper API | 质量最好 | 价格贵，延迟高 |
+| 讯飞 IAT | 国内网络好 | 需联网，中英混合差，有额度限制 |
+| Paraformer | 离线，支持方言 | 模型更大 |
 
 ---
 
@@ -225,40 +227,40 @@ class Messages extends Table {
 
 ---
 
-### 3.7 VAD：WebRTC VAD via FFI
+### 3.7 VAD：Silero VAD via sherpa_onnx
 
 **选型理由：**
 
-- Google 开源，C 语言实现，性能极高
-- 功耗极低，适合持续运行
-- 延迟 < 100ms
-- 通过 Flutter FFI 直接调用，无需 Platform Channel 开销
+- Silero VAD 是深度学习模型，准确率远超 WebRTC VAD
+- sherpa_onnx 插件内置，零额外 NDK/FFI 配置
+- 内置静音尾端检测（epd），无需自己实现
+- 抗噪能力强，适合蓝牙耳机场景
+- 与 SenseVoice ASR 共用一个依赖
 
 **集成方式：**
 
 ```dart
-// 通过 dart:ffi 调用 WebRTC VAD
-import 'dart:ffi' as ffi;
+import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
-// 加载动态库
-final DynamicLibrary _vadLib = Platform.isAndroid
-    ? DynamicLibrary.open('libwebrtc_vad.so')
-    : DynamicLibrary.process();
+final vad = sherpa.Vad(
+  config: sherpa.VadConfig(
+    sileroVad: sherpa.SileroVadModelConfig(model: 'silero_vad.onnx'),
+    threshold: 0.5,
+    minSilenceDuration: 0.6,
+    minSpeechDuration: 0.25,
+    windowSize: 512,
+  ),
+);
 
-// 定义 C 函数签名
-typedef VadCreateC = ffi.Pointer<ffi.Void> Function();
-typedef VadCreateDart = ffi.Pointer<ffi.Void> Function();
-
-final vadCreate = _vadLib
-    .lookup<ffi.NativeFunction<VadCreateC>>('WebRtcVad_Create')
-    .asFunction<VadCreateDart>();
+// 处理音频帧
+final isSpeech = vad.process(audioSamples);
 ```
 
-**备选：Silero VAD**
+**备选：WebRTC VAD（已弃用）**
 
-- ONNX 模型，准确率更高
-- 支持多种语言的语音检测
-- 但模型体积较大（~1MB），功耗略高于 WebRTC VAD
+- C 库 FFI 编译复杂，NDK 调试成本高
+- 准确率低，易误触发/漏触发
+- 无内置静音尾端检测
 
 ---
 
@@ -327,7 +329,7 @@ Stream<String> chatStream(String apiKey, List<Map<String, String>> messages) asy
 | Android Studio | 最新    | Android SDK + 模拟器       |
 | VS Code        | 最新    | 代码编辑器（Flutter 插件） |
 | Git            | 最新    | 版本控制                   |
-| NDK            | 最新    | 编译 WebRTC VAD C 库       |
+| NDK            | 最新    | 编译 WebRTC VAD C 库（已弃用，sherpa_onnx 替代） |
 
 ---
 
@@ -336,7 +338,7 @@ Stream<String> chatStream(String apiKey, List<Map<String, String>> messages) asy
 | 服务         | 用途           | 注册地址               | MVP 是否需要 |
 | ------------ | -------------- | ---------------------- | ------------ |
 | DeepSeek     | LLM API        | platform.deepseek.com  | ✅ 必需      |
-| 讯飞开放平台 | ASR            | xfyun.cn               | ✅ 必需      |
+| 讯飞开放平台 | ASR（在线备选）  | xfyun.cn               | ❌ V2 备选   |
 | 火山引擎 TTS | 高级 TTS（V2） | console.volcengine.com | ❌ V2        |
 | GitHub       | 代码托管       | github.com             | ✅ 推荐      |
 
@@ -363,7 +365,7 @@ Stream<String> chatStream(String apiKey, List<Map<String, String>> messages) asy
 | 版本 | 模式               | 说明                             |
 | ---- | ------------------ | -------------------------------- |
 | V0.1 | 按键触发           | 双击/单击耳机按键，跑通核心闭环  |
-| V0.2 | VAD 免按键（实验） | WebRTC VAD 自动检测语音开始/结束 |
+| V0.2 | 连续对话模式       | VAD 持续监听 + Barge-in 打断 + 状态机驱动 |
 | V0.3 | 混合模式           | 默认 VAD，可切换按键，参数可调   |
 | V1.0 | 智能混合           | 根据场景自动选择最佳模式         |
 
@@ -371,7 +373,8 @@ Stream<String> chatStream(String apiKey, List<Map<String, String>> messages) asy
 
 | 参数         | 默认值    | 说明                             |
 | ------------ | --------- | -------------------------------- |
-| 最短语音时长 | 500ms     | 低于此时长视为噪声               |
-| 静默超时     | 1500ms    | 不说话超过此时长认为一轮结束     |
-| 灵敏度       | 2（中等） | WebRTC VAD 模式（0-3）           |
-| 预录音缓冲   | 200ms     | 检测到语音后回溯录音，避免漏开头 |
+| 最短语音时长 | 250ms     | 低于此时长视为噪声               |
+| 静默超时     | 600ms     | 不说话超过此时长认为一轮结束     |
+| VAD 阈值     | 0.5       | Silero VAD 语音概率阈值          |
+| TTS 时阈值   | 0.65      | TTS 播放时提高阈值，防回声误触   |
+| 预录音缓冲   | 300ms     | 检测到语音后回溯录音，避免漏开头 |

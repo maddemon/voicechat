@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import 'settings/deepseek_config_card.dart';
 import 'settings/xunfei_config_card.dart';
+import 'settings/asr_config_card.dart';
 import 'settings/search_config_card.dart';
 import 'settings/tts_config_card.dart';
 import 'settings/about_card.dart';
@@ -121,6 +122,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onToggleObscure: () => setState(() => _obscureApiKey = !_obscureApiKey),
                 onScheduleSave: _scheduleAutoSave,
               ),
+              const SizedBox(height: 16.0),
+              AsrConfigCard(onScheduleSave: _scheduleAutoSave),
               const SizedBox(height: 16.0),
               XunfeiConfigCard(
                 appIdController: _xunfeiAppIdController,

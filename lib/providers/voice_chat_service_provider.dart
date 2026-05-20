@@ -9,39 +9,36 @@ class VoiceChatServiceProvider extends ChangeNotifier {
 
   bool _isServiceRunning = false;
   bool _isButtonDown = false;
-  bool _isBluetoothRecording = false;
+  bool _isInConversationMode = false;
   StreamSubscription? _eventSubscription;
 
-  VoidCallback? onBluetoothRecordingStart;
-  VoidCallback? onBluetoothRecordingEnd;
+  VoidCallback? onConversationModeEnter;
+  VoidCallback? onConversationModeExit;
 
   bool get isServiceRunning => _isServiceRunning;
   bool get isButtonDown => _isButtonDown;
-  bool get isBluetoothRecording => _isBluetoothRecording;
+  bool get isInConversationMode => _isInConversationMode;
 
   void _onButtonDown() {
     _isButtonDown = true;
-    if (_isBluetoothRecording) {
-      // 已经在录音 → 停止（Toggle 模式）
-      _isBluetoothRecording = false;
+    if (_isInConversationMode) {
+      _isInConversationMode = false;
       notifyListeners();
-      onBluetoothRecordingEnd?.call();
+      onConversationModeExit?.call();
     } else {
-      // 没在录音 → 开始
-      _isBluetoothRecording = true;
+      _isInConversationMode = true;
       notifyListeners();
-      onBluetoothRecordingStart?.call();
+      onConversationModeEnter?.call();
     }
   }
 
   void _onButtonUp() {
     _isButtonDown = false;
     notifyListeners();
-    // Toggle 模式下不在 UP 时停止录音
   }
 
-  void clearBluetoothRecording() {
-    _isBluetoothRecording = false;
+  void clearConversationMode() {
+    _isInConversationMode = false;
     notifyListeners();
   }
 
@@ -56,7 +53,6 @@ class VoiceChatServiceProvider extends ChangeNotifier {
             _onButtonUp();
           }
         });
-    // 自动启动前台 Service（MediaSession + WakeLock）
     await startService();
   }
 

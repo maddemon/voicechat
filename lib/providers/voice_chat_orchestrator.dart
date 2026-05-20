@@ -1,0 +1,420 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../services/sherpa_onnx_vad_asr_service.dart';
+import '../services/sherpa_onnx_model_manager.dart';
+import '../domain/models/project.dart';
+import 'chat_provider.dart' show ChatProvider, ChatState;
+import 'settings_provider.dart';
+import 'tts_provider.dart';
+import 'voice_chat_service_provider.dart';
+
+enum ConversationMode {
+  idle,
+  listening,
+  recording,
+  processing,
+  speaking,
+}
+
+class VoiceChatOrchestrator extends ChangeNotifier {
+  final SherpaOnnxVadAsrService _vadAsrService = SherpaOnnxVadAsrService();
+  final SherpaOnnxModelManager _modelManager = SherpaOnnxModelManager();
+
+  SherpaOnnxVadAsrService get vadAsrService => _vadAsrService;
+
+  ChatProvider? _chatProvider;
+  TtsProvider? _ttsProvider;
+  VoiceChatServiceProvider? _serviceProvider;
+  SettingsProvider? _settingsProvider;
+
+  ConversationMode _mode = ConversationMode.idle;
+  String _statusText = '';
+  String _partialAsrText = '';
+  bool _isBargeIn = false;
+  bool _modelsReady = false;
+  bool _isDownloading = false;
+  double _downloadProgress = 0;
+  String _downloadStatus = '';
+
+  double _vadThresholdNormal = 0.5;
+  double _vadThresholdDuringTts = 0.6;
+
+  StreamSubscription? _vadEventSubscription;
+  StreamSubscription? _asrResultSubscription;
+  StreamSubscription? _llmSubscription;
+
+  ConversationMode get mode => _mode;
+  String get statusText => _statusText;
+  String get partialAsrText => _partialAsrText;
+  bool get isBargeIn => _isBargeIn;
+  bool get isInConversation => _mode != ConversationMode.idle;
+  bool get isBound => _chatProvider != null;
+  bool get modelsReady => _modelsReady;
+  bool get isDownloading => _isDownloading;
+  double get downloadProgress => _downloadProgress;
+  String get downloadStatus => _downloadStatus;
+
+  void bindProviders({
+    required ChatProvider chatProvider,
+    required TtsProvider ttsProvider,
+    required VoiceChatServiceProvider serviceProvider,
+    required SettingsProvider settingsProvider,
+  }) {
+    _chatProvider = chatProvider;
+    _ttsProvider = ttsProvider;
+    _serviceProvider = serviceProvider;
+    _settingsProvider = settingsProvider;
+
+    _serviceProvider!.onConversationModeEnter = () {
+      debugPrint('[Orchestrator] 蓝牙按键: 进入对话模式');
+      toggleConversationMode();
+    };
+    _serviceProvider!.onConversationModeExit = () {
+      debugPrint('[Orchestrator] 蓝牙按键: 退出对话模式');
+      toggleConversationMode();
+    };
+
+    _ttsProvider!.onCompleteCallback = () {
+      onTtsPlaybackComplete();
+    };
+  }
+
+  Future<bool> ensureModelsReady() async {
+    if (_modelsReady) return true;
+
+    _modelsReady = await _modelManager.isAllModelsReady();
+    if (_modelsReady) return true;
+
+    _isDownloading = true;
+    _downloadStatus = '解压模型...';
+    _downloadProgress = 0;
+    notifyListeners();
+
+    try {
+      await _modelManager.extractModelsFromAssets(
+        onProgress: (status, progress) {
+          _downloadStatus = status;
+          _downloadProgress = progress;
+          notifyListeners();
+        },
+      );
+      _modelsReady = true;
+      _isDownloading = false;
+      _downloadStatus = '模型就绪';
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('模型解压失败: $e');
+      _isDownloading = false;
+      _downloadStatus = '模型解压失败: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> enterConversationMode() async {
+    if (_mode != ConversationMode.idle) return;
+
+    debugPrint('[Orchestrator] enterConversationMode: 开始');
+    if (!await ensureModelsReady()) {
+      debugPrint('[Orchestrator] 模型未就绪');
+      _statusText = '模型未就绪，无法进入对话模式';
+      notifyListeners();
+      return;
+    }
+
+    if (!_vadAsrService.isInitialized) {
+      debugPrint('[Orchestrator] 初始化 VAD+ASR...');
+      final ok = await _vadAsrService.initialize();
+      if (!ok) {
+        debugPrint('[Orchestrator] VAD+ASR 初始化失败');
+        _statusText = 'VAD+ASR 初始化失败';
+        notifyListeners();
+        return;
+      }
+    }
+
+    await _ensureCurrentChat();
+
+    _mode = ConversationMode.listening;
+    _statusText = '对话模式：监听中...';
+    _isBargeIn = false;
+    notifyListeners();
+    debugPrint('[Orchestrator] 进入监听模式，启动 VAD');
+
+    await _startVadListening();
+  }
+
+  Future<void> exitConversationMode() async {
+    _mode = ConversationMode.idle;
+    _statusText = '';
+    _partialAsrText = '';
+    _isBargeIn = false;
+    _cancelAllSubscriptions();
+    notifyListeners();
+
+    await _vadAsrService.stopListening();
+    await _ttsProvider?.stop();
+    _serviceProvider?.clearConversationMode();
+  }
+
+  Future<void> toggleConversationMode() async {
+    debugPrint('[Orchestrator] toggleConversationMode: current mode=$_mode');
+    if (_mode == ConversationMode.idle) {
+      await enterConversationMode();
+    } else {
+      await exitConversationMode();
+    }
+  }
+
+  Future<void> _startVadListening() async {
+    _cancelVadSubscriptions();
+
+    _vadEventSubscription = _vadAsrService.vadEventStream.listen((event) {
+      if (_mode == ConversationMode.idle) return;
+      debugPrint('[Orchestrator] VAD event: $event');
+      switch (event) {
+        case VadEvent.speechStart:
+          _onVadSpeechStart();
+          break;
+        case VadEvent.speechEnd:
+          _onVadSpeechEnd();
+          break;
+      }
+    });
+
+    _asrResultSubscription = _vadAsrService.asrResultStream.listen((text) {
+      _onAsrResult(text);
+    });
+
+    await _vadAsrService.startListening();
+  }
+
+  void _onVadSpeechStart() {
+    if (_mode == ConversationMode.listening) {
+      _mode = ConversationMode.recording;
+      _statusText = '对话模式：录音中...';
+      _partialAsrText = '';
+      notifyListeners();
+    } else if (_mode == ConversationMode.speaking) {
+      _handleBargeIn();
+    }
+  }
+
+  Future<void> _onVadSpeechEnd() async {
+    if (_mode == ConversationMode.recording) {
+      _mode = ConversationMode.processing;
+      _statusText = '对话模式：处理中...';
+      notifyListeners();
+
+      await _vadAsrService.stopListening();
+    }
+  }
+
+  void _handleBargeIn() {
+    _isBargeIn = true;
+    _mode = ConversationMode.recording;
+    _statusText = '对话模式：打断，新录音中...';
+    _partialAsrText = '';
+    notifyListeners();
+
+    _ttsProvider?.stop();
+    _llmSubscription?.cancel();
+    _llmSubscription = null;
+    _chatProvider?.cancelStreaming();
+  }
+
+  void _onAsrResult(String asrText) {
+    debugPrint('[Orchestrator] ASR 结果: "$asrText"');
+    _partialAsrText = '';
+    notifyListeners();
+    _processWithLlm(asrText);
+  }
+
+  Future<void> _processWithLlm(String userText) async {
+    if (userText.trim().isEmpty) {
+      _mode = ConversationMode.listening;
+      _statusText = '对话模式：监听中...';
+      notifyListeners();
+      await _startVadListening();
+      return;
+    }
+
+    _mode = ConversationMode.processing;
+    _statusText = '对话模式：AI 思考中...';
+    notifyListeners();
+
+    try {
+      final chatProvider = _chatProvider;
+      if (chatProvider == null) return;
+
+      final apiKey = _settingsProvider?.settings.deepseekApiKey ?? '';
+      if (apiKey.isNotEmpty) {
+        chatProvider.updateApiKey(apiKey);
+      }
+
+      final chat = chatProvider.currentChat;
+      if (chat == null) {
+        _mode = ConversationMode.listening;
+        _statusText = '对话模式：监听中...';
+        notifyListeners();
+        await _startVadListening();
+        return;
+      }
+
+      final repo = chatProvider.repository;
+      await repo.saveUserMessage(
+        chatId: chat.id,
+        content: userText,
+      );
+
+      final history = await repo.getHistory(chat.id);
+      final project = chatProvider.currentChat != null
+          ? await repo.getChat(chat.id).then((c) => null)
+          : null;
+
+      final stream = repo.chatStream(
+        project: project ?? Project(id: '', name: '默认'),
+        history: history,
+        userMessage: userText,
+      );
+
+      chatProvider.currentStreamingContent = '';
+      chatProvider.currentStreamingReasoning = '';
+      chatProvider.isInThinkTag = false;
+      chatProvider.state = ChatState.streaming;
+      chatProvider.notify();
+
+      _llmSubscription = stream.listen(
+        (token) {
+          if (_mode == ConversationMode.idle) return;
+          chatProvider.processToken(token);
+          chatProvider.startTypingAnimation();
+        },
+        onDone: () {
+          chatProvider.typingTimer?.cancel();
+          if (chatProvider.tokenBuffer.isNotEmpty ||
+              chatProvider.reasoningBuffer.isNotEmpty) {
+            chatProvider.flushBuffers();
+          }
+          _onLlmStreamComplete();
+        },
+        onError: (e) {
+          debugPrint('LLM 流式错误: $e');
+          chatProvider.cancelStreaming();
+          _mode = ConversationMode.listening;
+          _statusText = '对话模式：监听中...';
+          notifyListeners();
+          _startVadListening();
+        },
+      );
+    } catch (e) {
+      debugPrint('LLM 请求失败: $e');
+      _mode = ConversationMode.listening;
+      _statusText = '对话模式：监听中...';
+      notifyListeners();
+      await _startVadListening();
+    }
+  }
+
+  Future<void> _onLlmStreamComplete() async {
+    if (_mode != ConversationMode.processing) return;
+
+    final chatProvider = _chatProvider;
+    final contentForTts = chatProvider?.currentStreamingContent ?? '';
+    final reasoning = chatProvider?.currentStreamingReasoning ?? '';
+
+    if (chatProvider != null && (contentForTts.isNotEmpty || reasoning.isNotEmpty)) {
+      final chat = chatProvider.currentChat;
+      if (chat != null) {
+        final fullContent = reasoning.isNotEmpty
+            ? 'huma>$reasoning</huma>\n\n$contentForTts'
+            : contentForTts;
+        await _saveAssistantMessage(fullContent);
+      }
+    }
+
+    chatProvider?.currentStreamingContent = '';
+    chatProvider?.currentStreamingReasoning = '';
+    chatProvider?.state = ChatState.idle;
+    chatProvider?.notify();
+
+    _mode = ConversationMode.speaking;
+    _statusText = '对话模式：AI 回复中...';
+    notifyListeners();
+
+    if (contentForTts.isNotEmpty && _ttsProvider != null) {
+      _vadAsrService.updateVadThreshold(_vadThresholdDuringTts);
+      _ttsProvider!.speak(contentForTts).catchError((e) {
+        debugPrint('TTS 播放失败: $e');
+        onTtsPlaybackComplete();
+      });
+    } else {
+      onTtsPlaybackComplete();
+    }
+
+    _startVadListening();
+  }
+
+  Future<void> _saveAssistantMessage(String text) async {
+    if (text.isEmpty) return;
+    final chat = _chatProvider?.currentChat;
+    if (chat == null) return;
+    try {
+      await _chatProvider!.repository.saveAssistantMessage(
+        chatId: chat.id,
+        content: text,
+      );
+    } catch (e) {
+      debugPrint('保存助手消息失败: $e');
+    }
+  }
+
+  Future<void> _ensureCurrentChat() async {
+    final chatProvider = _chatProvider;
+    if (chatProvider == null) return;
+
+    if (chatProvider.currentChat == null) {
+      try {
+        final chat = await chatProvider.repository.createChat();
+        chatProvider.currentChat = chat;
+        chatProvider.notify();
+        debugPrint('对话模式：自动创建新聊天 ${chat.id}');
+      } catch (e) {
+        debugPrint('创建聊天失败: $e');
+      }
+    }
+  }
+
+  void onTtsPlaybackComplete() {
+    if (_mode == ConversationMode.speaking && !_isBargeIn) {
+      _mode = ConversationMode.listening;
+      _statusText = '对话模式：监听中...';
+      _isBargeIn = false;
+      _vadAsrService.updateVadThreshold(_vadThresholdNormal);
+      notifyListeners();
+    }
+  }
+
+  void _cancelVadSubscriptions() {
+    _vadEventSubscription?.cancel();
+    _vadEventSubscription = null;
+    _asrResultSubscription?.cancel();
+    _asrResultSubscription = null;
+  }
+
+  void _cancelAllSubscriptions() {
+    _cancelVadSubscriptions();
+    _llmSubscription?.cancel();
+    _llmSubscription = null;
+  }
+
+  @override
+  void dispose() {
+    _cancelAllSubscriptions();
+    _vadAsrService.dispose();
+    super.dispose();
+  }
+}
