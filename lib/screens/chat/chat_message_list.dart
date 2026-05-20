@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/message.dart' as domain;
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
+import '../../providers/tts_provider.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
 import '../../widgets/reasoning_panel.dart';
@@ -278,6 +280,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
                           },
                         ),
                       contentWidget,
+                      if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
+                        _AssistantMessageActions(text: displayText),
                     ],
                   ),
                 );
@@ -324,6 +328,92 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 messageId: message.id,
               );
             },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AssistantMessageActions extends StatelessWidget {
+  final String text;
+  const _AssistantMessageActions({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<TtsProvider>(
+      builder: (context, ttsProvider, _) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 6.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () {
+                  if (ttsProvider.isSpeaking) {
+                    ttsProvider.stop();
+                  } else {
+                    ttsProvider.speak(text);
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ttsProvider.isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        ttsProvider.isSpeaking ? '停止' : '朗读',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: text));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('已复制'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.copy_outlined,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        '复制',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },

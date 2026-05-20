@@ -141,12 +141,6 @@ class VoiceChatMediaSession(private val context: Context) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
             Log.d("MediaButton", "AudioFocus change: $focusChange")
-            if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
-                focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                android.os.Handler(context.mainLooper).postDelayed({
-                    doRequestAudioFocus(audioManager)
-                }, 600)
-            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -154,9 +148,10 @@ class VoiceChatMediaSession(private val context: Context) {
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
-            val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(audioAttributes)
                 .setOnAudioFocusChangeListener(audioFocusChangeListener!!)
+                .setAcceptsDelayedFocusGain(true)
                 .build()
             audioFocusRequest = focusRequest
             val result = audioManager.requestAudioFocus(focusRequest)
@@ -171,7 +166,7 @@ class VoiceChatMediaSession(private val context: Context) {
         val result = audioManager.requestAudioFocus(
             audioFocusChangeListener,
             AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
         )
         Log.d("MediaButton", "requestAudioFocus (legacy) result=$result")
     }

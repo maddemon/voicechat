@@ -1,7 +1,6 @@
 package com.zlj.voicechat_app
 
 import android.content.Intent
-import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -11,8 +10,13 @@ class MainActivity : FlutterActivity() {
     private val SERVICE_CHANNEL = "com.zlj.voicechat/service"
     private val BUTTON_EVENT_CHANNEL = "com.zlj.voicechat/mediabutton"
 
+    private var nativeTts: NativeTtsService? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        nativeTts = NativeTtsService(this)
+        nativeTts?.setup(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SERVICE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -41,5 +45,10 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+
+    override fun onDestroy() {
+        nativeTts?.dispose()
+        super.onDestroy()
     }
 }

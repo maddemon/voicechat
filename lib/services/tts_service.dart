@@ -1,9 +1,12 @@
-import 'package:flutter_tts/flutter_tts.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 class TtsService {
-  final FlutterTts _tts = FlutterTts();
+  static const _channel = MethodChannel('com.zlj.voicechat/tts');
   bool _isSpeaking = false;
-  bool _isInitialized = false;
+  bool _isReady = false;
 
   void Function()? onStart;
   void Function()? onComplete;
@@ -11,47 +14,73 @@ class TtsService {
 
   bool get isSpeaking => _isSpeaking;
 
-  TtsService() {
-    _init();
-  }
+  Future<bool> _ensureInitialized() async {
+    if (_isReady) return true;
 
-  Future<void> _init() async {
-    await _tts.setLanguage('zh-CN');
-    await _tts.setSpeechRate(0.5);
-    await _tts.setPitch(1.0);
+    try {
+      _channel.setMethodCallHandler((call) {
+        switch (call.method) {
+          case 'onStart':
+            _isSpeaking = true;
+            onStart?.call();
+            break;
+          case 'onComplete':
+            _isSpeaking = false;
+            onComplete?.call();
+            break;
+          case 'onError':
+            _isSpeaking = false;
+            onError?.call(call.arguments as String? ?? '');
+            break;
+        }
+        return Future.value(null);
+      });
 
-    _tts.setStartHandler(() {
-      _isSpeaking = true;
-      onStart?.call();
-    });
-
-    _tts.setCompletionHandler(() {
-      _isSpeaking = false;
-      onComplete?.call();
-    });
-
-    _tts.setErrorHandler((msg) {
-      _isSpeaking = false;
-      onError?.call(msg);
-    });
-
-    _isInitialized = true;
+      final ready = await _channel.invokeMethod<bool>('init');
+      _isReady = ready == true;
+      debugPrint('TTS native init result: $ready');
+      return _isReady;
+    } catch (e) {
+      debugPrint('TTS init error: $e');
+      return false;
+    }
   }
 
   Future<void> speak(String text) async {
-    if (!_isInitialized) {
-      await _init();
+    if (text.isEmpty) return;
+
+    if (!_isReady) {
+      var ready = await _ensureInitialized();
+      if (!ready) {
+        await Future.delayed(const Duration(seconds: 1));
+        _isReady = false;
+        ready = await _ensureInitialized();
+        if (!ready) {
+          debugPrint('TTS not ready after retry');
+          return;
+        }
+      }
     }
+
     _isSpeaking = true;
-    await _tts.speak(text);
+    try {
+      await _channel.invokeMethod('speak', {'text': text});
+    } catch (e) {
+      debugPrint('TTS speak error: $e');
+      _isSpeaking = false;
+    }
   }
 
   Future<void> stop() async {
-    await _tts.stop();
+    try {
+      await _channel.invokeMethod('stop');
+    } catch (_) {}
     _isSpeaking = false;
   }
 
   Future<void> setSpeed(double speed) async {
-    await _tts.setSpeechRate(speed);
+    try {
+      await _channel.invokeMethod('setSpeed', {'speed': speed});
+    } catch (_) {}
   }
 }
