@@ -9,7 +9,6 @@ import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import 'settings/deepseek_config_card.dart';
-import 'settings/xunfei_config_card.dart';
 import 'settings/asr_config_card.dart';
 import 'settings/search_config_card.dart';
 import 'settings/tts_config_card.dart';
@@ -24,13 +23,9 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _apiKeyController;
-  late TextEditingController _xunfeiAppIdController;
-  late TextEditingController _xunfeiApiKeyController;
-  late TextEditingController _xunfeiApiSecretController;
   bool _obscureApiKey = true;
-  bool _obscureXunfeiKey = true;
-  bool _obscureXunfeiSecret = true;
   double _ttsSpeed = 0.5;
+  double _vadMinSilenceDuration = 3.0;
   final _searchApiKeyController = TextEditingController();
   late SearchEngine _searchEngine;
   Timer? _saveDebounce;
@@ -40,10 +35,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final settings = context.read<SettingsProvider>().settings;
     _apiKeyController = TextEditingController(text: settings.deepseekApiKey);
-    _xunfeiAppIdController = TextEditingController(text: settings.xunfeiAppId);
-    _xunfeiApiKeyController = TextEditingController(text: settings.xunfeiApiKey);
-    _xunfeiApiSecretController = TextEditingController(text: settings.xunfeiApiSecret);
     _ttsSpeed = settings.ttsSpeed;
+    _vadMinSilenceDuration = settings.vadMinSilenceDuration;
     _searchApiKeyController.text = settings.searchApiKey;
     _searchEngine = settings.searchEngine;
   }
@@ -52,9 +45,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _saveDebounce?.cancel();
     _apiKeyController.dispose();
-    _xunfeiAppIdController.dispose();
-    _xunfeiApiKeyController.dispose();
-    _xunfeiApiSecretController.dispose();
     _searchApiKeyController.dispose();
     super.dispose();
   }
@@ -74,10 +64,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await settingsProvider.updateSettings(
         settingsProvider.settings.copyWith(
           deepseekApiKey: _apiKeyController.text.trim(),
-          xunfeiAppId: _xunfeiAppIdController.text.trim(),
-          xunfeiApiKey: _xunfeiApiKeyController.text.trim(),
-          xunfeiApiSecret: _xunfeiApiSecretController.text.trim(),
           ttsSpeed: _ttsSpeed,
+          vadMinSilenceDuration: _vadMinSilenceDuration,
           searchEngine: _searchEngine,
           searchApiKey: _searchApiKeyController.text.trim(),
         ),
@@ -125,16 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 16.0),
               AsrConfigCard(onScheduleSave: _scheduleAutoSave),
               const SizedBox(height: 16.0),
-              XunfeiConfigCard(
-                appIdController: _xunfeiAppIdController,
-                apiKeyController: _xunfeiApiKeyController,
-                apiSecretController: _xunfeiApiSecretController,
-                obscureApiKey: _obscureXunfeiKey,
-                obscureApiSecret: _obscureXunfeiSecret,
-                onToggleObscureKey: () => setState(() => _obscureXunfeiKey = !_obscureXunfeiKey),
-                onToggleObscureSecret: () => setState(() => _obscureXunfeiSecret = !_obscureXunfeiSecret),
-                onScheduleSave: _scheduleAutoSave,
-              ),
+              _buildVadConfigCard(),
               const SizedBox(height: 16.0),
               SearchConfigCard(
                 searchEngine: _searchEngine,
@@ -154,6 +133,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildVadConfigCard() {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.hearing, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('VAD 静音检测时长', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Text(
+                  '${_vadMinSilenceDuration.toStringAsFixed(1)} 秒',
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8.0),
+            Text(
+              '用户说话停顿超过此时长后结束录音，范围 3~5 秒',
+              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+            ),
+            const SizedBox(height: 12.0),
+            Slider(
+              value: _vadMinSilenceDuration,
+              min: 3.0,
+              max: 5.0,
+              divisions: 4,
+              label: '${_vadMinSilenceDuration.toStringAsFixed(1)} 秒',
+              onChanged: (value) {
+                setState(() => _vadMinSilenceDuration = value);
+                _scheduleAutoSave();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

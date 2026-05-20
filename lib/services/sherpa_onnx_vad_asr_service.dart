@@ -24,6 +24,8 @@ class SherpaOnnxVadAsrService {
   bool _isInitialized = false;
   bool _isListening = false;
   bool _isSpeechDetected = false;
+  double _currentMinSilenceDuration = 3.0;
+  double _currentThreshold = 0.5;
   final List<Float32List> _audioBuffer = [];
   final int _preRecordingFramesMs = 300;
   final List<Float32List> _ringBuffer = [];
@@ -36,8 +38,10 @@ class SherpaOnnxVadAsrService {
   bool get isInitialized => _isInitialized;
   bool get isListening => _isListening;
   bool get aecEnabled => _aecRecorder.aecEnabled;
+  double get currentMinSilenceDuration => _currentMinSilenceDuration;
+  double get currentThreshold => _currentThreshold;
 
-  Future<bool> initialize() async {
+  Future<bool> initialize({double minSilenceDuration = 3.0}) async {
     if (_isInitialized) return true;
 
     if (!await _modelManager.isAllModelsReady()) {
@@ -54,7 +58,7 @@ class SherpaOnnxVadAsrService {
         sileroVad: sherpa.SileroVadModelConfig(
           model: vadModelPath,
           threshold: 0.5,
-          minSilenceDuration: 0.25,
+          minSilenceDuration: minSilenceDuration,
           minSpeechDuration: 0.5,
           windowSize: 512,
           maxSpeechDuration: 8.0,
@@ -82,6 +86,8 @@ class SherpaOnnxVadAsrService {
       _recognizer = sherpa.OfflineRecognizer(config);
 
       _isInitialized = true;
+      _currentMinSilenceDuration = minSilenceDuration;
+      _currentThreshold = 0.5;
       debugPrint('sherpa_onnx VAD+ASR 初始化成功');
       return true;
     } catch (e) {
@@ -261,6 +267,85 @@ class SherpaOnnxVadAsrService {
 
   void updateVadThreshold(double threshold) {
     debugPrint('VAD 阈值调整请求: $threshold (需要重建 VAD 实例，暂不实现)');
+  }
+
+  Future<bool> forceReinitialize({double minSilenceDuration = 3.0}) async {
+    debugPrint('VAD强制重新初始化: minSilenceDuration=$minSilenceDuration');
+    if (_isListening) {
+      await stopListening();
+    }
+    _vad?.free();
+    _vad = null;
+    _recognizer?.free();
+    _recognizer = null;
+    _isInitialized = false;
+    return initialize(minSilenceDuration: minSilenceDuration);
+  }
+
+  Future<bool> recreateVadInstance({required double threshold}) async {
+    if (_vad == null) return false;
+    try {
+      _vad!.free();
+      _vad = null;
+      final vadModelPath = await _modelManager.sileroVadModelPath;
+      final vadConfig = sherpa.VadModelConfig(
+        sileroVad: sherpa.SileroVadModelConfig(
+          model: vadModelPath,
+          threshold: threshold,
+          minSilenceDuration: _currentMinSilenceDuration,
+          minSpeechDuration: 0.5,
+          windowSize: 512,
+          maxSpeechDuration: 8.0,
+        ),
+        numThreads: 1,
+        debug: false,
+      );
+      _vad = sherpa.VoiceActivityDetector(
+        config: vadConfig,
+        bufferSizeInSeconds: 60,
+      );
+      _isSpeechDetected = false;
+      _vad?.reset();
+      debugPrint('VAD实例重建成功: threshold=$threshold, minSilenceDuration=$_currentMinSilenceDuration');
+      return true;
+    } catch (e) {
+      debugPrint('VAD实例重建失败: $e，尝试回退重建');
+      try {
+        final vadModelPath = await _modelManager.sileroVadModelPath;
+        final fallbackConfig = sherpa.VadModelConfig(
+          sileroVad: sherpa.SileroVadModelConfig(
+            model: vadModelPath,
+            threshold: 0.5,
+            minSilenceDuration: _currentMinSilenceDuration,
+            minSpeechDuration: 0.5,
+            windowSize: 512,
+            maxSpeechDuration: 8.0,
+          ),
+          numThreads: 1,
+          debug: false,
+        );
+        _vad = sherpa.VoiceActivityDetector(
+          config: fallbackConfig,
+          bufferSizeInSeconds: 60,
+        );
+        _isSpeechDetected = false;
+        debugPrint('VAD实例回退重建成功: threshold=0.5');
+      } catch (e2) {
+        debugPrint('VAD实例回退重建也失败: $e2');
+      }
+      return false;
+    }
+  }
+
+  Future<bool> updateVadThresholdAsync(double threshold) async {
+    debugPrint('VAD 阈值调整请求: $threshold');
+    if (!_isInitialized || _vad == null) return false;
+    if (threshold == _currentThreshold) return true;
+    final success = await recreateVadInstance(threshold: threshold);
+    if (success) {
+      _currentThreshold = threshold;
+    }
+    return success;
   }
 
   void dispose() {

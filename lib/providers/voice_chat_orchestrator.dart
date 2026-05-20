@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../services/sherpa_onnx_vad_asr_service.dart';
 import '../services/sherpa_onnx_model_manager.dart';
 import '../domain/models/project.dart';
+import '../domain/models/chat.dart';
+import '../utils/tts_text_filter.dart';
 import 'chat_provider.dart' show ChatProvider, ChatState;
 import 'settings_provider.dart';
 import 'tts_provider.dart';
@@ -39,7 +41,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   String _downloadStatus = '';
 
   double _vadThresholdNormal = 0.5;
-  double _vadThresholdDuringTts = 0.6;
+  double _vadThresholdDuringTts = 0.5;
 
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
@@ -127,12 +129,26 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
     if (!_vadAsrService.isInitialized) {
       debugPrint('[Orchestrator] 初始化 VAD+ASR...');
-      final ok = await _vadAsrService.initialize();
+      final silenceDuration = _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
+      debugPrint('[Orchestrator] VAD初始化: minSilenceDuration=$silenceDuration');
+      final ok = await _vadAsrService.initialize(minSilenceDuration: silenceDuration);
       if (!ok) {
         debugPrint('[Orchestrator] VAD+ASR 初始化失败');
         _statusText = 'VAD+ASR 初始化失败';
         notifyListeners();
         return;
+      }
+    } else {
+      final silenceDuration = _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
+      if (_vadAsrService.currentMinSilenceDuration != silenceDuration) {
+        debugPrint('[Orchestrator] VAD设置变更，重建实例: minSilenceDuration ${_vadAsrService.currentMinSilenceDuration}→$silenceDuration');
+        final ok = await _vadAsrService.forceReinitialize(minSilenceDuration: silenceDuration);
+        if (!ok) {
+          debugPrint('[Orchestrator] VAD重建失败');
+          _statusText = 'VAD重建失败';
+          notifyListeners();
+          return;
+        }
       }
     }
 
@@ -270,6 +286,13 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         content: userText,
       );
 
+      await chatProvider.loadMessages();
+
+      final isFirstMessage = chatProvider.messages.length <= 1;
+      if (isFirstMessage) {
+        _generateChatTitle(chat.id, userText);
+      }
+
       final history = await repo.getHistory(chat.id);
       final project = chatProvider.currentChat != null
           ? await repo.getChat(chat.id).then((c) => null)
@@ -330,9 +353,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       final chat = chatProvider.currentChat;
       if (chat != null) {
         final fullContent = reasoning.isNotEmpty
-            ? 'huma>$reasoning</huma>\n\n$contentForTts'
+            ? '<think>$reasoning</think>\n\n$contentForTts'
             : contentForTts;
         await _saveAssistantMessage(fullContent);
+        await chatProvider.loadMessages();
       }
     }
 
@@ -346,11 +370,17 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     notifyListeners();
 
     if (contentForTts.isNotEmpty && _ttsProvider != null) {
-      _vadAsrService.updateVadThreshold(_vadThresholdDuringTts);
-      _ttsProvider!.speak(contentForTts).catchError((e) {
-        debugPrint('TTS 播放失败: $e');
+      final ttsText = TtsTextFilter.filterForTts(contentForTts);
+      if (ttsText.isNotEmpty) {
+        await _vadAsrService.updateVadThresholdAsync(_vadThresholdDuringTts);
+        _ttsProvider!.speak(ttsText).catchError((e) {
+          debugPrint('TTS 播放失败: $e');
+          onTtsPlaybackComplete();
+        });
+      } else {
+        debugPrint('TTS: 过滤后文本为空，跳过播报');
         onTtsPlaybackComplete();
-      });
+      }
     } else {
       onTtsPlaybackComplete();
     }
@@ -388,12 +418,35 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     }
   }
 
-  void onTtsPlaybackComplete() {
+  Future<void> _generateChatTitle(String chatId, String firstMessage) async {
+    try {
+      final chatProvider = _chatProvider;
+      if (chatProvider == null) return;
+      final title = await chatProvider.repository.generateTitle(firstMessage);
+      await chatProvider.repository.updateChatTitle(chatId, title);
+      final currentChat = chatProvider.currentChat;
+      if (currentChat != null && currentChat.id == chatId) {
+        chatProvider.currentChat = Chat(
+          id: currentChat.id,
+          projectId: currentChat.projectId,
+          title: title,
+          summary: currentChat.summary,
+          createdAt: currentChat.createdAt,
+          updatedAt: DateTime.now(),
+        );
+        chatProvider.notify();
+      }
+    } catch (e) {
+      debugPrint('VAD模式下标题生成失败: $e');
+    }
+  }
+
+  Future<void> onTtsPlaybackComplete() async {
     if (_mode == ConversationMode.speaking && !_isBargeIn) {
       _mode = ConversationMode.listening;
       _statusText = '对话模式：监听中...';
       _isBargeIn = false;
-      _vadAsrService.updateVadThreshold(_vadThresholdNormal);
+      await _vadAsrService.updateVadThresholdAsync(_vadThresholdNormal);
       notifyListeners();
     }
   }

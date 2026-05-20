@@ -29,6 +29,7 @@ class AppSettings {
   final String searchApiKey;
   final bool deepThinkingEnabled;
   final AsrEngine asrEngine;
+  final double vadMinSilenceDuration;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -44,6 +45,7 @@ class AppSettings {
     this.searchApiKey = '',
     this.deepThinkingEnabled = false,
     this.asrEngine = AsrEngine.sherpaOnnx,
+    this.vadMinSilenceDuration = 3.0,
   });
 
   AppSettings copyWith({
@@ -60,6 +62,7 @@ class AppSettings {
     String? searchApiKey,
     bool? deepThinkingEnabled,
     AsrEngine? asrEngine,
+    double? vadMinSilenceDuration,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -75,6 +78,7 @@ class AppSettings {
       searchApiKey: searchApiKey ?? this.searchApiKey,
       deepThinkingEnabled: deepThinkingEnabled ?? this.deepThinkingEnabled,
       asrEngine: asrEngine ?? this.asrEngine,
+      vadMinSilenceDuration: vadMinSilenceDuration ?? this.vadMinSilenceDuration,
     );
   }
 
@@ -93,6 +97,7 @@ class AppSettings {
       'searchApiKey': searchApiKey,
       'deepThinkingEnabled': deepThinkingEnabled.toString(),
       'asrEngine': asrEngine.name,
+      'vadMinSilenceDuration': vadMinSilenceDuration.toString(),
     };
   }
 
@@ -120,6 +125,7 @@ class AppSettings {
         (e) => e.name == map['asrEngine'],
         orElse: () => AsrEngine.sherpaOnnx,
       ),
+      vadMinSilenceDuration: double.tryParse(map['vadMinSilenceDuration'] ?? '') ?? 3.0,
     );
   }
 }
