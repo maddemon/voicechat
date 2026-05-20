@@ -7,7 +7,8 @@ class AppConfig {
   // ==================== API 配置 ====================
 
   /// 讯飞 ASR API 地址
-  static const String xunfeiAsrBaseUrl = 'https://api.xfyun.cn/v1/service/v1/iat';
+  static const String xunfeiAsrBaseUrl =
+      'https://api.xfyun.cn/v1/service/v1/iat';
 
   /// DeepSeek API 地址
   static const String deepseekBaseUrl = 'https://api.deepseek.com/v1';

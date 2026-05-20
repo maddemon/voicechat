@@ -58,7 +58,10 @@ class ProjectListScreen extends StatelessWidget {
                           '点击右下角 + 创建第一个主题',
                           style: TextStyle(
                             fontSize: 14.0,
-                            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.7),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outline
+                                .withValues(alpha: 0.7),
                           ),
                         ),
                       ],
@@ -90,13 +93,17 @@ class _ProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCurrent = context.watch<ProjectProvider>().currentProject?.id == project.id;
+    final isCurrent =
+        context.watch<ProjectProvider>().currentProject?.id == project.id;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12.0),
       child: ListTile(
         selected: isCurrent,
-        selectedTileColor: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+        selectedTileColor: Theme.of(context)
+            .colorScheme
+            .primaryContainer
+            .withValues(alpha: 0.3),
         leading: CircleAvatar(
           backgroundColor: isCurrent
               ? Theme.of(context).colorScheme.primary

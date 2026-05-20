@@ -11,22 +11,22 @@ mixin ChatStreamingMixin on ChangeNotifier {
   // 由使用此 mixin 的类提供这些字段和方法
   List<ChatMessage> get messages;
   set messages(List<ChatMessage> value);
-  
+
   ChatState get state;
   set state(ChatState value);
-  
+
   String get currentStreamingContent;
   set currentStreamingContent(String value);
-  
+
   String get currentStreamingReasoning;
   set currentStreamingReasoning(String value);
-  
+
   String get errorMessage;
   set errorMessage(String value);
-  
+
   String get lastGeneratedTitle;
   set lastGeneratedTitle(String value);
-  
+
   void notify();
 
   StreamSubscription<String>? _streamSubscription;

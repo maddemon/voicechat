@@ -86,7 +86,8 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> addDocument(String projectId, String sourcePath) async {
-    final relativePath = await _pathResolver.copyFileToProject(projectId, sourcePath);
+    final relativePath =
+        await _pathResolver.copyFileToProject(projectId, sourcePath);
     await _repository.addDocument(projectId, relativePath);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
@@ -106,7 +107,8 @@ class ProjectProvider extends ChangeNotifier {
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
-      final updatedDocs = project.documents.where((d) => d != relativePath).toList();
+      final updatedDocs =
+          project.documents.where((d) => d != relativePath).toList();
       _projects[index] = project.copyWith(documents: updatedDocs);
       if (_currentProject?.id == projectId) {
         _currentProject = _projects[index];

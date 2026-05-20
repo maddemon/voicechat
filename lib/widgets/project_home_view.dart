@@ -65,9 +65,9 @@ class ProjectHomeView extends StatelessWidget {
           initialContent: project.systemPrompt,
           onSave: (content) async {
             await context.read<ProjectProvider>().updateProject(
-              id: project.id,
-              systemPrompt: content,
-            );
+                  id: project.id,
+                  systemPrompt: content,
+                );
           },
           isVoiceEnabled: true,
         ),
@@ -76,10 +76,13 @@ class ProjectHomeView extends StatelessWidget {
   }
 
   void _viewDocumentContent(BuildContext context, String docPath) async {
-    final fullPath = await context.read<ProjectProvider>().pathResolver.getDocumentFullPath(docPath);
+    final fullPath = await context
+        .read<ProjectProvider>()
+        .pathResolver
+        .getDocumentFullPath(docPath);
     final file = File(fullPath);
     if (!await file.exists()) return;
-    
+
     final content = await file.readAsString();
     showDialog(
       context: context,

@@ -19,20 +19,17 @@ class AecRecorderService {
     if (_isRecording) return true;
 
     try {
-      _audioSubscription = _eventChannel
-          .receiveBroadcastStream()
-          .map((event) {
-            final bytes = event as Uint8List;
-            final samples = Int16List(bytes.length ~/ 2);
-            final data = ByteData.sublistView(bytes);
-            for (var i = 0; i < samples.length; i++) {
-              samples[i] = data.getInt16(i * 2, Endian.little);
-            }
-            return samples;
-          })
-          .listen((samples) {
-            onAudioData?.call(samples);
-          });
+      _audioSubscription = _eventChannel.receiveBroadcastStream().map((event) {
+        final bytes = event as Uint8List;
+        final samples = Int16List(bytes.length ~/ 2);
+        final data = ByteData.sublistView(bytes);
+        for (var i = 0; i < samples.length; i++) {
+          samples[i] = data.getInt16(i * 2, Endian.little);
+        }
+        return samples;
+      }).listen((samples) {
+        onAudioData?.call(samples);
+      });
 
       final result = await _methodChannel.invokeMethod<bool>('start');
       _isRecording = true;

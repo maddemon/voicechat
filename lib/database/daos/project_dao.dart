@@ -45,7 +45,8 @@ class ProjectDao {
   }
 
   Future<Project?> getById(String id) async {
-    final rows = await (_db.select(_db.projects)..where((t) => t.id.equals(id))).get();
+    final rows =
+        await (_db.select(_db.projects)..where((t) => t.id.equals(id))).get();
     if (rows.isEmpty) return null;
     return _toDomain(rows.first);
   }
@@ -63,10 +64,12 @@ class ProjectDao {
     await (_db.update(_db.projects)..where((t) => t.id.equals(id))).write(
       ProjectsCompanion(
         name: name != null ? Value(name) : const Value.absent(),
-        systemPrompt: systemPrompt != null ? Value(systemPrompt) : const Value.absent(),
+        systemPrompt:
+            systemPrompt != null ? Value(systemPrompt) : const Value.absent(),
         summary: summary != null ? Value(summary) : const Value.absent(),
         model: model != null ? Value(model) : const Value.absent(),
-        temperature: temperature != null ? Value(temperature) : const Value.absent(),
+        temperature:
+            temperature != null ? Value(temperature) : const Value.absent(),
         documentsJson: documents != null
             ? Value(jsonEncode(documents))
             : const Value.absent(),
@@ -84,9 +87,12 @@ class ProjectDao {
   }
 
   Future<void> deleteCascade(String id) async {
-    final chats = await (_db.select(_db.chats)..where((t) => t.projectId.equals(id))).get();
+    final chats = await (_db.select(_db.chats)
+          ..where((t) => t.projectId.equals(id)))
+        .get();
     for (final chat in chats) {
-      await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chat.id))).go();
+      await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chat.id)))
+          .go();
     }
     await (_db.delete(_db.chats)..where((t) => t.projectId.equals(id))).go();
     await delete(id);

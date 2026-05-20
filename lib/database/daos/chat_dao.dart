@@ -20,7 +20,8 @@ class ChatDao {
     await _db.into(_db.chats).insert(
           ChatsCompanion.insert(
             id: chat.id,
-            projectId: projectId != null ? Value(projectId) : const Value.absent(),
+            projectId:
+                projectId != null ? Value(projectId) : const Value.absent(),
             title: chat.title,
             createdAt: chat.createdAt,
             updatedAt: chat.updatedAt,
@@ -33,14 +34,17 @@ class ChatDao {
   Future<List<Chat>> getByProjectId(String projectId) async {
     final rows = await (_db.select(_db.chats)
           ..where((t) => t.projectId.equals(projectId))
-          ..orderBy([(t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc)]))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc)
+          ]))
         .get();
 
     return rows.map(_toDomain).toList();
   }
 
   Future<Chat?> getById(String id) async {
-    final rows = await (_db.select(_db.chats)..where((t) => t.id.equals(id))).get();
+    final rows =
+        await (_db.select(_db.chats)..where((t) => t.id.equals(id))).get();
     if (rows.isEmpty) return null;
     return _toDomain(rows.first);
   }
@@ -48,7 +52,10 @@ class ChatDao {
   Future<List<Chat>> getAll() async {
     final rows = await (_db.select(_db.chats)
           ..where((t) => t.projectId.isNull())
-          ..orderBy([(t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)]))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)
+          ]))
         .get();
 
     return rows.map(_toDomain).toList();
@@ -56,7 +63,10 @@ class ChatDao {
 
   Future<List<Chat>> getRecent(int limit) async {
     final rows = await (_db.select(_db.chats)
-          ..orderBy([(t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)])
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)
+          ])
           ..limit(limit))
         .get();
 

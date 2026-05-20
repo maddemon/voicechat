@@ -13,7 +13,8 @@ import 'providers/voice_chat_service_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/tts_provider.dart';
 import 'providers/settings_provider.dart';
-import 'domain/models/settings.dart';
+import 'providers/sound_alert_provider.dart';
+import 'services/resource_decompress_service.dart';
 
 class VoiceChatApp extends StatelessWidget {
   VoiceChatApp({super.key});
@@ -133,6 +134,16 @@ class _AppShellState extends State<_AppShell> {
     final orchestrator = context.read<VoiceChatOrchestrator>();
     if (orchestrator.modelsReady || orchestrator.isDownloading) return;
 
+    final decompressService = ResourceDecompressService();
+    final needsDecompress = await decompressService.needsDecompress(
+      currentAppVersion: '2',
+    );
+
+    if (!needsDecompress) {
+      debugPrint('模型已就绪且版本匹配，跳过解压提示');
+      return;
+    }
+
     if (!mounted) return;
     final shouldDownload = await showDialog<bool>(
       context: context,
@@ -157,6 +168,7 @@ class _AppShellState extends State<_AppShell> {
 
     if (shouldDownload == true && mounted) {
       await orchestrator.ensureModelsReady();
+      await decompressService.recordDecompressComplete('2');
     }
   }
 
@@ -166,7 +178,23 @@ class _AppShellState extends State<_AppShell> {
       key: scaffoldKey,
       drawer: const AppDrawer(),
       floatingActionButton: widget.floatingActionButton,
-      body: widget.child,
+      body: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          final scaffold = scaffoldKey.currentState;
+          if (scaffold != null && scaffold.isDrawerOpen) {
+            scaffold.closeDrawer();
+            return;
+          }
+          final location = GoRouterState.of(context).matchedLocation;
+          if (location == '/chat') {
+            return;
+          }
+          context.go('/chat');
+        },
+        child: widget.child,
+      ),
     );
   }
 }

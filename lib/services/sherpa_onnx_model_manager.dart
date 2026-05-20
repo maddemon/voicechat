@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class SherpaOnnxModelManager {
-  static const _senseVoiceModelDir = 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17';
+  static const _senseVoiceModelDir =
+      'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17';
   static const _sileroVadModelFile = 'silero_vad.onnx';
   static const _modelVersion = '2';
   static const _versionFileName = 'version.txt';
@@ -79,7 +80,10 @@ class SherpaOnnxModelManager {
 
     final targetFiles = <(String, String)>[
       ('$_assetsBase/$_sileroVadModelFile', '$basePath/$_sileroVadModelFile'),
-      ('$_assetsBase/$_senseVoiceModelDir/model.int8.onnx', '$modelDir/model.int8.onnx'),
+      (
+        '$_assetsBase/$_senseVoiceModelDir/model.int8.onnx',
+        '$modelDir/model.int8.onnx'
+      ),
       ('$_assetsBase/$_senseVoiceModelDir/tokens.txt', '$modelDir/tokens.txt'),
     ];
 
@@ -89,8 +93,10 @@ class SherpaOnnxModelManager {
 
       debugPrint('从 assets 拷贝: $assetPath -> $targetPath');
       final data = await rootBundle.load(assetPath);
-      final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      debugPrint('  asset 长度: ${data.lengthInBytes}, bytes 长度: ${bytes.length}');
+      final bytes =
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      debugPrint(
+          '  asset 长度: ${data.lengthInBytes}, bytes 长度: ${bytes.length}');
       await file.writeAsBytes(bytes, flush: true);
       final writtenSize = await file.length();
       debugPrint('  写入文件大小: $writtenSize');

@@ -12,7 +12,8 @@ import 'chat_provider/chat_streaming_mixin.dart';
 
 enum ChatState { idle, loading, streaming, error }
 
-class ChatProvider extends ChangeNotifier with ChatStreamingMixin, ChatMessagesMixin {
+class ChatProvider extends ChangeNotifier
+    with ChatStreamingMixin, ChatMessagesMixin {
   final ChatRepository _repository;
   final _stateController = StreamController<ChatProvider>.broadcast();
 
@@ -33,14 +34,14 @@ class ChatProvider extends ChangeNotifier with ChatStreamingMixin, ChatMessagesM
   @override
   List<Chat> _chats = [];
 
-  ChatProvider({required ChatRepository repository})
-      : _repository = repository;
+  ChatProvider({required ChatRepository repository}) : _repository = repository;
 
   ChatRepository get repository => _repository;
 
   // ─── 封装方法：替代 View 层直接访问 Repository ───
   Future<Chat?> getChat(String chatId) => _repository.getChat(chatId);
-  Future<List<Chat>> getRecentChats(int limit) => _repository.getRecentChats(limit);
+  Future<List<Chat>> getRecentChats(int limit) =>
+      _repository.getRecentChats(limit);
 
   Future<bool> isChatEmpty(String chatId) async {
     try {
@@ -127,6 +128,36 @@ class ChatProvider extends ChangeNotifier with ChatStreamingMixin, ChatMessagesM
 
   Future<String> generateTitle(String firstMessage) async {
     return _repository.generateTitle(firstMessage);
+  }
+
+  Future<void> updateLastUserMessage(String mergedContent) async {
+    if (_messages.isEmpty) return;
+    final lastUserIdx = _messages.lastIndexWhere((m) => m.role == 'user');
+    if (lastUserIdx < 0) return;
+    final lastMsg = _messages[lastUserIdx];
+    final updatedMsg = ChatMessage(
+      id: lastMsg.id,
+      chatId: lastMsg.chatId,
+      role: lastMsg.role,
+      content: mergedContent,
+      timestamp: lastMsg.timestamp,
+      audioPath: lastMsg.audioPath,
+    );
+    _messages[lastUserIdx] = updatedMsg;
+    notifyListeners();
+
+    final chatId = _currentChat?.id;
+    if (chatId != null) {
+      try {
+        await _repository.updateMessageContent(
+          chatId: chatId,
+          messageId: lastMsg.id,
+          newContent: mergedContent,
+        );
+      } catch (e) {
+        debugPrint('更新用户消息内容失败: $e');
+      }
+    }
   }
 
   @override

@@ -283,4 +283,21 @@ class MockMessageDao extends _i1.Mock implements _i8.MessageDao {
         returnValue: _i5.Future<void>.value(),
         returnValueForMissingStub: _i5.Future<void>.value(),
       ) as _i5.Future<void>);
+
+  @override
+  _i5.Future<void> updateContent(
+    String? messageId,
+    String? newContent,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateContent,
+          [
+            messageId,
+            newContent,
+          ],
+        ),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 }

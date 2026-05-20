@@ -44,11 +44,11 @@ void showCreateProjectDialog(BuildContext context) {
           onPressed: () async {
             if (nameController.text.trim().isNotEmpty) {
               await context.read<ProjectProvider>().createProject(
-                CreateProjectInput(
-                  name: nameController.text.trim(),
-                  systemPrompt: promptController.text.trim(),
-                ),
-              );
+                    CreateProjectInput(
+                      name: nameController.text.trim(),
+                      systemPrompt: promptController.text.trim(),
+                    ),
+                  );
               if (context.mounted) {
                 Navigator.pop(context);
                 context.go('/chat');

@@ -50,7 +50,8 @@ class ProjectHeader extends StatelessWidget {
               onTap: onEditPrompt,
               child: Padding(
                 padding: const EdgeInsets.only(left: 4),
-                child: Icon(Icons.edit, size: 16, color: theme.colorScheme.primary),
+                child: Icon(Icons.edit,
+                    size: 16, color: theme.colorScheme.primary),
               ),
             ),
           ],

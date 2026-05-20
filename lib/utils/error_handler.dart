@@ -8,7 +8,8 @@ class ErrorHandler {
   /// 处理异常并返回用户友好的错误消息
   static String handleError(dynamic error, [StackTrace? stackTrace]) {
     if (error is AppException) {
-      _logError(error.code, error.message, error.originalError, error.stackTrace);
+      _logError(
+          error.code, error.message, error.originalError, error.stackTrace);
       return error.userMessage;
     }
 
@@ -25,7 +26,8 @@ class ErrorHandler {
   }
 
   /// 将异常转换为 AppException
-  static AppException toAppException(dynamic error, {String? code, String? message}) {
+  static AppException toAppException(dynamic error,
+      {String? code, String? message}) {
     if (error is AppException) {
       return error;
     }

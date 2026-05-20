@@ -28,16 +28,19 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   void initStreamListener() {
     final context = this.context;
     _providerSubscription?.cancel();
-    _providerSubscription = context.read<ChatProvider>().stream.listen((provider) {
+    _providerSubscription =
+        context.read<ChatProvider>().stream.listen((provider) {
       if (!mounted) return;
       final wasStreaming = isStreaming;
       isStreaming = provider.state == ChatState.streaming;
 
-      if (previousState == ChatState.loading && provider.state == ChatState.idle) {
+      if (previousState == ChatState.loading &&
+          provider.state == ChatState.idle) {
         onLoadCurrentMessages();
       }
 
-      if (provider.state == ChatState.error && previousState != ChatState.error) {
+      if (provider.state == ChatState.error &&
+          previousState != ChatState.error) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(provider.errorMessage),
@@ -70,7 +73,8 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
     context.read<SettingsProvider>().addListener(() {
       if (!mounted) return;
       final settingsProvider = context.read<SettingsProvider>();
-      if (deepThinkingEnabled != settingsProvider.settings.deepThinkingEnabled) {
+      if (deepThinkingEnabled !=
+          settingsProvider.settings.deepThinkingEnabled) {
         setState(() {
           deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
         });
@@ -109,17 +113,16 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   }
 
   void removeStreamingPlaceholder() {
-    final existing = chatController.messages
-        .whereType<TextMessage>()
-        .firstWhere(
-          (m) => m.id == streamingPlaceholderId,
-          orElse: () => TextMessage(
-            id: '',
-            authorId: '',
-            createdAt: DateTime.now().toUtc(),
-            text: '',
-          ),
-        );
+    final existing =
+        chatController.messages.whereType<TextMessage>().firstWhere(
+              (m) => m.id == streamingPlaceholderId,
+              orElse: () => TextMessage(
+                id: '',
+                authorId: '',
+                createdAt: DateTime.now().toUtc(),
+                text: '',
+              ),
+            );
     if (existing.id.isNotEmpty) {
       chatController.removeMessage(existing);
     }

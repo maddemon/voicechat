@@ -142,7 +142,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
     required String? userMessage,
     String? chatSummary,
     String? projectSummary,
-    bool deepThinkingEnabled = false,
+    bool? deepThinkingEnabled = false,
     String? defaultModel,
   }) =>
       (super.noSuchMethod(
@@ -297,6 +297,26 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       ) as _i6.Future<void>);
 
   @override
+  _i6.Future<void> updateMessageContent({
+    required String? chatId,
+    required String? messageId,
+    required String? newContent,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateMessageContent,
+          [],
+          {
+            #chatId: chatId,
+            #messageId: messageId,
+            #newContent: newContent,
+          },
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
   _i6.Future<String> generateTitle(String? firstMessage) => (super.noSuchMethod(
         Invocation.method(
           #generateTitle,
@@ -375,7 +395,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
     required String? userMessage,
     String? chatSummary,
     String? projectSummary,
-    bool deepThinkingEnabled = false,
+    bool? deepThinkingEnabled = false,
     String? defaultModel,
   }) =>
       (super.noSuchMethod(

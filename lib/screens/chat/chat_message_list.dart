@@ -109,7 +109,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
               required isSentByMe,
               groupStatus,
             }) {
-              final isStreamingMessage = message.id == widget.streamingPlaceholderId;
+              final isStreamingMessage =
+                  message.id == widget.streamingPlaceholderId;
 
               // 如果是流式消息但不在 streaming 状态，说明已经结束，不应该显示
               if (isStreamingMessage && !widget.isStreaming) {
@@ -148,8 +149,10 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       ? theme.colorScheme.primary.withValues(alpha: 0.5)
                       : theme.colorScheme.primary.withValues(alpha: 0.3);
                   final blockquoteBackground = isDark
-                      ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.5)
-                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
+                      ? theme.colorScheme.surfaceContainer
+                          .withValues(alpha: 0.5)
+                      : theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5);
 
                   final markdownStyle =
                       MarkdownStyleSheet.fromTheme(theme).copyWith(
@@ -358,21 +361,30 @@ class _AssistantMessageActions extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        ttsProvider.isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                        ttsProvider.isSpeaking
+                            ? Icons.stop_circle_outlined
+                            : Icons.volume_up_outlined,
                         size: 14,
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 2),
                       Text(
                         ttsProvider.isSpeaking ? '停止' : '朗读',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.5),
                         ),
                       ),
                     ],
@@ -392,21 +404,28 @@ class _AssistantMessageActions extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.copy_outlined,
                         size: 14,
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 2),
                       Text(
                         '复制',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.5),
                         ),
                       ),
                     ],

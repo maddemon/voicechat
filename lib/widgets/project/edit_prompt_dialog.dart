@@ -66,7 +66,10 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
         OutlinedButton(
           onPressed: _isPolishing ? null : _polishPrompt,
           child: _isPolishing
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('AI 润色'),
         ),
         TextButton(
@@ -76,9 +79,9 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
         FilledButton(
           onPressed: () async {
             await context.read<ProjectProvider>().updateProject(
-              id: widget.project.id,
-              systemPrompt: _controller.text.trim(),
-            );
+                  id: widget.project.id,
+                  systemPrompt: _controller.text.trim(),
+                );
             if (context.mounted) Navigator.pop(context);
           },
           child: const Text('保存'),

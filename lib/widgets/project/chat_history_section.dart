@@ -18,9 +18,10 @@ class ChatHistorySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 24),
-        Text('对话记录', style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-        )),
+        Text('对话记录',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            )),
         const SizedBox(height: 8),
         if (chats.isEmpty)
           Padding(
@@ -35,7 +36,8 @@ class ChatHistorySection extends StatelessWidget {
         else
           ...chats.map((chat) => ListTile(
                 leading: const Icon(Icons.chat),
-                title: Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(chat.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
                   formatRelativeTime(chat.updatedAt),
                   style: TextStyle(

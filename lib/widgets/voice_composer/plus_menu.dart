@@ -23,9 +23,9 @@ class PlusMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settingsProvider = context.read<SettingsProvider>();
-    final hasSearchConfig = settingsProvider.settings.searchEngine ==
-            SearchEngine.duckduckgo ||
-        settingsProvider.settings.searchApiKey.isNotEmpty;
+    final hasSearchConfig =
+        settingsProvider.settings.searchEngine == SearchEngine.duckduckgo ||
+            settingsProvider.settings.searchApiKey.isNotEmpty;
 
     return SafeArea(
       child: Column(

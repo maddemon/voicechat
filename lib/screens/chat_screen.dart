@@ -53,7 +53,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     // 从设置中加载深度思考状态
     final settingsProvider = context.read<SettingsProvider>();
     deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
-    dev.log('[ChatScreen] initState - model: ${settingsProvider.settings.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+    dev.log(
+        '[ChatScreen] initState - model: ${settingsProvider.settings.model}, deepThinking: $deepThinkingEnabled',
+        name: 'Debug');
     initStreamListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chatProvider = context.read<ChatProvider>();
@@ -67,9 +69,10 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
   @override
   VoidCallback get onLoadCurrentMessages => loadCurrentMessages;
-  
+
   @override
-  Function(ChatProvider) get onSpeakLastAssistantMessage => _speakLastAssistantMessage;
+  Function(ChatProvider) get onSpeakLastAssistantMessage =>
+      _speakLastAssistantMessage;
 
   void loadCurrentMessages() {
     final chatProvider = context.read<ChatProvider>();
@@ -77,8 +80,11 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     // 如果正在 streaming，排除最后一条 assistant 消息（正在生成的）
     // 流式内容由 textMessageBuilder 直接通过 ChatProvider 获取并显示
     List<domain.ChatMessage> messagesToShow;
-    if (isStreaming && chatProvider.messages.isNotEmpty && chatProvider.messages.last.role == domain.MessageRole.assistant) {
-      messagesToShow = chatProvider.messages.take(chatProvider.messages.length - 1).toList();
+    if (isStreaming &&
+        chatProvider.messages.isNotEmpty &&
+        chatProvider.messages.last.role == domain.MessageRole.assistant) {
+      messagesToShow =
+          chatProvider.messages.take(chatProvider.messages.length - 1).toList();
     } else {
       messagesToShow = chatProvider.messages;
     }
@@ -92,7 +98,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   TextMessage toChatUiMessage(domain.ChatMessage msg) {
     return TextMessage(
       id: msg.id,
-      authorId: msg.role == domain.MessageRole.user ? _currentUser.id : _agent.id,
+      authorId:
+          msg.role == domain.MessageRole.user ? _currentUser.id : _agent.id,
       createdAt: msg.timestamp.toUtc(),
       text: msg.content,
     );
@@ -128,7 +135,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     chatProvider.updateApiKey(settingsProvider.apiKey);
 
     if (chatProvider.currentChat == null) {
-      await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
+      await chatProvider.createChat(
+          projectId: projectProvider.currentProject?.id);
     }
 
     textController.clear();
@@ -138,7 +146,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     try {
       final deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
       final model = settingsProvider.settings.model;
-      dev.log('[ChatScreen] Sending message with model: $model, deepThinking: $deepThinkingEnabled', name: 'Debug');
+      dev.log(
+          '[ChatScreen] Sending message with model: $model, deepThinking: $deepThinkingEnabled',
+          name: 'Debug');
       await chatProvider.sendMessage(
         project: projectProvider.currentProject,
         content: text.trim(),
@@ -175,7 +185,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     chatProvider.updateApiKey(settingsProvider.apiKey);
 
     if (chatProvider.currentChat == null) {
-      await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
+      await chatProvider.createChat(
+          projectId: projectProvider.currentProject?.id);
     }
 
     final pendingId = 'pending_voice_${DateTime.now().millisecondsSinceEpoch}';
@@ -269,7 +280,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
 
     // 没有空聊天才创建新的
-    await chatProvider.createChat(projectId: projectProvider.currentProject?.id);
+    await chatProvider.createChat(
+        projectId: projectProvider.currentProject?.id);
     chatController.setMessages([]);
   }
 
@@ -297,7 +309,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       createdAt: DateTime.now().toUtc(),
       text: content, // 使用实际内容,触发 Chat widget 重建
     );
-    
+
     if (existingIndex >= 0) {
       // 已存在:更新占位消息,触发 Chat widget 重建
       chatController.updateMessage(
@@ -314,17 +326,16 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   /// 流式完成后移除占位消息
   @override
   void removeStreamingPlaceholder() {
-    final existing = chatController.messages
-        .whereType<TextMessage>()
-        .firstWhere(
-          (m) => m.id == streamingPlaceholderId,
-          orElse: () => TextMessage(
-            id: '',
-            authorId: '',
-            createdAt: DateTime.now().toUtc(),
-            text: '',
-          ),
-        );
+    final existing =
+        chatController.messages.whereType<TextMessage>().firstWhere(
+              (m) => m.id == streamingPlaceholderId,
+              orElse: () => TextMessage(
+                id: '',
+                authorId: '',
+                createdAt: DateTime.now().toUtc(),
+                text: '',
+              ),
+            );
     if (existing.id.isNotEmpty) {
       chatController.removeMessage(existing);
       dev.log('[ChatScreen] Removed streaming placeholder', name: 'Debug');
@@ -357,52 +368,52 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
           onStop: () => context.read<ChatProvider>().cancelStreaming(),
           onNewChat: _handleNewChat,
         ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ChatMessageList(
-              chatController: chatController,
-              scrollController: scrollController,
-              currentUser: _currentUser,
-              agent: _agent,
-              isStreaming: isStreaming,
-              streamingPlaceholderId: streamingPlaceholderId,
-              onNewChat: _handleNewChat,
-              onLoadCurrentMessages: loadCurrentMessages,
+        body: Column(
+          children: [
+            Expanded(
+              child: ChatMessageList(
+                chatController: chatController,
+                scrollController: scrollController,
+                currentUser: _currentUser,
+                agent: _agent,
+                isStreaming: isStreaming,
+                streamingPlaceholderId: streamingPlaceholderId,
+                onNewChat: _handleNewChat,
+                onLoadCurrentMessages: loadCurrentMessages,
+              ),
             ),
-          ),
-          ChatComposer(
-            textController: textController,
-            focusNode: focusNode,
-            isStreaming: isStreaming,
-            composorKey: composerKey,
-            onMaximizeChanged: (maximized) {
-              setState(() {
-                isComposerMaximized = maximized;
-              });
-            },
-            onSend: (text) async => sendMessage(text),
-            onStop: () => context.read<ChatProvider>().cancelStreaming(),
-            onVoiceStart: () async {
-              context.read<TtsProvider>().stop();
-              context.read<RecordingProvider>().startRecording();
-            },
-            onVoiceEnd: () async {
-              await _handleVoiceSend();
-            },
-            deepThinkingEnabled: deepThinkingEnabled,
-            onDeepThinkingChanged: (value) async {
-              final settingsProvider = context.read<SettingsProvider>();
-              await settingsProvider.updateDeepThinkingEnabled(value);
-              if (mounted) {
+            ChatComposer(
+              textController: textController,
+              focusNode: focusNode,
+              isStreaming: isStreaming,
+              composorKey: composerKey,
+              onMaximizeChanged: (maximized) {
                 setState(() {
-                  deepThinkingEnabled = value;
+                  isComposerMaximized = maximized;
                 });
-              }
-            },
-          ),
-        ],
-      ),
+              },
+              onSend: (text) async => sendMessage(text),
+              onStop: () => context.read<ChatProvider>().cancelStreaming(),
+              onVoiceStart: () async {
+                context.read<TtsProvider>().stop();
+                context.read<RecordingProvider>().startRecording();
+              },
+              onVoiceEnd: () async {
+                await _handleVoiceSend();
+              },
+              deepThinkingEnabled: deepThinkingEnabled,
+              onDeepThinkingChanged: (value) async {
+                final settingsProvider = context.read<SettingsProvider>();
+                await settingsProvider.updateDeepThinkingEnabled(value);
+                if (mounted) {
+                  setState(() {
+                    deepThinkingEnabled = value;
+                  });
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -20,10 +20,12 @@ class ChatBubble extends StatelessWidget {
         bottom: 4.0,
       ),
       child: Column(
-        crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
             decoration: BoxDecoration(
               color: isUser
                   ? Theme.of(context).colorScheme.primary
@@ -52,8 +54,14 @@ class ChatBubble extends StatelessWidget {
                   timeFormat.format(message.timestamp),
                   style: TextStyle(
                     color: isUser
-                        ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7)
-                        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ? Theme.of(context)
+                            .colorScheme
+                            .onPrimary
+                            .withValues(alpha: 0.7)
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.5),
                     fontSize: 11.0,
                   ),
                 ),
@@ -74,7 +82,8 @@ class StreamingBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 16.0, right: 64.0, top: 4.0, bottom: 4.0),
+      padding:
+          const EdgeInsets.only(left: 16.0, right: 64.0, top: 4.0, bottom: 4.0),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
         decoration: BoxDecoration(

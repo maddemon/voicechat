@@ -24,19 +24,19 @@ class ChatRepository {
     AsrService? asrService,
     required ChatDao chatDao,
     required MessageDao messageDao,
-  })  : _asrService = asrService ?? AsrService() {
+  }) : _asrService = asrService ?? AsrService() {
     final searchService = SearchService();
-    
+
     _crudMixin = ChatCrudMixin(
       chatDao: chatDao,
       messageDao: messageDao,
     );
-    
+
     _streamMixin = ChatStreamMixin(
       apiKey: apiKey,
       searchService: searchService,
     );
-    
+
     _summaryMixin = ChatSummaryMixin(
       llmService: apiKey.isNotEmpty ? LlmService(apiKey: apiKey) : null,
       chatDao: chatDao,
@@ -162,6 +162,18 @@ class ChatRepository {
 
   Future<void> deleteChat(String chatId) async {
     await _crudMixin.deleteChat(chatId);
+  }
+
+  Future<void> updateMessageContent({
+    required String chatId,
+    required String messageId,
+    required String newContent,
+  }) async {
+    await _crudMixin.updateMessageContent(
+      chatId: chatId,
+      messageId: messageId,
+      newContent: newContent,
+    );
   }
 
   Future<String> generateTitle(String firstMessage) async {

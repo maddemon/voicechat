@@ -14,8 +14,7 @@ class Projects extends Table {
 
   RealColumn get temperature => real()();
 
-  TextColumn get documentsJson =>
-      text().named('documents_json').nullable()();
+  TextColumn get documentsJson => text().named('documents_json').nullable()();
 
   DateTimeColumn get updatedAt => dateTime().named('updated_at')();
 
@@ -59,4 +58,28 @@ class Messages extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('FilterRuleRow')
+class FilterRules extends Table {
+  TextColumn get ruleId => text().named('rule_id')();
+
+  TextColumn get pattern => text()();
+
+  TextColumn get category => textEnum<FilterRuleCategory>()();
+
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  DateTimeColumn get updatedAt => dateTime().named('updated_at')();
+
+  @override
+  Set<Column> get primaryKey => {ruleId};
+}
+
+enum FilterRuleCategory {
+  fillerWord,
+  physiological,
+  repetition,
 }

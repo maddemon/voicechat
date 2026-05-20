@@ -97,7 +97,8 @@ class AsrService {
               // 错误
               if (!completer.isCompleted) {
                 completer.completeError(
-                  Exception('ASR 识别失败: ${parsed.message} (code: ${parsed.code})'),
+                  Exception(
+                      'ASR 识别失败: ${parsed.message} (code: ${parsed.code})'),
                 );
               }
             }
@@ -176,8 +177,18 @@ class AsrService {
   String _formatRfc1123(DateTime dateTime) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
 
     final weekday = weekdays[dateTime.weekday - 1];

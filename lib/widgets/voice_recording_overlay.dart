@@ -48,15 +48,16 @@ class VoiceRecordingOverlay extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: List.generate(barCount, (index) {
           final jitter = (index % 2 == 0) ? 1.0 : 0.65;
-          final height = (6.0 + (normalizedAmplitude * 50.0 * jitter)).clamp(6.0, 56.0);
+          final height =
+              (6.0 + (normalizedAmplitude * 50.0 * jitter)).clamp(6.0, 56.0);
           return AnimatedContainer(
             duration: const Duration(milliseconds: 80),
             width: 5,
             height: height,
             margin: const EdgeInsets.symmetric(horizontal: 2.5),
             decoration: BoxDecoration(
-              color: waveColor.withValues(
-                  alpha: 0.4 + normalizedAmplitude * 0.6),
+              color:
+                  waveColor.withValues(alpha: 0.4 + normalizedAmplitude * 0.6),
               borderRadius: BorderRadius.circular(2.5),
             ),
           );

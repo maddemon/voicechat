@@ -4,13 +4,18 @@ import 'package:flutter/foundation.dart';
 
 import '../services/sherpa_onnx_vad_asr_service.dart';
 import '../services/sherpa_onnx_model_manager.dart';
+import '../services/nonsense_filter_service.dart';
+import '../services/barge_in_detection_service.dart';
+import '../services/input_content_merger.dart';
 import '../domain/models/project.dart';
 import '../domain/models/chat.dart';
+import '../domain/models/sound_alert_type.dart';
 import '../utils/tts_text_filter.dart';
 import 'chat_provider.dart' show ChatProvider, ChatState;
 import 'settings_provider.dart';
 import 'tts_provider.dart';
 import 'voice_chat_service_provider.dart';
+import 'sound_alert_provider.dart';
 
 enum ConversationMode {
   idle,
@@ -23,6 +28,9 @@ enum ConversationMode {
 class VoiceChatOrchestrator extends ChangeNotifier {
   final SherpaOnnxVadAsrService _vadAsrService = SherpaOnnxVadAsrService();
   final SherpaOnnxModelManager _modelManager = SherpaOnnxModelManager();
+  final NonsenseFilterService _nonsenseFilter = NonsenseFilterService();
+  final BargeInDetectionService _bargeInDetection = BargeInDetectionService();
+  final InputContentMerger _inputMerger = InputContentMerger();
 
   SherpaOnnxVadAsrService get vadAsrService => _vadAsrService;
 
@@ -30,11 +38,13 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   TtsProvider? _ttsProvider;
   VoiceChatServiceProvider? _serviceProvider;
   SettingsProvider? _settingsProvider;
+  SoundAlertProvider? _soundAlertProvider;
 
   ConversationMode _mode = ConversationMode.idle;
   String _statusText = '';
   String _partialAsrText = '';
   bool _isBargeIn = false;
+  bool _isManualRecording = false;
   bool _modelsReady = false;
   bool _isDownloading = false;
   double _downloadProgress = 0;
@@ -46,12 +56,14 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
   StreamSubscription? _llmSubscription;
+  StreamSubscription? _bargeInConfirmationSubscription;
 
   ConversationMode get mode => _mode;
   String get statusText => _statusText;
   String get partialAsrText => _partialAsrText;
   bool get isBargeIn => _isBargeIn;
   bool get isInConversation => _mode != ConversationMode.idle;
+  bool get isManualRecording => _isManualRecording;
   bool get isBound => _chatProvider != null;
   bool get modelsReady => _modelsReady;
   bool get isDownloading => _isDownloading;
@@ -63,11 +75,13 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     required TtsProvider ttsProvider,
     required VoiceChatServiceProvider serviceProvider,
     required SettingsProvider settingsProvider,
+    SoundAlertProvider? soundAlertProvider,
   }) {
     _chatProvider = chatProvider;
     _ttsProvider = ttsProvider;
     _serviceProvider = serviceProvider;
     _settingsProvider = settingsProvider;
+    _soundAlertProvider = soundAlertProvider;
 
     _serviceProvider!.onConversationModeEnter = () {
       debugPrint('[Orchestrator] 蓝牙按键: 进入对话模式');
@@ -129,9 +143,11 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
     if (!_vadAsrService.isInitialized) {
       debugPrint('[Orchestrator] 初始化 VAD+ASR...');
-      final silenceDuration = _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
+      final silenceDuration =
+          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
       debugPrint('[Orchestrator] VAD初始化: minSilenceDuration=$silenceDuration');
-      final ok = await _vadAsrService.initialize(minSilenceDuration: silenceDuration);
+      final ok =
+          await _vadAsrService.initialize(minSilenceDuration: silenceDuration);
       if (!ok) {
         debugPrint('[Orchestrator] VAD+ASR 初始化失败');
         _statusText = 'VAD+ASR 初始化失败';
@@ -139,10 +155,13 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         return;
       }
     } else {
-      final silenceDuration = _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
+      final silenceDuration =
+          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
       if (_vadAsrService.currentMinSilenceDuration != silenceDuration) {
-        debugPrint('[Orchestrator] VAD设置变更，重建实例: minSilenceDuration ${_vadAsrService.currentMinSilenceDuration}→$silenceDuration');
-        final ok = await _vadAsrService.forceReinitialize(minSilenceDuration: silenceDuration);
+        debugPrint(
+            '[Orchestrator] VAD设置变更，重建实例: minSilenceDuration ${_vadAsrService.currentMinSilenceDuration}→$silenceDuration');
+        final ok = await _vadAsrService.forceReinitialize(
+            minSilenceDuration: silenceDuration);
         if (!ok) {
           debugPrint('[Orchestrator] VAD重建失败');
           _statusText = 'VAD重建失败';
@@ -183,6 +202,38 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     } else {
       await exitConversationMode();
     }
+  }
+
+  Future<bool> startManualRecording() async {
+    if (_isManualRecording) return true;
+
+    if (_vadAsrService.isListening) {
+      try {
+        await _vadAsrService.stopListening();
+        _cancelVadSubscriptions();
+      } catch (e) {
+        debugPrint('[Orchestrator] VDA暂停失败: $e');
+        return false;
+      }
+    }
+
+    _isManualRecording = true;
+    _mode = ConversationMode.recording;
+    _statusText = '手动录音中...';
+    _partialAsrText = '';
+    notifyListeners();
+    debugPrint('[Orchestrator] 手动录音开始，VDA已暂停');
+    return true;
+  }
+
+  Future<void> stopManualRecording() async {
+    if (!_isManualRecording) return;
+    _isManualRecording = false;
+    debugPrint('[Orchestrator] 手动录音结束，恢复VDA');
+    _mode = ConversationMode.listening;
+    _statusText = '对话模式：监听中...';
+    notifyListeners();
+    await _startVadListening();
   }
 
   Future<void> _startVadListening() async {
@@ -231,6 +282,33 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   void _handleBargeIn() {
     _isBargeIn = true;
+    _statusText = '对话模式：确认打断中...';
+    notifyListeners();
+
+    _bargeInConfirmationSubscription?.cancel();
+    _bargeInConfirmationSubscription =
+        _bargeInDetection.confirmationStream.listen((confirmed) {
+      _bargeInConfirmationSubscription?.cancel();
+      _bargeInConfirmationSubscription = null;
+
+      if (confirmed) {
+        debugPrint('[Orchestrator] 打断二次确认通过，执行打断');
+        _executeBargeIn();
+      } else {
+        debugPrint('[Orchestrator] 打断二次确认失败(噪音)，继续TTS播报');
+        _isBargeIn = false;
+        _statusText = '对话模式：AI 回复中...';
+        notifyListeners();
+      }
+    });
+  }
+
+  void _executeBargeIn() {
+    final currentAsrText = _partialAsrText.trim();
+    if (currentAsrText.isNotEmpty) {
+      _inputMerger.setPending(currentAsrText);
+    }
+
     _mode = ConversationMode.recording;
     _statusText = '对话模式：打断，新录音中...';
     _partialAsrText = '';
@@ -244,9 +322,33 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   void _onAsrResult(String asrText) {
     debugPrint('[Orchestrator] ASR 结果: "$asrText"');
+
+    final filterResult = _nonsenseFilter.filter(asrText);
+    if (!filterResult.isValid) {
+      debugPrint(
+          '[Orchestrator] 无语义文本，丢弃: "$asrText" (匹配规则: ${filterResult.matchedRules})');
+      _mode = ConversationMode.listening;
+      _statusText = '对话模式：监听中...';
+      _partialAsrText = '';
+      notifyListeners();
+      _startVadListening();
+      return;
+    }
+
+    String textToSend = filterResult.filteredText;
+    if (_inputMerger.hasPending) {
+      final previous = _inputMerger.pendingInputText;
+      textToSend = _inputMerger.merge(previous, filterResult.filteredText);
+      _inputMerger.clearPending();
+      debugPrint(
+          '[Orchestrator] 内容合并: previous="$previous", current="${filterResult.filteredText}", merged="$textToSend"');
+
+      _chatProvider?.updateLastUserMessage(textToSend);
+    }
+
     _partialAsrText = '';
     notifyListeners();
-    _processWithLlm(asrText);
+    _processWithLlm(textToSend);
   }
 
   Future<void> _processWithLlm(String userText) async {
@@ -286,6 +388,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         content: userText,
       );
 
+      _soundAlertProvider?.onSoundTrigger(SoundAlertType.sendSuccess);
+
       await chatProvider.loadMessages();
 
       final isFirstMessage = chatProvider.messages.length <= 1;
@@ -313,6 +417,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       _llmSubscription = stream.listen(
         (token) {
           if (_mode == ConversationMode.idle) return;
+          if (chatProvider.currentStreamingContent.isEmpty &&
+              chatProvider.currentStreamingReasoning.isEmpty) {
+            _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmStart);
+          }
           chatProvider.processToken(token);
           chatProvider.startTypingAnimation();
         },
@@ -322,6 +430,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
               chatProvider.reasoningBuffer.isNotEmpty) {
             chatProvider.flushBuffers();
           }
+          _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmComplete);
           _onLlmStreamComplete();
         },
         onError: (e) {
@@ -349,7 +458,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     final contentForTts = chatProvider?.currentStreamingContent ?? '';
     final reasoning = chatProvider?.currentStreamingReasoning ?? '';
 
-    if (chatProvider != null && (contentForTts.isNotEmpty || reasoning.isNotEmpty)) {
+    if (chatProvider != null &&
+        (contentForTts.isNotEmpty || reasoning.isNotEmpty)) {
       final chat = chatProvider.currentChat;
       if (chat != null) {
         final fullContent = reasoning.isNotEmpty
@@ -462,6 +572,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _cancelVadSubscriptions();
     _llmSubscription?.cancel();
     _llmSubscription = null;
+    _bargeInConfirmationSubscription?.cancel();
+    _bargeInConfirmationSubscription = null;
   }
 
   @override

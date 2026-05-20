@@ -16,10 +16,11 @@ class SearchService {
     SearchEngine engine = SearchEngine.duckduckgo,
     String apiKey = '',
     String apiUser = '',
-  })  : _dio = dio ?? Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 15),
-        )),
+  })  : _dio = dio ??
+            Dio(BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 15),
+            )),
         _engine = engine,
         _apiKey = apiKey,
         _apiUser = apiUser;
@@ -144,15 +145,20 @@ class SearchService {
     final values = webPages['value'] as List?;
     if (values == null) return [];
 
-    return values.asMap().entries.map((entry) {
-      final item = entry.value as Map<String, dynamic>;
-      return SearchResult(
-        title: item['name'] as String? ?? '',
-        link: item['url'] as String? ?? '',
-        snippet: item['snippet'] as String? ?? '',
-        position: entry.key + 1,
-      );
-    }).where((r) => r.title.isNotEmpty && r.link.isNotEmpty).toList();
+    return values
+        .asMap()
+        .entries
+        .map((entry) {
+          final item = entry.value as Map<String, dynamic>;
+          return SearchResult(
+            title: item['name'] as String? ?? '',
+            link: item['url'] as String? ?? '',
+            snippet: item['snippet'] as String? ?? '',
+            position: entry.key + 1,
+          );
+        })
+        .where((r) => r.title.isNotEmpty && r.link.isNotEmpty)
+        .toList();
   }
 
   Future<List<SearchResult>> _searchYandex(
@@ -182,12 +188,8 @@ class SearchService {
           if (list.length >= limit) break;
           pos++;
 
-          final url = document
-                  .findElements('url')
-                  .firstOrNull
-                  ?.innerText
-                  .trim() ??
-              '';
+          final url =
+              document.findElements('url').firstOrNull?.innerText.trim() ?? '';
 
           String extractText(String tag) {
             final elements = document.findElements(tag);

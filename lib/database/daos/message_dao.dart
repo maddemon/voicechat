@@ -25,7 +25,9 @@ class MessageDao {
             role: row.role,
             content: row.content,
             timestamp: row.timestamp,
-            audioPath: row.audioPath != null ? Value(row.audioPath) : const Value.absent(),
+            audioPath: row.audioPath != null
+                ? Value(row.audioPath)
+                : const Value.absent(),
           ),
         );
 
@@ -39,7 +41,10 @@ class MessageDao {
   }) async {
     final rows = await (_db.select(_db.messages)
           ..where((t) => t.chatId.equals(chatId))
-          ..orderBy([(t) => OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)])
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)
+          ])
           ..limit(limit, offset: offset))
         .get();
 
@@ -49,7 +54,10 @@ class MessageDao {
   Future<List<ChatMessage>> getLastN(String chatId, int n) async {
     final rows = await (_db.select(_db.messages)
           ..where((t) => t.chatId.equals(chatId))
-          ..orderBy([(t) => OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)])
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)
+          ])
           ..limit(n))
         .get();
 
@@ -57,7 +65,13 @@ class MessageDao {
   }
 
   Future<void> deleteByChatId(String chatId) async {
-    await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chatId))).go();
+    await (_db.delete(_db.messages)..where((t) => t.chatId.equals(chatId)))
+        .go();
+  }
+
+  Future<void> updateContent(String messageId, String newContent) async {
+    await (_db.update(_db.messages)..where((t) => t.id.equals(messageId)))
+        .write(MessagesCompanion(content: Value(newContent)));
   }
 
   ChatMessage _toDomain(MessageRow row) {
@@ -75,11 +89,14 @@ class MessageDao {
   }
 
   String _extractReasoning(String text) {
-    final match = RegExp(r'<think>(.*?)</think>', dotAll: true).firstMatch(text);
+    final match =
+        RegExp(r'<think>(.*?)</think>', dotAll: true).firstMatch(text);
     return match?.group(1)?.trim() ?? '';
   }
 
   String _extractContent(String text) {
-    return text.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '').trim();
+    return text
+        .replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '')
+        .trim();
   }
 }

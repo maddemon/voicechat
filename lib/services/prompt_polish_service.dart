@@ -7,11 +7,12 @@ class PromptPolishService {
 
   PromptPolishService({required String apiKey, Dio? dio})
       : _apiKey = apiKey,
-        _dio = dio ?? Dio(BaseOptions(
-          baseUrl: AppConfig.deepseekBaseUrl,
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(seconds: 60),
-        ));
+        _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: AppConfig.deepseekBaseUrl,
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 60),
+            ));
 
   Future<String> polish(String prompt) async {
     if (_apiKey.isEmpty) {
@@ -29,12 +30,10 @@ class PromptPolishService {
         'messages': [
           {
             'role': 'system',
-            'content': '你是一个专业的提示词优化专家。请优化用户提供的 System Prompt，使其更清晰、结构化且专业。直接返回优化后的内容，不要包含任何解释或额外的对话。'
+            'content':
+                '你是一个专业的提示词优化专家。请优化用户提供的 System Prompt，使其更清晰、结构化且专业。直接返回优化后的内容，不要包含任何解释或额外的对话。'
           },
-          {
-            'role': 'user',
-            'content': prompt
-          }
+          {'role': 'user', 'content': prompt}
         ],
         'stream': false,
         'temperature': 0.7,

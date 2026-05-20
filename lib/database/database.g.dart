@@ -1175,18 +1175,373 @@ class ChatsCompanion extends UpdateCompanion<ChatRow> {
   }
 }
 
+class $FilterRulesTable extends FilterRules
+    with TableInfo<$FilterRulesTable, FilterRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FilterRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ruleIdMeta = const VerificationMeta('ruleId');
+  @override
+  late final GeneratedColumn<String> ruleId = GeneratedColumn<String>(
+      'rule_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _patternMeta =
+      const VerificationMeta('pattern');
+  @override
+  late final GeneratedColumn<String> pattern = GeneratedColumn<String>(
+      'pattern', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<FilterRuleCategory, String>
+      category = GeneratedColumn<String>('category', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<FilterRuleCategory>(
+              $FilterRulesTable.$convertercategory);
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [ruleId, pattern, category, enabled, createdAt, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'filter_rules';
+  @override
+  VerificationContext validateIntegrity(Insertable<FilterRuleRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('rule_id')) {
+      context.handle(_ruleIdMeta,
+          ruleId.isAcceptableOrUnknown(data['rule_id']!, _ruleIdMeta));
+    } else if (isInserting) {
+      context.missing(_ruleIdMeta);
+    }
+    if (data.containsKey('pattern')) {
+      context.handle(_patternMeta,
+          pattern.isAcceptableOrUnknown(data['pattern']!, _patternMeta));
+    } else if (isInserting) {
+      context.missing(_patternMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ruleId};
+  @override
+  FilterRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FilterRuleRow(
+      ruleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}rule_id'])!,
+      pattern: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pattern'])!,
+      category: $FilterRulesTable.$convertercategory.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category'])!),
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $FilterRulesTable createAlias(String alias) {
+    return $FilterRulesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<FilterRuleCategory, String, String>
+      $convertercategory =
+      const EnumNameConverter<FilterRuleCategory>(FilterRuleCategory.values);
+}
+
+class FilterRuleRow extends DataClass implements Insertable<FilterRuleRow> {
+  final String ruleId;
+  final String pattern;
+  final FilterRuleCategory category;
+  final bool enabled;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const FilterRuleRow(
+      {required this.ruleId,
+      required this.pattern,
+      required this.category,
+      required this.enabled,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['rule_id'] = Variable<String>(ruleId);
+    map['pattern'] = Variable<String>(pattern);
+    {
+      map['category'] = Variable<String>(
+          $FilterRulesTable.$convertercategory.toSql(category));
+    }
+    map['enabled'] = Variable<bool>(enabled);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  FilterRulesCompanion toCompanion(bool nullToAbsent) {
+    return FilterRulesCompanion(
+      ruleId: Value(ruleId),
+      pattern: Value(pattern),
+      category: Value(category),
+      enabled: Value(enabled),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory FilterRuleRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FilterRuleRow(
+      ruleId: serializer.fromJson<String>(json['ruleId']),
+      pattern: serializer.fromJson<String>(json['pattern']),
+      category: $FilterRulesTable.$convertercategory
+          .fromJson(serializer.fromJson<String>(json['category'])),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ruleId': serializer.toJson<String>(ruleId),
+      'pattern': serializer.toJson<String>(pattern),
+      'category': serializer.toJson<String>(
+          $FilterRulesTable.$convertercategory.toJson(category)),
+      'enabled': serializer.toJson<bool>(enabled),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  FilterRuleRow copyWith(
+          {String? ruleId,
+          String? pattern,
+          FilterRuleCategory? category,
+          bool? enabled,
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      FilterRuleRow(
+        ruleId: ruleId ?? this.ruleId,
+        pattern: pattern ?? this.pattern,
+        category: category ?? this.category,
+        enabled: enabled ?? this.enabled,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  FilterRuleRow copyWithCompanion(FilterRulesCompanion data) {
+    return FilterRuleRow(
+      ruleId: data.ruleId.present ? data.ruleId.value : this.ruleId,
+      pattern: data.pattern.present ? data.pattern.value : this.pattern,
+      category: data.category.present ? data.category.value : this.category,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FilterRuleRow(')
+          ..write('ruleId: $ruleId, ')
+          ..write('pattern: $pattern, ')
+          ..write('category: $category, ')
+          ..write('enabled: $enabled, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(ruleId, pattern, category, enabled, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FilterRuleRow &&
+          other.ruleId == this.ruleId &&
+          other.pattern == this.pattern &&
+          other.category == this.category &&
+          other.enabled == this.enabled &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class FilterRulesCompanion extends UpdateCompanion<FilterRuleRow> {
+  final Value<String> ruleId;
+  final Value<String> pattern;
+  final Value<FilterRuleCategory> category;
+  final Value<bool> enabled;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const FilterRulesCompanion({
+    this.ruleId = const Value.absent(),
+    this.pattern = const Value.absent(),
+    this.category = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FilterRulesCompanion.insert({
+    required String ruleId,
+    required String pattern,
+    required FilterRuleCategory category,
+    this.enabled = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : ruleId = Value(ruleId),
+        pattern = Value(pattern),
+        category = Value(category),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<FilterRuleRow> custom({
+    Expression<String>? ruleId,
+    Expression<String>? pattern,
+    Expression<String>? category,
+    Expression<bool>? enabled,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ruleId != null) 'rule_id': ruleId,
+      if (pattern != null) 'pattern': pattern,
+      if (category != null) 'category': category,
+      if (enabled != null) 'enabled': enabled,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FilterRulesCompanion copyWith(
+      {Value<String>? ruleId,
+      Value<String>? pattern,
+      Value<FilterRuleCategory>? category,
+      Value<bool>? enabled,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return FilterRulesCompanion(
+      ruleId: ruleId ?? this.ruleId,
+      pattern: pattern ?? this.pattern,
+      category: category ?? this.category,
+      enabled: enabled ?? this.enabled,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ruleId.present) {
+      map['rule_id'] = Variable<String>(ruleId.value);
+    }
+    if (pattern.present) {
+      map['pattern'] = Variable<String>(pattern.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(
+          $FilterRulesTable.$convertercategory.toSql(category.value));
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FilterRulesCompanion(')
+          ..write('ruleId: $ruleId, ')
+          ..write('pattern: $pattern, ')
+          ..write('category: $category, ')
+          ..write('enabled: $enabled, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final $MessagesTable messages = $MessagesTable(this);
   late final $ChatsTable chats = $ChatsTable(this);
+  late final $FilterRulesTable filterRules = $FilterRulesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [projects, messages, chats];
+      [projects, messages, chats, filterRules];
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
@@ -1775,6 +2130,196 @@ typedef $$ChatsTableProcessedTableManager = ProcessedTableManager<
     (ChatRow, BaseReferences<_$AppDatabase, $ChatsTable, ChatRow>),
     ChatRow,
     PrefetchHooks Function()>;
+typedef $$FilterRulesTableCreateCompanionBuilder = FilterRulesCompanion
+    Function({
+  required String ruleId,
+  required String pattern,
+  required FilterRuleCategory category,
+  Value<bool> enabled,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$FilterRulesTableUpdateCompanionBuilder = FilterRulesCompanion
+    Function({
+  Value<String> ruleId,
+  Value<String> pattern,
+  Value<FilterRuleCategory> category,
+  Value<bool> enabled,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$FilterRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $FilterRulesTable> {
+  $$FilterRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ruleId => $composableBuilder(
+      column: $table.ruleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get pattern => $composableBuilder(
+      column: $table.pattern, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<FilterRuleCategory, FilterRuleCategory, String>
+      get category => $composableBuilder(
+          column: $table.category,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$FilterRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FilterRulesTable> {
+  $$FilterRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ruleId => $composableBuilder(
+      column: $table.ruleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get pattern => $composableBuilder(
+      column: $table.pattern, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$FilterRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FilterRulesTable> {
+  $$FilterRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ruleId =>
+      $composableBuilder(column: $table.ruleId, builder: (column) => column);
+
+  GeneratedColumn<String> get pattern =>
+      $composableBuilder(column: $table.pattern, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<FilterRuleCategory, String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$FilterRulesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $FilterRulesTable,
+    FilterRuleRow,
+    $$FilterRulesTableFilterComposer,
+    $$FilterRulesTableOrderingComposer,
+    $$FilterRulesTableAnnotationComposer,
+    $$FilterRulesTableCreateCompanionBuilder,
+    $$FilterRulesTableUpdateCompanionBuilder,
+    (
+      FilterRuleRow,
+      BaseReferences<_$AppDatabase, $FilterRulesTable, FilterRuleRow>
+    ),
+    FilterRuleRow,
+    PrefetchHooks Function()> {
+  $$FilterRulesTableTableManager(_$AppDatabase db, $FilterRulesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FilterRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FilterRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FilterRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> ruleId = const Value.absent(),
+            Value<String> pattern = const Value.absent(),
+            Value<FilterRuleCategory> category = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              FilterRulesCompanion(
+            ruleId: ruleId,
+            pattern: pattern,
+            category: category,
+            enabled: enabled,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String ruleId,
+            required String pattern,
+            required FilterRuleCategory category,
+            Value<bool> enabled = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              FilterRulesCompanion.insert(
+            ruleId: ruleId,
+            pattern: pattern,
+            category: category,
+            enabled: enabled,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$FilterRulesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $FilterRulesTable,
+    FilterRuleRow,
+    $$FilterRulesTableFilterComposer,
+    $$FilterRulesTableOrderingComposer,
+    $$FilterRulesTableAnnotationComposer,
+    $$FilterRulesTableCreateCompanionBuilder,
+    $$FilterRulesTableUpdateCompanionBuilder,
+    (
+      FilterRuleRow,
+      BaseReferences<_$AppDatabase, $FilterRulesTable, FilterRuleRow>
+    ),
+    FilterRuleRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1785,4 +2330,6 @@ class $AppDatabaseManager {
       $$MessagesTableTableManager(_db, _db.messages);
   $$ChatsTableTableManager get chats =>
       $$ChatsTableTableManager(_db, _db.chats);
+  $$FilterRulesTableTableManager get filterRules =>
+      $$FilterRulesTableTableManager(_db, _db.filterRules);
 }

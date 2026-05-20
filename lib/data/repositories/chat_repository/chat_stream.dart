@@ -88,8 +88,11 @@ class ChatStreamMixin {
       projectSummary: projectSummary,
     );
     // 优先使用传入的 defaultModel（来自设置），否则使用 project.model
-    final model = defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
-    dev.log('[ChatRepository] chatStream using model: $model (defaultModel: $defaultModel, project.model: ${project.model})', name: 'Debug');
+    final model =
+        defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
+    dev.log(
+        '[ChatRepository] chatStream using model: $model (defaultModel: $defaultModel, project.model: ${project.model})',
+        name: 'Debug');
     return _llmService!.chatStream(
       messages: context,
       model: model,
@@ -167,7 +170,8 @@ class ChatStreamMixin {
     }
 
     // 优先使用传入的 defaultModel（来自设置），否则使用 project.model
-    final model = defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
+    final model =
+        defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
 
     final context = buildContext(
       project: project,
@@ -177,9 +181,7 @@ class ChatStreamMixin {
       projectSummary: projectSummary,
     );
 
-    final messages = context
-        .map((m) => Map<String, Object?>.from(m))
-        .toList();
+    final messages = context.map((m) => Map<String, Object?>.from(m)).toList();
 
     final rawResponse = await _llmService!.chatWithTools(
       messages: messages,
@@ -192,7 +194,8 @@ class ChatStreamMixin {
     final toolCalls = _llmService!.parseToolCalls(rawResponse);
 
     if (toolCalls.isEmpty) {
-      final content = rawResponse['choices']?[0]?['message']?['content'] as String? ?? '';
+      final content =
+          rawResponse['choices']?[0]?['message']?['content'] as String? ?? '';
       if (content.isNotEmpty) yield content;
       return;
     }
@@ -200,14 +203,16 @@ class ChatStreamMixin {
     messages.add({
       'role': 'assistant',
       'content': null,
-      'tool_calls': toolCalls.map((tc) => {
-        'id': tc.id,
-        'type': 'function',
-        'function': {
-          'name': tc.name,
-          'arguments': jsonEncode(tc.arguments),
-        },
-      }).toList(),
+      'tool_calls': toolCalls
+          .map((tc) => {
+                'id': tc.id,
+                'type': 'function',
+                'function': {
+                  'name': tc.name,
+                  'arguments': jsonEncode(tc.arguments),
+                },
+              })
+          .toList(),
     });
 
     for (final tc in toolCalls) {

@@ -87,7 +87,8 @@ class MarkdownSanitizer {
     var count = 0;
     for (final match in matches) {
       final preceding = text.substring(0, match.start);
-      final singleStars = RegExp(r'(?<!\*)\*(?!\*)').allMatches(preceding).length;
+      final singleStars =
+          RegExp(r'(?<!\*)\*(?!\*)').allMatches(preceding).length;
       if (singleStars % 2 == 0) {
         count++;
       }
@@ -100,7 +101,8 @@ class MarkdownSanitizer {
     var count2 = 0;
     for (final match in matches2) {
       final preceding = text.substring(0, match.start);
-      final singleUnderscores = RegExp(r'(?<!_)_(?!_)').allMatches(preceding).length;
+      final singleUnderscores =
+          RegExp(r'(?<!_)_(?!_)').allMatches(preceding).length;
       if (singleUnderscores % 2 == 0) {
         count2++;
       }

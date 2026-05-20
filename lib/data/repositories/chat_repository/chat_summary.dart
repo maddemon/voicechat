@@ -49,15 +49,15 @@ class ChatSummaryMixin {
     if (messages.isEmpty) return;
 
     final oldSummary = await getChatSummary(chatId);
-    final newMessages = messages.map((m) =>
-      '${m.role == MessageRole.user ? '用户' : 'AI'}：${m.content}'
-    ).join('\n\n');
+    final newMessages = messages
+        .map((m) => '${m.role == MessageRole.user ? '用户' : 'AI'}：${m.content}')
+        .join('\n\n');
 
     final prompt = oldSummary.isNotEmpty
         ? '以下是已有的对话摘要：\n$oldSummary\n\n'
-          '以下是新的对话内容：\n$newMessages\n\n'
-          '请结合已有摘要和新的内容，生成一份更新的对话摘要（不超过300字），'
-          '保留关键信息和结论。'
+            '以下是新的对话内容：\n$newMessages\n\n'
+            '请结合已有摘要和新的内容，生成一份更新的对话摘要（不超过300字），'
+            '保留关键信息和结论。'
         : '请总结以下对话的关键内容和结论（不超过300字）：\n\n$newMessages';
 
     final summary = await _llmService!.chatSync(
@@ -81,9 +81,12 @@ class ChatSummaryMixin {
 
     final merged = await _llmService!.chatSync(
       messages: [
-        {'role': 'system', 'content': '你是一个项目进展摘要助手。'
-            '请将以下各个对话的摘要整合为一个连贯的项目进展总结（不超过300字），'
-            '按时间顺序梳理关键进展。'},
+        {
+          'role': 'system',
+          'content': '你是一个项目进展摘要助手。'
+              '请将以下各个对话的摘要整合为一个连贯的项目进展总结（不超过300字），'
+              '按时间顺序梳理关键进展。'
+        },
         {'role': 'user', 'content': summaries},
       ],
       temperature: 0.3,

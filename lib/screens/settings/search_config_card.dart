@@ -99,7 +99,8 @@ class _SearchConfigCardState extends State<SearchConfigCard> {
               widget.searchEngine == SearchEngine.duckduckgo
                   ? '已启用 DuckDuckGo 免费搜索引擎（需翻墙）'
                   : '请配置对应搜索引擎的 API Key',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
             ),
           ],
         ),

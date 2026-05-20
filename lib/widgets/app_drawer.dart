@@ -54,7 +54,6 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
           ),
-
           Expanded(
             child: Consumer2<ChatProvider, ProjectProvider>(
               builder: (context, chatProvider, projectProvider, _) {
@@ -95,7 +94,7 @@ class AppDrawer extends StatelessWidget {
                     if (projects.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0, vertical: 8.0),
+                            horizontal: 16.0, vertical: 8.0),
                         child: Text(
                           '暂无主题',
                           style: TextStyle(
@@ -106,7 +105,8 @@ class AppDrawer extends StatelessWidget {
                       )
                     else
                       ...projects.take(maxDisplay).map((project) {
-                        final isCurrent = projectProvider.currentProject?.id == project.id;
+                        final isCurrent =
+                            projectProvider.currentProject?.id == project.id;
                         return _DrawerMenuItem(
                           icon: Icons.folder_open,
                           title: project.name,
@@ -176,7 +176,7 @@ class AppDrawer extends StatelessWidget {
                     if (chats.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0, vertical: 8.0),
+                            horizontal: 16.0, vertical: 8.0),
                         child: Text(
                           '暂无聊天记录',
                           style: TextStyle(
@@ -187,7 +187,8 @@ class AppDrawer extends StatelessWidget {
                       )
                     else ...[
                       ...chats.take(maxDisplay).map((chat) {
-                        final isCurrent = chatProvider.currentChat?.id == chat.id;
+                        final isCurrent =
+                            chatProvider.currentChat?.id == chat.id;
                         return _DrawerMenuItem(
                           icon: Icons.chat,
                           title: chat.title,
@@ -295,13 +296,15 @@ class _DrawerMenuItem extends StatelessWidget {
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
-      subtitle: subtitle != null ? Text(
-        subtitle!,
-        style: TextStyle(
-          fontSize: 12.0,
-          color: Theme.of(context).colorScheme.outline,
-        ),
-      ) : null,
+      subtitle: subtitle != null
+          ? Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 12.0,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            )
+          : null,
       trailing: trailing,
       selected: isSelected,
       onTap: onTap,

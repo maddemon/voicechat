@@ -138,7 +138,8 @@ class RecordingProvider extends ChangeNotifier {
   }
 
   void _startAmplitudeMonitoring() {
-    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (_) async {
+    _amplitudeTimer =
+        Timer.periodic(const Duration(milliseconds: 100), (_) async {
       try {
         final amplitude = await _recorder.getAmplitude();
         _currentAmplitude = amplitude.current;

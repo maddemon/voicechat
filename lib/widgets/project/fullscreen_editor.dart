@@ -75,7 +75,10 @@ class _FullscreenEditorState extends State<FullscreenEditor> {
         actions: [
           IconButton(
             icon: _isPolishing
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.auto_awesome),
             onPressed: _isPolishing ? null : _polishContent,
             tooltip: 'AI 润色',

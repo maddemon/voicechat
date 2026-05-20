@@ -54,7 +54,8 @@ class _DeepseekConfigCardState extends State<DeepseekConfigCard> {
             const SizedBox(height: 8.0),
             Text(
               '在 platform.deepseek.com 获取 API Key',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
             ),
             const SizedBox(height: 12.0),
             TextField(
@@ -69,7 +70,9 @@ class _DeepseekConfigCardState extends State<DeepseekConfigCard> {
                   children: [
                     IconButton(
                       icon: Icon(
-                        widget.obscureApiKey ? Icons.visibility_off : Icons.visibility,
+                        widget.obscureApiKey
+                            ? Icons.visibility_off
+                            : Icons.visibility,
                       ),
                       onPressed: widget.onToggleObscure,
                     ),

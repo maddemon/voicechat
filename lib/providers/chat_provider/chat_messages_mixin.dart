@@ -14,25 +14,25 @@ import 'chat_streaming_mixin.dart';
 mixin ChatMessagesMixin on ChatStreamingMixin {
   // 由使用此 mixin 的类提供这些字段和方法
   ChatRepository get repository;
-  
+
   List<ChatMessage> get messages;
   set messages(List<ChatMessage> value);
-  
+
   ChatState get state;
   set state(ChatState value);
-  
+
   String get errorMessage;
   set errorMessage(String value);
-  
+
   String get lastGeneratedTitle;
   set lastGeneratedTitle(String value);
-  
+
   Chat? get currentChat;
   set currentChat(Chat? value);
-  
+
   List<Chat> get chats;
   set chats(List<Chat> value);
-  
+
   void notify();
 
   Future<void> loadChats(String? projectId) async {
@@ -103,7 +103,9 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     if (content.trim().isEmpty && audioPath == null) return;
     if (currentChat == null) return;
 
-    dev.log('[ChatProvider] sendMessage called with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+    dev.log(
+        '[ChatProvider] sendMessage called with model: ${settings?.model}, deepThinking: $deepThinkingEnabled',
+        name: 'Debug');
 
     final chatId = currentChat!.id;
 
@@ -121,7 +123,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     lastGeneratedTitle = '';
     isInThinkTag = false;
     notify();
-    
+
     if (isFirstMessage) {
       repository.generateTitle(content.trim()).then((title) {
         lastGeneratedTitle = title;
@@ -141,9 +143,12 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     try {
       final history = messages.where((m) => m.id != userMessage.id).toList();
 
-      final projectOrDefault = project ?? Project(name: 'default', systemPrompt: '');
+      final projectOrDefault =
+          project ?? Project(name: 'default', systemPrompt: '');
       final hasDocuments = projectOrDefault.documents.isNotEmpty;
-      dev.log('[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}', name: 'Debug');
+      dev.log(
+          '[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}',
+          name: 'Debug');
       final stream = hasDocuments
           ? repository.chatStreamWithTools(
               project: projectOrDefault,
@@ -179,8 +184,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
             final fullContent = currentStreamingReasoning.isNotEmpty
                 ? '<think>$currentStreamingReasoning</think>\n\n$currentStreamingContent'
                 : currentStreamingContent;
-            final assistantMessage =
-                await repository.saveAssistantMessage(
+            final assistantMessage = await repository.saveAssistantMessage(
               chatId: chatId,
               content: fullContent,
             );
@@ -254,7 +258,9 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
       return;
     }
     final deepThinkingEnabled = settings?.deepThinkingEnabled ?? false;
-    dev.log('[ChatProvider] sendAudioMessage with model: ${settings?.model}, deepThinking: $deepThinkingEnabled', name: 'Debug');
+    dev.log(
+        '[ChatProvider] sendAudioMessage with model: ${settings?.model}, deepThinking: $deepThinkingEnabled',
+        name: 'Debug');
     await sendMessage(
       project: project,
       content: content,

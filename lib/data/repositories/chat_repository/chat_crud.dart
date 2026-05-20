@@ -71,4 +71,12 @@ class ChatCrudMixin {
     await _messageDao.deleteByChatId(chatId);
     await _chatDao.delete(chatId);
   }
+
+  Future<void> updateMessageContent({
+    required String chatId,
+    required String messageId,
+    required String newContent,
+  }) async {
+    await _messageDao.updateContent(messageId, newContent);
+  }
 }

@@ -12,7 +12,8 @@ class DocumentPathResolver {
 
   Future<Directory> getProjectDocumentsDir(String projectId) async {
     final appDataDir = await getAppDataDir();
-    final projectDir = Directory('$appDataDir/$_projectsDir/$projectId/$_documentsDir');
+    final projectDir =
+        Directory('$appDataDir/$_projectsDir/$projectId/$_documentsDir');
     if (!await projectDir.exists()) {
       await projectDir.create(recursive: true);
     }

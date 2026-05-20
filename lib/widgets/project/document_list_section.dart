@@ -20,9 +20,9 @@ class DocumentListSection extends StatelessWidget {
     final result = await FilePicker.platform.pickFiles(type: FileType.any);
     if (result != null && result.files.single.path != null) {
       await context.read<ProjectProvider>().addDocument(
-        project.id,
-        result.files.single.path!,
-      );
+            project.id,
+            result.files.single.path!,
+          );
     }
   }
 
@@ -57,9 +57,10 @@ class DocumentListSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('文档', style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            )),
+            Text('文档',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                )),
             Row(
               children: [
                 IconButton(
@@ -80,7 +81,8 @@ class DocumentListSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
-              child: Text('暂无文档', style: TextStyle(color: theme.colorScheme.outline)),
+              child: Text('暂无文档',
+                  style: TextStyle(color: theme.colorScheme.outline)),
             ),
           )
         else
@@ -89,7 +91,9 @@ class DocumentListSection extends StatelessWidget {
                 title: Text(doc.split(Platform.pathSeparator).last),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () => context.read<ProjectProvider>().removeDocument(project.id, doc),
+                  onPressed: () => context
+                      .read<ProjectProvider>()
+                      .removeDocument(project.id, doc),
                 ),
                 onTap: () => onView(doc),
               )),

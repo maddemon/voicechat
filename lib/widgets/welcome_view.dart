@@ -35,9 +35,10 @@ class WelcomeView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('开始', style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          )),
+          Text('开始',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              )),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -71,20 +72,21 @@ class WelcomeView extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           if (recentProjectsLimited.isNotEmpty) ...[
-            Text('主题', style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            )),
+            Text('主题',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                )),
             const SizedBox(height: 12),
             ...recentProjectsLimited.map((project) => ListTile(
-              leading: const Icon(Icons.folder),
-              title: Text(project.name),
-              subtitle: const Text('主题'),
-              onTap: () {
-                context.read<ProjectProvider>().setCurrentProject(project);
-                context.read<ChatProvider>().loadChats(project.id);
-                onChatSelected();
-              },
-            )),
+                  leading: const Icon(Icons.folder),
+                  title: Text(project.name),
+                  subtitle: const Text('主题'),
+                  onTap: () {
+                    context.read<ProjectProvider>().setCurrentProject(project);
+                    context.read<ChatProvider>().loadChats(project.id);
+                    onChatSelected();
+                  },
+                )),
             if (recentProjects.length > 3)
               TextButton(
                 onPressed: () => context.go('/projects'),
@@ -92,9 +94,10 @@ class WelcomeView extends StatelessWidget {
               ),
             const SizedBox(height: 16),
           ],
-          Text('最近', style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          )),
+          Text('最近',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              )),
           const SizedBox(height: 12),
           RecentChatList(onChatTap: (chatId) async {
             final chatProvider = context.read<ChatProvider>();

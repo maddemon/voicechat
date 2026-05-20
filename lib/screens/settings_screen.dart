@@ -107,7 +107,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               DeepseekConfigCard(
                 apiKeyController: _apiKeyController,
                 obscureApiKey: _obscureApiKey,
-                onToggleObscure: () => setState(() => _obscureApiKey = !_obscureApiKey),
+                onToggleObscure: () =>
+                    setState(() => _obscureApiKey = !_obscureApiKey),
                 onScheduleSave: _scheduleAutoSave,
               ),
               const SizedBox(height: 16.0),
@@ -118,7 +119,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SearchConfigCard(
                 searchEngine: _searchEngine,
                 apiKeyController: _searchApiKeyController,
-                onSearchEngineChanged: (value) => setState(() => _searchEngine = value),
+                onSearchEngineChanged: (value) =>
+                    setState(() => _searchEngine = value),
                 onScheduleSave: _scheduleAutoSave,
               ),
               const SizedBox(height: 16.0),
@@ -162,7 +164,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 8.0),
             Text(
               '用户说话停顿超过此时长后结束录音，范围 3~5 秒',
-              style: TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
             ),
             const SizedBox(height: 12.0),
             Slider(

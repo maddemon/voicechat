@@ -63,16 +63,23 @@ class ChatListScreen extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 8.0),
                       child: ListTile(
                         selected: isCurrent,
-                        selectedTileColor: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        selectedTileColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer
+                            .withValues(alpha: 0.3),
                         leading: CircleAvatar(
                           backgroundColor: isCurrent
                               ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.secondaryContainer,
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
                           child: Icon(
                             Icons.chat,
                             color: isCurrent
                                 ? Theme.of(context).colorScheme.onPrimary
-                                : Theme.of(context).colorScheme.onSecondaryContainer,
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
                           ),
                         ),
                         title: Text(
@@ -135,5 +142,4 @@ class ChatListScreen extends StatelessWidget {
       ),
     );
   }
-
 }

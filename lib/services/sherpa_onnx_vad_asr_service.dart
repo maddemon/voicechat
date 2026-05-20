@@ -26,12 +26,16 @@ class SherpaOnnxVadAsrService {
   bool _isSpeechDetected = false;
   double _currentMinSilenceDuration = 3.0;
   double _currentThreshold = 0.5;
+  int _maxRecordingDurationMs = 60000;
+  Timer? _maxRecordingTimer;
   final List<Float32List> _audioBuffer = [];
   final int _preRecordingFramesMs = 300;
   final List<Float32List> _ringBuffer = [];
 
-  final StreamController<VadEvent> _vadEventController = StreamController.broadcast();
-  final StreamController<String> _asrResultController = StreamController.broadcast();
+  final StreamController<VadEvent> _vadEventController =
+      StreamController.broadcast();
+  final StreamController<String> _asrResultController =
+      StreamController.broadcast();
 
   Stream<VadEvent> get vadEventStream => _vadEventController.stream;
   Stream<String> get asrResultStream => _asrResultController.stream;
@@ -40,8 +44,17 @@ class SherpaOnnxVadAsrService {
   bool get aecEnabled => _aecRecorder.aecEnabled;
   double get currentMinSilenceDuration => _currentMinSilenceDuration;
   double get currentThreshold => _currentThreshold;
+  String get currentLanguageCode => _currentLanguageCode;
+  int get maxRecordingDurationMs => _maxRecordingDurationMs;
 
-  Future<bool> initialize({double minSilenceDuration = 3.0}) async {
+  String _currentLanguageCode = 'auto';
+
+  set maxRecordingDurationMs(int value) {
+    _maxRecordingDurationMs = value.clamp(10000, 120000);
+  }
+
+  Future<bool> initialize(
+      {double minSilenceDuration = 3.0, String language = 'auto'}) async {
     if (_isInitialized) return true;
 
     if (!await _modelManager.isAllModelsReady()) {
@@ -76,7 +89,7 @@ class SherpaOnnxVadAsrService {
         model: sherpa.OfflineModelConfig(
           senseVoice: sherpa.OfflineSenseVoiceModelConfig(
             model: '$senseVoiceModelDir/model.int8.onnx',
-            language: 'auto',
+            language: language,
           ),
           tokens: '$senseVoiceModelDir/tokens.txt',
           numThreads: 2,
@@ -88,7 +101,8 @@ class SherpaOnnxVadAsrService {
       _isInitialized = true;
       _currentMinSilenceDuration = minSilenceDuration;
       _currentThreshold = 0.5;
-      debugPrint('sherpa_onnx VAD+ASR 初始化成功');
+      _currentLanguageCode = language;
+      debugPrint('sherpa_onnx VAD+ASR 初始化成功 (language=$language)');
       return true;
     } catch (e) {
       debugPrint('sherpa_onnx 初始化失败: $e');
@@ -115,6 +129,12 @@ class SherpaOnnxVadAsrService {
     _isListening = true;
     _isSpeechDetected = false;
 
+    _maxRecordingTimer?.cancel();
+    _maxRecordingTimer = Timer(
+      Duration(milliseconds: _maxRecordingDurationMs),
+      _onMaxRecordingTimeout,
+    );
+
     debugPrint('VAD+ASR 开始监听 (AEC=${_aecRecorder.aecEnabled})');
   }
 
@@ -133,7 +153,8 @@ class SherpaOnnxVadAsrService {
     if (!_isListening || _vad == null) return;
 
     for (int i = 0; i < samples.length; i += _windowSize) {
-      final end = (i + _windowSize > samples.length) ? samples.length : i + _windowSize;
+      final end =
+          (i + _windowSize > samples.length) ? samples.length : i + _windowSize;
       if (end - i < _windowSize) break;
       final chunk = Float32List.sublistView(samples, i, end);
       _feedVadWindow(chunk);
@@ -141,7 +162,9 @@ class SherpaOnnxVadAsrService {
 
     if (!_isSpeechDetected) {
       _ringBuffer.add(samples);
-      final maxPreFrames = (_preRecordingFramesMs * 16000 / 1000 / max(samples.length, 1)).ceil();
+      final maxPreFrames =
+          (_preRecordingFramesMs * 16000 / 1000 / max(samples.length, 1))
+              .ceil();
       while (_ringBuffer.length > maxPreFrames) {
         _ringBuffer.removeAt(0);
       }
@@ -234,7 +257,8 @@ class SherpaOnnxVadAsrService {
       final numSamples = (raw.length - dataOffset) ~/ 2;
       final samples = Float32List(numSamples);
       for (var i = 0; i < numSamples; i++) {
-        final int16 = (raw[dataOffset + i * 2 + 1] << 8) | raw[dataOffset + i * 2];
+        final int16 =
+            (raw[dataOffset + i * 2 + 1] << 8) | raw[dataOffset + i * 2];
         samples[i] = int16.toSigned(16) / 32768.0;
       }
       return samples;
@@ -246,6 +270,8 @@ class SherpaOnnxVadAsrService {
 
   Future<void> stopListening() async {
     _isListening = false;
+    _maxRecordingTimer?.cancel();
+    _maxRecordingTimer = null;
 
     if (_vad != null) {
       _vad!.flush();
@@ -269,8 +295,11 @@ class SherpaOnnxVadAsrService {
     debugPrint('VAD 阈值调整请求: $threshold (需要重建 VAD 实例，暂不实现)');
   }
 
-  Future<bool> forceReinitialize({double minSilenceDuration = 3.0}) async {
-    debugPrint('VAD强制重新初始化: minSilenceDuration=$minSilenceDuration');
+  Future<bool> forceReinitialize(
+      {double minSilenceDuration = 3.0, String? language}) async {
+    final targetLanguage = language ?? _currentLanguageCode;
+    debugPrint(
+        'VAD强制重新初始化: minSilenceDuration=$minSilenceDuration, language=$targetLanguage');
     if (_isListening) {
       await stopListening();
     }
@@ -279,7 +308,27 @@ class SherpaOnnxVadAsrService {
     _recognizer?.free();
     _recognizer = null;
     _isInitialized = false;
-    return initialize(minSilenceDuration: minSilenceDuration);
+    return initialize(
+        minSilenceDuration: minSilenceDuration, language: targetLanguage);
+  }
+
+  Future<bool> switchLanguage(String code) async {
+    debugPrint('ASR 语言切换请求: $_currentLanguageCode -> $code');
+    if (code == _currentLanguageCode) return true;
+    final previousLang = _currentLanguageCode;
+    final success = await forceReinitialize(
+      minSilenceDuration: _currentMinSilenceDuration,
+      language: code,
+    );
+    if (!success) {
+      debugPrint('ASR 语言切换失败，回退到 $previousLang');
+      await forceReinitialize(
+        minSilenceDuration: _currentMinSilenceDuration,
+        language: previousLang,
+      );
+      return false;
+    }
+    return true;
   }
 
   Future<bool> recreateVadInstance({required double threshold}) async {
@@ -306,7 +355,8 @@ class SherpaOnnxVadAsrService {
       );
       _isSpeechDetected = false;
       _vad?.reset();
-      debugPrint('VAD实例重建成功: threshold=$threshold, minSilenceDuration=$_currentMinSilenceDuration');
+      debugPrint(
+          'VAD实例重建成功: threshold=$threshold, minSilenceDuration=$_currentMinSilenceDuration');
       return true;
     } catch (e) {
       debugPrint('VAD实例重建失败: $e，尝试回退重建');
@@ -348,8 +398,15 @@ class SherpaOnnxVadAsrService {
     return success;
   }
 
+  void _onMaxRecordingTimeout() {
+    if (!_isListening) return;
+    debugPrint('VAD+ASR 最大录音时长到期，强制结束录音');
+    stopListening();
+  }
+
   void dispose() {
     _isListening = false;
+    _maxRecordingTimer?.cancel();
     _vadEventController.close();
     _asrResultController.close();
     _aecRecorder.dispose();

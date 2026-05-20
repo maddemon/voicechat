@@ -11,7 +11,7 @@ import 'tables.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Projects, Messages, Chats])
+@DriftDatabase(tables: [Projects, Messages, Chats, FilterRules])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -38,8 +38,7 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'ALTER TABLE messages ADD COLUMN chat_id TEXT NOT NULL DEFAULT \'\'',
             );
-          } catch (_) {
-          }
+          } catch (_) {}
 
           final existingProjects = await select(projects).get();
           for (final project in existingProjects) {
@@ -60,14 +59,12 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'ALTER TABLE chats ADD COLUMN summary TEXT DEFAULT \'\'',
             );
-          } catch (_) {
-          }
+          } catch (_) {}
           try {
             await customStatement(
               'ALTER TABLE projects ADD COLUMN summary TEXT DEFAULT \'\'',
             );
-          } catch (_) {
-          }
+          } catch (_) {}
         }
         if (from <= 3) {
           try {
@@ -85,10 +82,14 @@ class AppDatabase extends _$AppDatabase {
               'INSERT INTO messages_new SELECT id, chat_id, role, content, timestamp, audio_path FROM messages',
             );
             await customStatement('DROP TABLE IF EXISTS messages');
-            await customStatement('ALTER TABLE messages_new RENAME TO messages');
+            await customStatement(
+                'ALTER TABLE messages_new RENAME TO messages');
           } catch (e) {
             debugPrint('Migration v3->v4: $e');
           }
+        }
+        if (from <= 4) {
+          await m.createTable(filterRules);
         }
       },
     );

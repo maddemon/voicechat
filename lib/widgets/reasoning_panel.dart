@@ -20,7 +20,7 @@ class ReasoningPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     // 判断是否正在思考（流式中且思考内容还在增长）
     final isThinking = isStreaming;
 
@@ -105,7 +105,8 @@ class ReasoningPanel extends StatelessWidget {
                   fontSize: 12,
                   fontFamily: 'monospace',
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  backgroundColor: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
+                  backgroundColor:
+                      theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
                 ),
                 h1: TextStyle(
                   fontSize: 15,
@@ -133,9 +134,8 @@ class ReasoningPanel extends StatelessWidget {
               ),
             ),
           ),
-          crossFadeState: expanded
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
+          crossFadeState:
+              expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
           duration: const Duration(milliseconds: 200),
         ),
         const SizedBox(height: 8),

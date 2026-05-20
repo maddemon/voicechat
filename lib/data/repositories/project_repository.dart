@@ -4,8 +4,7 @@ import '../../domain/models/project.dart';
 class ProjectRepository {
   final ProjectDao _dao;
 
-  ProjectRepository({required ProjectDao dao})
-      : _dao = dao;
+  ProjectRepository({required ProjectDao dao}) : _dao = dao;
 
   Future<Project> create(CreateProjectInput input) {
     return _dao.create(input);
@@ -19,8 +18,10 @@ class ProjectRepository {
     return _dao.getById(id);
   }
 
-  Future<void> update(String id, {String? name, String? systemPrompt, List<String>? documents}) async {
-    await _dao.update(id, name: name, systemPrompt: systemPrompt, documents: documents);
+  Future<void> update(String id,
+      {String? name, String? systemPrompt, List<String>? documents}) async {
+    await _dao.update(id,
+        name: name, systemPrompt: systemPrompt, documents: documents);
   }
 
   Future<void> delete(String id) async {
@@ -38,7 +39,8 @@ class ProjectRepository {
   Future<void> removeDocument(String projectId, String documentPath) async {
     final project = await _dao.getById(projectId);
     if (project != null) {
-      final updatedDocs = project.documents.where((d) => d != documentPath).toList();
+      final updatedDocs =
+          project.documents.where((d) => d != documentPath).toList();
       await _dao.update(projectId, documents: updatedDocs);
     }
   }

@@ -19,7 +19,8 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> loadSettings() async {
     try {
-      final json = await _secureStorage.read(key: AppConstants.prefsKeySettings);
+      final json =
+          await _secureStorage.read(key: AppConstants.prefsKeySettings);
       if (json != null && json.isNotEmpty) {
         final map = jsonDecode(json) as Map<String, dynamic>;
         _settings = AppSettings.fromMap(
@@ -40,6 +41,52 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> updateDeepThinkingEnabled(bool enabled) async {
     _settings = _settings.copyWith(deepThinkingEnabled: enabled);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateInterruptDelay(int ms) async {
+    final clamped = ms.clamp(100, 1000);
+    _settings = _settings.copyWith(interruptDelayMs: clamped);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateAudioDetectionThreshold(double threshold) async {
+    final clamped = threshold.clamp(0.0, 1.0);
+    _settings = _settings.copyWith(audioDetectionThreshold: clamped);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateVadMinSilenceDuration(double value) async {
+    final clamped = value.clamp(0.8, 3.0);
+    _settings = _settings.copyWith(vadMinSilenceDuration: clamped);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateMaxRecordingDuration(int ms) async {
+    final clamped = ms.clamp(10000, 120000);
+    _settings = _settings.copyWith(maxRecordingDurationMs: clamped);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateAsrLanguage(String code) async {
+    _settings = _settings.copyWith(asrLanguageCode: code);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateMultiLangEnabled(bool enabled) async {
+    _settings = _settings.copyWith(asrMultiLangEnabled: enabled);
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateSoundAlertEnabled(bool enabled) async {
+    _settings = _settings.copyWith(soundAlertEnabled: enabled);
     await _persistSettings();
     notifyListeners();
   }

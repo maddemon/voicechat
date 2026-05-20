@@ -4,10 +4,10 @@ import 'app.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // 初始化依赖注入
   await configureDependencies();
-  
+
   runApp(const VoiceChatAppWithProviders());
 }
 

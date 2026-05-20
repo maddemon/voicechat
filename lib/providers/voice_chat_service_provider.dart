@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 
 class VoiceChatServiceProvider extends ChangeNotifier {
   static const _serviceChannel = MethodChannel('com.zlj.voicechat/service');
-  static const _buttonEventChannel = EventChannel('com.zlj.voicechat/mediabutton');
+  static const _buttonEventChannel =
+      EventChannel('com.zlj.voicechat/mediabutton');
 
   bool _isServiceRunning = false;
   bool _isButtonDown = false;
@@ -43,16 +44,15 @@ class VoiceChatServiceProvider extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    _eventSubscription = _buttonEventChannel
-        .receiveBroadcastStream()
-        .listen((event) {
-          debugPrint('EventChannel received: $event');
-          if (event == 'onButtonDown') {
-            _onButtonDown();
-          } else if (event == 'onButtonUp') {
-            _onButtonUp();
-          }
-        });
+    _eventSubscription =
+        _buttonEventChannel.receiveBroadcastStream().listen((event) {
+      debugPrint('EventChannel received: $event');
+      if (event == 'onButtonDown') {
+        _onButtonDown();
+      } else if (event == 'onButtonUp') {
+        _onButtonUp();
+      }
+    });
     await startService();
   }
 

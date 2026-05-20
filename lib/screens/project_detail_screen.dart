@@ -24,7 +24,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.project.name);
-    _promptController = TextEditingController(text: widget.project.systemPrompt);
+    _promptController =
+        TextEditingController(text: widget.project.systemPrompt);
   }
 
   @override
@@ -38,10 +39,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     setState(() => _isSaving = true);
     try {
       await context.read<ProjectProvider>().updateProject(
-        id: widget.project.id,
-        name: _nameController.text.trim(),
-        systemPrompt: _promptController.text.trim(),
-      );
+            id: widget.project.id,
+            name: _nameController.text.trim(),
+            systemPrompt: _promptController.text.trim(),
+          );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('已保存')),
@@ -65,9 +66,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     if (result != null && result.files.single.path != null) {
       if (mounted) {
         await context.read<ProjectProvider>().addDocument(
-          widget.project.id,
-          result.files.single.path!,
-        );
+              widget.project.id,
+              result.files.single.path!,
+            );
       }
     }
   }
@@ -76,9 +77,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final project = context.watch<ProjectProvider>().projects.firstWhere(
-      (p) => p.id == widget.project.id,
-      orElse: () => widget.project,
-    );
+          (p) => p.id == widget.project.id,
+          orElse: () => widget.project,
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -111,7 +112,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.info_outline, color: theme.colorScheme.primary),
+                      Icon(Icons.info_outline,
+                          color: theme.colorScheme.primary),
                       const SizedBox(width: 8.0),
                       Text('基本信息', style: theme.textTheme.titleMedium),
                     ],
@@ -196,12 +198,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.red),
                             onPressed: () {
                               context.read<ProjectProvider>().removeDocument(
-                                widget.project.id,
-                                doc,
-                              );
+                                    widget.project.id,
+                                    doc,
+                                  );
                             },
                           ),
                         )),
