@@ -7,6 +7,7 @@ import 'database/daos/project_dao.dart';
 import 'database/daos/message_dao.dart';
 import 'database/daos/chat_dao.dart';
 import 'database/daos/filter_rule_dao.dart';
+import 'database/daos/document_meta_dao.dart';
 import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/nonsense_filter_repository.dart';
@@ -39,6 +40,8 @@ Future<void> configureDependencies() async {
   getIt.registerSingleton<MessageDao>(MessageDao(getIt<AppDatabase>()));
   getIt.registerSingleton<ChatDao>(ChatDao(getIt<AppDatabase>()));
   getIt.registerSingleton<FilterRuleDao>(FilterRuleDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<DocumentMetaDao>(
+      DocumentMetaDao(getIt<AppDatabase>()));
 
   // ─── Repository 层 ────────────────────────────────────────
   getIt.registerSingleton<ProjectRepository>(

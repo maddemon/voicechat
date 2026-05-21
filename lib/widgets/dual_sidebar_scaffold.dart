@@ -188,21 +188,26 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
         ),
 
         // Layer 2: Left sidebar
-        // Fixed Positioned off-screen + Transform.translate
-        // so the Positioned widget itself never changes during animation.
+        // Fixed Positioned off-screen + Transform.translate + Transform.scale
+        // The scale creates a subtle zoom effect (97% → 100%) as it slides in.
         AnimatedBuilder(
           animation: _leftController,
           builder: (context, _) {
             if (_leftController.value <= 0) return const SizedBox.shrink();
+            final scaleX = 0.97 + 0.03 * _leftController.value;
             return Positioned(
               left: -widget.leftSidebarWidth,
               top: 0,
               bottom: 0,
               width: widget.leftSidebarWidth,
-              child: Transform.translate(
-                offset:
-                    Offset(_leftController.value * widget.leftSidebarWidth, 0),
-                child: widget.leftSidebar,
+              child: Transform.scale(
+                scaleX: scaleX,
+                alignment: Alignment.centerRight,
+                child: Transform.translate(
+                  offset: Offset(
+                      _leftController.value * widget.leftSidebarWidth, 0),
+                  child: widget.leftSidebar,
+                ),
               ),
             );
           },
@@ -213,15 +218,20 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           animation: _rightController,
           builder: (context, _) {
             if (_rightController.value <= 0) return const SizedBox.shrink();
+            final scaleX = 0.97 + 0.03 * _rightController.value;
             return Positioned(
               right: -widget.rightSidebarWidth,
               top: 0,
               bottom: 0,
               width: widget.rightSidebarWidth,
-              child: Transform.translate(
-                offset: Offset(
-                    -_rightController.value * widget.rightSidebarWidth, 0),
-                child: widget.rightSidebar,
+              child: Transform.scale(
+                scaleX: scaleX,
+                alignment: Alignment.centerLeft,
+                child: Transform.translate(
+                  offset: Offset(
+                      -_rightController.value * widget.rightSidebarWidth, 0),
+                  child: widget.rightSidebar,
+                ),
               ),
             );
           },
@@ -236,8 +246,9 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           child: AnimatedBuilder(
             animation: Listenable.merge([_leftController, _rightController]),
             builder: (context, _) {
-              final bodyOffset = _leftController.value * widget.leftSidebarWidth -
-                  _rightController.value * widget.rightSidebarWidth;
+              final bodyOffset =
+                  _leftController.value * widget.leftSidebarWidth -
+                      _rightController.value * widget.rightSidebarWidth;
               final hasShadow =
                   _leftController.value > 0 || _rightController.value > 0;
               return Transform.translate(

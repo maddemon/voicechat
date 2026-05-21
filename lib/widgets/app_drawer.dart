@@ -1,17 +1,110 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../app_scaffold.dart';
-import '../domain/models/project.dart';
+import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
-import '../utils/dialogs.dart';
 import '../utils/time_formatter.dart';
 
-class AppDrawer extends StatelessWidget {
+class AppDrawer extends StatefulWidget {
   const AppDrawer({super.key});
+
+  @override
+  State<AppDrawer> createState() => _AppDrawerState();
+}
+
+class _AppDrawerState extends State<AppDrawer> {
+  final TextEditingController _searchController = TextEditingController();
+  List<Chat> _searchResults = [];
+  List<Chat> _allChats = [];
+  Timer? _debounce;
+  bool _isSearching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAllChats());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _loadAllChats() {
+    final chatProvider = context.read<ChatProvider>();
+    final projectProvider = context.read<ProjectProvider>();
+    chatProvider.loadChats(projectProvider.currentProject.id).then((_) {
+      if (mounted) {
+        setState(() {
+          _allChats = List.from(chatProvider.chats);
+        });
+      }
+    });
+  }
+
+  String _timeGroupKey(DateTime dt) {
+    final now = DateTime.now();
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
+      return '今天';
+    }
+    final diff = now.difference(dt);
+    if (diff.inDays <= 7) return '7天内';
+    if (diff.inDays <= 30) return '30天内';
+    return '${dt.year}年${dt.month}月';
+  }
+
+  Map<String, List<Chat>> _groupChats(List<Chat> chats) {
+    final grouped = <String, List<Chat>>{};
+    for (final chat in chats) {
+      final key = _timeGroupKey(chat.updatedAt);
+      grouped.putIfAbsent(key, () => []).add(chat);
+    }
+    final orderedKeys = ['今天', '7天内', '30天内'];
+    final sorted = <String, List<Chat>>{};
+    for (final key in orderedKeys) {
+      if (grouped.containsKey(key)) {
+        sorted[key] = grouped[key]!;
+      }
+    }
+    final others = grouped.keys.where((k) => !orderedKeys.contains(k)).toList()
+      ..sort((a, b) => b.compareTo(a));
+    for (final key in others) {
+      sorted[key] = grouped[key]!;
+    }
+    return sorted;
+  }
+
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    if (query.trim().isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      final projectProvider = context.read<ProjectProvider>();
+      final chatProvider = context.read<ChatProvider>();
+      setState(() => _isSearching = true);
+      final results = await chatProvider.searchChats(
+          projectProvider.currentProject.id, query.trim());
+      if (mounted) {
+        setState(() {
+          _searchResults = results;
+          _isSearching = false;
+        });
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,222 +113,32 @@ class AppDrawer extends StatelessWidget {
     return Drawer(
       child: Column(
         children: [
-          GestureDetector(
-            onTap: () {
-              final chatProvider = context.read<ChatProvider>();
-              final projectProvider = context.read<ProjectProvider>();
-              chatProvider.clearCurrentChat();
-              projectProvider.clearCurrentProject();
-              dualSidebarKey.currentState?.closeAll();
-              context.go('/chat');
-            },
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 20.0,
-                    backgroundColor: colorScheme.primary,
-                    child: Icon(
-                      Icons.headset_mic,
-                      color: colorScheme.onPrimary,
-                      size: 20.0,
-                    ),
-                  ),
-                  const SizedBox(width: 12.0),
-                  Text(
-                    '心旅',
-                    style: TextStyle(
-                      color: colorScheme.onPrimaryContainer,
-                      fontSize: 18.0,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 8.0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: '搜索聊天记录...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                filled: true,
+                fillColor:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
               ),
             ),
           ),
           Expanded(
-            child: Consumer2<ChatProvider, ProjectProvider>(
-              builder: (context, chatProvider, projectProvider, _) {
-                const int maxDisplay = 5;
-                final chats = chatProvider.chats;
-                final projects = projectProvider.projects
-                    .where((p) => !p.isDefault)
-                    .toList();
-
-                return ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '主题',
-                            style: TextStyle(
-                              fontSize: 12.0,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.outline,
-                            ),
-                          ),
-                          _DrawerMenuItem(
-                            icon: Icons.add,
-                            title: '新建',
-                            isCompact: true,
-                            onTap: () {
-                              dualSidebarKey.currentState?.closeAll();
-                              showCreateProjectDialog(context);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (projects.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0, vertical: 8.0),
-                        child: Text(
-                          '暂无主题',
-                          style: TextStyle(
-                            fontSize: 13.0,
-                            color: colorScheme.outline.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      )
-                    else
-                      ...projects.take(maxDisplay).map((project) {
-                        final isCurrent =
-                            projectProvider.currentProject.id == project.id;
-                        return _DrawerMenuItem(
-                          icon: Icons.folder_open,
-                          title: project.name,
-                          isSelected: isCurrent,
-                          trailing: isCurrent
-                              ? IconButton(
-                                  icon: const Icon(Icons.close, size: 18),
-                                  tooltip: '取消选中',
-                                  onPressed: () {
-                                    projectProvider.clearCurrentProject();
-                                    chatProvider.loadChats(Project.defaultId);
-                                    chatProvider.clearCurrentChat();
-                                    dualSidebarKey.currentState?.closeAll();
-                                    context.go('/chat');
-                                  },
-                                )
-                              : null,
-                          onTap: () {
-                            if (isCurrent) {
-                              projectProvider.clearCurrentProject();
-                              chatProvider.loadChats(Project.defaultId);
-                              chatProvider.clearCurrentChat();
-                            } else {
-                              projectProvider.setCurrentProject(project);
-                              chatProvider.loadChats(project.id);
-                              chatProvider.clearCurrentChat();
-                            }
-                            dualSidebarKey.currentState?.closeAll();
-                            context.go('/chat');
-                          },
-                        );
-                      }),
-
-                    if (projects.length > maxDisplay)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: TextButton(
-                          onPressed: () {
-                            context
-                                .read<NavigationStackProvider>()
-                                .navigate('/projects');
-                            dualSidebarKey.currentState?.closeAll();
-                            context.go('/projects');
-                          },
-                          child: Text(
-                            '查看全部主题 (${projects.length})',
-                            style: TextStyle(
-                              fontSize: 13.0,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    const Divider(),
-
-                    // 聊天记录区
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
-                      child: Text(
-                        '聊天记录',
-                        style: TextStyle(
-                          fontSize: 12.0,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.outline,
-                        ),
-                      ),
-                    ),
-
-                    if (chats.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0, vertical: 8.0),
-                        child: Text(
-                          '暂无聊天记录',
-                          style: TextStyle(
-                            fontSize: 13.0,
-                            color: colorScheme.outline.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      )
-                    else ...[
-                      ...chats.take(maxDisplay).map((chat) {
-                        final isCurrent =
-                            chatProvider.currentChat?.id == chat.id;
-                        return _DrawerMenuItem(
-                          icon: Icons.chat,
-                          title: chat.title,
-                          subtitle: formatRelativeTime(chat.updatedAt),
-                          isSelected: isCurrent,
-                          onTap: () async {
-                            await chatProvider.switchChat(chat);
-                            if (context.mounted) {
-                              dualSidebarKey.currentState?.closeAll();
-                              context.go('/chat');
-                            }
-                          },
-                        );
-                      }),
-                      if (chats.length > maxDisplay)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          child: TextButton(
-                            onPressed: () {
-                              context
-                                  .read<NavigationStackProvider>()
-                                  .navigate('/chats');
-                              dualSidebarKey.currentState?.closeAll();
-                              context.go('/chats');
-                            },
-                            child: Text(
-                              '查看全部 (${chats.length})',
-                              style: TextStyle(
-                                fontSize: 13.0,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                );
-              },
-            ),
+            child: _buildBody(colorScheme),
           ),
           Container(
             decoration: BoxDecoration(
@@ -243,13 +146,11 @@ class AppDrawer extends StatelessWidget {
                 top: BorderSide(color: colorScheme.outlineVariant),
               ),
             ),
-            child: _DrawerMenuItem(
-              icon: Icons.settings,
-              title: '设置',
+            child: ListTile(
+              leading: const Icon(Icons.settings),
+              title: const Text('设置'),
               onTap: () {
-                context
-                    .read<NavigationStackProvider>()
-                    .navigate('/settings');
+                context.read<NavigationStackProvider>().navigate('/settings');
                 dualSidebarKey.currentState?.closeAll();
                 context.go('/settings');
               },
@@ -259,63 +160,91 @@ class AppDrawer extends StatelessWidget {
       ),
     );
   }
-}
 
-class _DrawerMenuItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final bool isSelected;
-  final bool isCompact;
-  final Widget? trailing;
-  final VoidCallback onTap;
+  Widget _buildBody(ColorScheme colorScheme) {
+    if (_isSearching) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-  const _DrawerMenuItem({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.isSelected = false,
-    this.isCompact = false,
-    this.trailing,
-    required this.onTap,
-  });
+    if (_searchController.text.trim().isNotEmpty) {
+      if (_searchResults.isEmpty) {
+        return Center(
+          child: Text(
+            '未找到匹配的聊天记录',
+            style: TextStyle(
+              fontSize: 14,
+              color: colorScheme.outline.withValues(alpha: 0.6),
+            ),
+          ),
+        );
+      }
+      return ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        children: _searchResults.map((chat) {
+          return _buildChatItem(chat, colorScheme);
+        }).toList(),
+      );
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    if (isCompact) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18),
-              const SizedBox(width: 4),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13.0,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+    if (_allChats.isEmpty) {
+      return Center(
+        child: Text(
+          '暂无聊天记录',
+          style: TextStyle(
+            fontSize: 14,
+            color: colorScheme.outline.withValues(alpha: 0.6),
           ),
         ),
       );
     }
 
+    final grouped = _groupChats(_allChats);
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      children: grouped.entries.expand((entry) {
+        return [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              entry.key,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.outline,
+              ),
+            ),
+          ),
+          ...entry.value.map((chat) => _buildChatItem(chat, colorScheme)),
+        ];
+      }).toList(),
+    );
+  }
+
+  Widget _buildChatItem(Chat chat, ColorScheme colorScheme) {
     return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: null,
-      trailing: trailing,
-      selected: isSelected,
-      onTap: onTap,
+      leading: const Icon(Icons.chat),
+      title: Text(
+        chat.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        formatRelativeTime(chat.updatedAt),
+        style: TextStyle(
+          fontSize: 12,
+          color: colorScheme.outline,
+        ),
+      ),
+      onTap: () async {
+        final chatProvider = context.read<ChatProvider>();
+        await chatProvider.switchChat(chat);
+        if (context.mounted) {
+          dualSidebarKey.currentState?.closeAll();
+          final navStack = context.read<NavigationStackProvider>();
+          navStack.navigate('/chat');
+          context.go('/chat');
+        }
+      },
     );
   }
 }
-
-

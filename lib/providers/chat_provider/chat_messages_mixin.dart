@@ -47,6 +47,17 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     }
   }
 
+  Future<List<Chat>> searchChats(String projectId, String query) async {
+    try {
+      return await repository.searchChats(projectId, query);
+    } catch (e, stackTrace) {
+      errorMessage = ErrorHandler.handleError(e, stackTrace);
+      state = ChatState.error;
+      notify();
+      return [];
+    }
+  }
+
   Future<Chat> createChat({String? projectId}) async {
     final chat = await repository.createChat(projectId: projectId);
     chats.insert(0, chat);

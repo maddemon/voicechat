@@ -14,6 +14,20 @@ class DocumentMetaDao {
         .get();
   }
 
+  Future<List<DocumentMetaRow>> searchByProjectId(
+      String projectId, String query) async {
+    final pattern = '%$query%';
+    return await (_db.select(_db.documentMetas)
+          ..where((t) =>
+              t.projectId.equals(projectId) &
+              (t.filename.like(pattern) | t.summary.like(pattern)))
+          ..orderBy([
+            (t) => OrderingTerm(
+                expression: t.lastModified, mode: OrderingMode.desc)
+          ]))
+        .get();
+  }
+
   Future<DocumentMetaRow> create({
     required String projectId,
     required String filename,

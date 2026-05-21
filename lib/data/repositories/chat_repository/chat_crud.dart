@@ -67,6 +67,10 @@ class ChatCrudMixin {
     return _chatDao.getAll();
   }
 
+  Future<List<Chat>> searchChats(String projectId, String query) {
+    return _chatDao.searchByProjectId(projectId, query);
+  }
+
   Future<void> deleteChat(String chatId) async {
     await _messageDao.deleteByChatId(chatId);
     await _chatDao.delete(chatId);

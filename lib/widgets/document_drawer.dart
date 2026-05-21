@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
+import '../database/daos/document_meta_dao.dart';
 import '../services/document_service.dart';
 import '../injection.dart';
 
@@ -15,8 +18,13 @@ class DocumentDrawer extends StatefulWidget {
 
 class _DocumentDrawerState extends State<DocumentDrawer> {
   final DocumentService _documentService = getIt<DocumentService>();
+  final DocumentMetaDao _documentMetaDao = getIt<DocumentMetaDao>();
+  final TextEditingController _searchController = TextEditingController();
   List<String> _documents = [];
+  List<dynamic> _searchResults = [];
   bool _isLoading = true;
+  Timer? _debounce;
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -27,6 +35,8 @@ class _DocumentDrawerState extends State<DocumentDrawer> {
 
   @override
   void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
     if (getIt.isRegistered<DocumentService>()) {
       final ds = getIt<DocumentService>();
       if (ds.onDocumentChanged == _onDocumentChanged) {
@@ -55,40 +65,90 @@ class _DocumentDrawerState extends State<DocumentDrawer> {
     }
   }
 
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    if (query.trim().isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      setState(() => _isSearching = true);
+      try {
+        final results = await _documentMetaDao.searchByProjectId(
+            widget.projectId, query.trim());
+        if (mounted) {
+          setState(() {
+            _searchResults = results;
+            _isSearching = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) setState(() => _isSearching = false);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Drawer(
       child: Column(
         children: [
           AppBar(
-            title: const Text('项目文档'),
-            automaticallyImplyLeading: false,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
+            title: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: const InputDecoration(
+                hintText: '搜索文档...',
+                border: InputBorder.none,
               ),
-            ],
+            ),
           ),
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _documents.isEmpty
-                    ? const Center(
-                        child: Text('暂无文档\nAI 可以通过对话创建文档'),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadDocuments,
-                        child: ListView.builder(
-                          itemCount: _documents.length,
-                          itemBuilder: (context, index) {
-                            final filename = _documents[index];
-                            return _buildDocumentTile(context, filename);
-                          },
-                        ),
-                      ),
+            child: _buildBody(),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isSearching || _isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_searchController.text.trim().isNotEmpty) {
+      if (_searchResults.isEmpty) {
+        return const Center(child: Text('未找到匹配的文档'));
+      }
+      return RefreshIndicator(
+        onRefresh: _loadDocuments,
+        child: ListView.builder(
+          itemCount: _searchResults.length,
+          itemBuilder: (context, index) {
+            final meta = _searchResults[index];
+            return _buildDocumentTile(context, meta.filename);
+          },
+        ),
+      );
+    }
+
+    if (_documents.isEmpty) {
+      return const Center(
+        child: Text('暂无文档\nAI 可以通过对话创建文档'),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadDocuments,
+      child: ListView.builder(
+        itemCount: _documents.length,
+        itemBuilder: (context, index) {
+          final filename = _documents[index];
+          return _buildDocumentTile(context, filename);
+        },
       ),
     );
   }

@@ -74,6 +74,21 @@ class ChatDao {
     return rows.map(_toDomain).toList();
   }
 
+  Future<List<Chat>> searchByProjectId(String projectId, String query) async {
+    final pattern = '%$query%';
+    final rows = await (_db.select(_db.chats)
+          ..where((t) =>
+              t.projectId.equals(projectId) &
+              (t.title.like(pattern) | t.summary.like(pattern)))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)
+          ]))
+        .get();
+
+    return rows.map(_toDomain).toList();
+  }
+
   Future<void> updateTitle(String id, String title) async {
     await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
       ChatsCompanion(

@@ -97,9 +97,7 @@ class WelcomeView extends StatelessWidget {
             if (recentProjects.length > 3)
               TextButton(
                 onPressed: () {
-                  context
-                      .read<NavigationStackProvider>()
-                      .navigate('/projects');
+                  context.read<NavigationStackProvider>().navigate('/projects');
                   context.go('/projects');
                 },
                 child: Text('查看全部 (${recentProjects.length})'),
@@ -132,9 +130,7 @@ class WelcomeView extends StatelessWidget {
           if (chatProvider.chats.length > 3)
             TextButton(
               onPressed: () {
-                context
-                    .read<NavigationStackProvider>()
-                    .navigate('/chats');
+                context.read<NavigationStackProvider>().navigate('/chats');
                 context.go('/chats');
               },
               child: Text('查看全部 (${chatProvider.chats.length})'),

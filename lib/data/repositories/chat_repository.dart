@@ -159,6 +159,10 @@ class ChatRepository {
     return _crudMixin.getChats(projectId);
   }
 
+  Future<List<Chat>> searchChats(String projectId, String query) {
+    return _crudMixin.searchChats(projectId, query);
+  }
+
   Future<void> deleteChat(String chatId) async {
     await _crudMixin.deleteChat(chatId);
   }
