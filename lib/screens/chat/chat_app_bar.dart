@@ -32,7 +32,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
             )
           : IconButton(
               icon: const Icon(Icons.menu),
-              onPressed: () => scaffoldKey.currentState?.openDrawer(),
+              onPressed: () => dualSidebarKey.currentState?.openLeftSidebar(),
             ),
       title: _buildTitle(context),
       centerTitle: true,
@@ -48,7 +48,8 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
               child: ActionChip(
                 avatar: const Icon(Icons.description, size: 16.0),
                 label: Text(chatProvider.focusDocument!),
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
+                onPressed: () =>
+                    dualSidebarKey.currentState?.openRightSidebar(),
               ),
             );
           },

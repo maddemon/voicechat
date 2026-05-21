@@ -22,7 +22,8 @@ class ProjectListScreen extends StatelessWidget {
                 )
               : IconButton(
                   icon: const Icon(Icons.menu),
-                  onPressed: () => scaffoldKey.currentState?.openDrawer(),
+                  onPressed: () =>
+                      dualSidebarKey.currentState?.openLeftSidebar(),
                 ),
           title: const Text('主题'),
         ),

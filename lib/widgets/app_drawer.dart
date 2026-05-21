@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../app_scaffold.dart';
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
@@ -284,7 +285,7 @@ class AppDrawer extends StatelessWidget {
                         child: TextButton(
                           onPressed: () {
                             Navigator.pop(context);
-                            Scaffold.maybeOf(context)?.openEndDrawer();
+                            dualSidebarKey.currentState?.openRightSidebar();
                           },
                           child: Text(
                             '查看全部文档 (${allDocuments.length})',

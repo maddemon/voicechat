@@ -7,6 +7,8 @@ import 'screens/chat_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/settings_screen.dart';
 import 'widgets/app_drawer.dart';
+import 'widgets/document_drawer.dart';
+import 'widgets/dual_sidebar_scaffold.dart';
 import 'utils/dialogs.dart';
 import 'providers/voice_chat_orchestrator.dart';
 import 'providers/voice_chat_service_provider.dart';
@@ -177,17 +179,21 @@ class _AppShellState extends State<_AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: scaffoldKey,
-      drawer: const AppDrawer(),
+    final projectProvider = context.watch<ProjectProvider>();
+    final projectId = projectProvider.currentProject.id;
+
+    return DualSidebarScaffold(
+      key: dualSidebarKey,
+      leftSidebar: const AppDrawer(),
+      rightSidebar: DocumentDrawer(projectId: projectId),
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          final scaffold = scaffoldKey.currentState;
-          if (scaffold != null && scaffold.isDrawerOpen) {
-            scaffold.closeDrawer();
+          final sidebar = dualSidebarKey.currentState;
+          if (sidebar != null && sidebar.currentState != SidebarState.closed) {
+            sidebar.closeAll();
             return;
           }
           final location = GoRouterState.of(context).matchedLocation;
