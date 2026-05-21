@@ -137,22 +137,6 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     isInThinkTag = false;
     notify();
 
-    if (isFirstMessage) {
-      repository.generateTitle(content.trim()).then((title) {
-        lastGeneratedTitle = title;
-        repository.updateChatTitle(chatId, title);
-        currentChat = Chat(
-          id: currentChat!.id,
-          projectId: currentChat!.projectId,
-          title: title,
-          summary: currentChat!.summary,
-          createdAt: currentChat!.createdAt,
-          updatedAt: DateTime.now(),
-        );
-        notify();
-      });
-    }
-
     try {
       final history = messages.where((m) => m.id != userMessage.id).toList();
 
@@ -224,6 +208,23 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           streamSubscription = null;
           state = ChatState.idle;
           notify();
+
+          if (isFirstMessage && currentStreamingContent.isNotEmpty) {
+            final titleContext = '$content\n$currentStreamingContent';
+            unawaited(
+              repository.generateTitle(titleContext).then((title) {
+                if (title.isNotEmpty) {
+                  lastGeneratedTitle = title;
+                  repository.updateChatTitle(chatId, title);
+                  currentChat = currentChat!.copyWith(
+                    title: title,
+                    updatedAt: DateTime.now(),
+                  );
+                  notify();
+                }
+              }),
+            );
+          }
 
           unawaited(repository.updateChatSummary(chatId));
         },

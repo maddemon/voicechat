@@ -9,6 +9,7 @@ class DualSidebarScaffold extends StatefulWidget {
   final double leftSidebarWidth;
   final double rightSidebarWidth;
   final Duration animationDuration;
+  final Duration reverseDuration;
   final Widget? floatingActionButton;
 
   const DualSidebarScaffold({
@@ -19,6 +20,7 @@ class DualSidebarScaffold extends StatefulWidget {
     this.leftSidebarWidth = 280.0,
     this.rightSidebarWidth = 280.0,
     this.animationDuration = const Duration(milliseconds: 280),
+    this.reverseDuration = const Duration(milliseconds: 150),
     this.floatingActionButton,
   });
 
@@ -28,6 +30,9 @@ class DualSidebarScaffold extends StatefulWidget {
 
 class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     with TickerProviderStateMixin {
+  static const double _dragSensitivity = 2.5;
+  static const double _commitThreshold = 0.3;
+
   late AnimationController _leftController;
   late AnimationController _rightController;
 
@@ -42,10 +47,12 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     _leftController = AnimationController(
       vsync: this,
       duration: widget.animationDuration,
+      reverseDuration: widget.reverseDuration,
     );
     _rightController = AnimationController(
       vsync: this,
       duration: widget.animationDuration,
+      reverseDuration: widget.reverseDuration,
     );
   }
 
@@ -103,24 +110,28 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     final dx = details.globalPosition.dx - _dragStartX;
 
     if (_leftDragStartValue > 0) {
-      final newValue =
-          (_leftDragStartValue + dx / widget.leftSidebarWidth).clamp(0.0, 1.0);
+      final newValue = (_leftDragStartValue +
+              dx / widget.leftSidebarWidth * _dragSensitivity)
+          .clamp(0.0, 1.0);
       _leftController.value = newValue;
       return;
     }
 
     if (_rightDragStartValue > 0) {
-      final newValue = (_rightDragStartValue - dx / widget.rightSidebarWidth)
+      final newValue = (_rightDragStartValue -
+              dx / widget.rightSidebarWidth * _dragSensitivity)
           .clamp(0.0, 1.0);
       _rightController.value = newValue;
       return;
     }
 
     if (dx > 0) {
-      final newValue = (dx / widget.leftSidebarWidth).clamp(0.0, 1.0);
+      final newValue =
+          (dx / widget.leftSidebarWidth * _dragSensitivity).clamp(0.0, 1.0);
       _leftController.value = newValue;
     } else {
-      final newValue = (-dx / widget.rightSidebarWidth).clamp(0.0, 1.0);
+      final newValue =
+          (-dx / widget.rightSidebarWidth * _dragSensitivity).clamp(0.0, 1.0);
       _rightController.value = newValue;
     }
   }
@@ -132,7 +143,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     final velocity = details.primaryVelocity ?? 0.0;
 
     if (_leftController.value > 0 && _rightController.value <= 0) {
-      if (velocity < -50 || _leftController.value < 0.5) {
+      if (velocity < -50 || _leftController.value < _commitThreshold) {
         _leftController.reverse();
       } else {
         _leftController.forward();
@@ -141,7 +152,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     }
 
     if (_rightController.value > 0 && _leftController.value <= 0) {
-      if (velocity > 50 || _rightController.value < 0.5) {
+      if (velocity > 50 || _rightController.value < _commitThreshold) {
         _rightController.reverse();
       } else {
         _rightController.forward();
@@ -158,36 +169,14 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     final colorScheme = Theme.of(context).colorScheme;
 
     // Z-order (bottom to top):
-    //   Scrim → LeftSidebar → RightSidebar → Body → FAB → GestureDetector
-    // The scrim must be BELOW the sidebars so sidebar taps are not intercepted.
-    // The body must be ABOVE the scrim so body taps go to body first, then
-    // only unhandled taps (on body background) fall through to close the sidebar.
+    //   LeftSidebar → RightSidebar → Body → ScrimOverlay → FAB → GestureDetector
+    // The scrim is ABOVE the body but uses Positioned(left/right) to avoid
+    // covering the sidebar, so sidebar taps are not intercepted.
+    // Tapping the visible body area closes the sidebar instead of triggering body links.
     return Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        // Layer 1: Scrim overlay (bottom-most)
-        // Lightweight ColoredBox instead of Container.
-        // Positioned beneath sidebars and body so that taps on
-        // interactive elements are not blocked.
-        AnimatedBuilder(
-          animation: Listenable.merge([_leftController, _rightController]),
-          builder: (context, _) {
-            final total = _leftController.value + _rightController.value;
-            if (total <= 0) return const SizedBox.shrink();
-            return Positioned.fill(
-              child: GestureDetector(
-                onTap: closeAll,
-                child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: total.clamp(0.0, 1.0) * 0.4,
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-
-        // Layer 2: Left sidebar
+        // Layer 1: Left sidebar
         // Fixed Positioned off-screen + Transform.translate + Transform.scale
         // The scale creates a subtle zoom effect (97% → 100%) as it slides in.
         AnimatedBuilder(
@@ -213,7 +202,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 3: Right sidebar
+        // Layer 2: Right sidebar
         AnimatedBuilder(
           animation: _rightController,
           builder: (context, _) {
@@ -237,7 +226,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 4: Main body (above scrim and sidebars)
+        // Layer 3: Main body
         // Uses Transform.translate to avoid layout recalculation
         // on every animation frame.
         // Positioned.fill keeps the widget tree stable; only the
@@ -272,7 +261,35 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           ),
         ),
 
-        // Layer 5: FAB (above body)
+        // Layer 4: Scrim overlay (above body, positioned to avoid sidebar)
+        // Only covers the visible body area so taps there close the sidebar,
+        // while sidebar content remains tappable.
+        AnimatedBuilder(
+          animation: Listenable.merge([_leftController, _rightController]),
+          builder: (context, _) {
+            final total = _leftController.value + _rightController.value;
+            if (total <= 0) return const SizedBox.shrink();
+            final leftInset = _leftController.value * widget.leftSidebarWidth;
+            final rightInset = _rightController.value * widget.rightSidebarWidth;
+            return Positioned(
+              left: leftInset,
+              right: rightInset,
+              top: 0,
+              bottom: 0,
+              child: GestureDetector(
+                onTap: closeAll,
+                behavior: HitTestBehavior.opaque,
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: total.clamp(0.0, 1.0) * 0.4,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+
+        // Layer 5: FAB (above scrim)
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {

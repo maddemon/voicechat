@@ -23,14 +23,14 @@ class ChatSummaryMixin {
     _llmClient = client;
   }
 
-  Future<String> generateTitle(String firstMessage) async {
+  Future<String> generateTitle(String context) async {
     if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
     }
     final title = await _llmClient!.chatSync(
       messages: [
         oai.ChatMessage.user(
-          '根据以下用户的第一条消息，为这次对话生成一个简短的标题（不超过20个字），直接返回标题内容，不要任何额外说明。\n\n用户消息：$firstMessage',
+          '根据以下对话内容，为这次对话生成一个简短的标题（不超过20个字），直接返回标题内容，不要任何额外说明。\n\n对话内容：$context',
         ),
       ],
       model: AppConfig.defaultModel,
