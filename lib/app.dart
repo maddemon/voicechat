@@ -18,6 +18,7 @@ import 'domain/models/project.dart';
 import 'providers/tts_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/sound_alert_provider.dart';
+import 'providers/navigation_stack_provider.dart';
 import 'services/resource_decompress_service.dart';
 
 class VoiceChatApp extends StatelessWidget {
@@ -197,17 +198,25 @@ class _AppShellState extends State<_AppShell> {
             return;
           }
           final location = GoRouterState.of(context).matchedLocation;
-          if (location == '/settings') {
-            context.go('/chat');
-            return;
-          }
           if (location == '/chat') {
+            final chatProvider = context.read<ChatProvider>();
             final projectProvider = context.read<ProjectProvider>();
+            if (chatProvider.currentChat != null) {
+              chatProvider.clearCurrentChat();
+              context.read<NavigationStackProvider>().clearHistory();
+              return;
+            }
             if (!projectProvider.currentProject.isDefault) {
               projectProvider.clearCurrentProject();
-              context.read<ChatProvider>().loadChats(Project.defaultId);
-              context.read<ChatProvider>().clearCurrentChat();
+              chatProvider.loadChats(Project.defaultId);
+              chatProvider.clearCurrentChat();
+              context.read<NavigationStackProvider>().clearHistory();
+              return;
             }
+          }
+          final navStack = context.read<NavigationStackProvider>();
+          if (navStack.canGoBack) {
+            context.go(navStack.goBack()!);
           }
         },
         child: widget.child,

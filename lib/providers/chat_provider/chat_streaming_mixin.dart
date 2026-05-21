@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/tool_call_status.dart';
 import '../../services/llm_client.dart';
-import '../../utils/error_handler.dart';
 import '../chat_provider.dart' show ChatState;
 
 /// ChatProvider 的流式消息处理模块

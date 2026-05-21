@@ -1,10 +1,11 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
 import '../app_scaffold.dart';
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
+import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 import '../utils/dialogs.dart';
 import '../utils/time_formatter.dart';
@@ -25,7 +26,7 @@ class AppDrawer extends StatelessWidget {
               final projectProvider = context.read<ProjectProvider>();
               chatProvider.clearCurrentChat();
               projectProvider.clearCurrentProject();
-              Navigator.pop(context);
+              dualSidebarKey.currentState?.closeAll();
               context.go('/chat');
             },
             child: Container(
@@ -66,17 +67,6 @@ class AppDrawer extends StatelessWidget {
                     .where((p) => !p.isDefault)
                     .toList();
 
-                final allDocuments = <_DocumentEntry>[];
-                for (final project in projectProvider.projects) {
-                  for (final doc in project.documents) {
-                    allDocuments.add(_DocumentEntry(
-                      project: project,
-                      docPath: doc,
-                      filename: doc.split(Platform.pathSeparator).last,
-                    ));
-                  }
-                }
-
                 return ListView(
                   padding: EdgeInsets.zero,
                   children: [
@@ -98,7 +88,7 @@ class AppDrawer extends StatelessWidget {
                             title: '新建',
                             isCompact: true,
                             onTap: () {
-                              Navigator.pop(context);
+                              dualSidebarKey.currentState?.closeAll();
                               showCreateProjectDialog(context);
                             },
                           ),
@@ -134,7 +124,7 @@ class AppDrawer extends StatelessWidget {
                                     projectProvider.clearCurrentProject();
                                     chatProvider.loadChats(Project.defaultId);
                                     chatProvider.clearCurrentChat();
-                                    Navigator.pop(context);
+                                    dualSidebarKey.currentState?.closeAll();
                                     context.go('/chat');
                                   },
                                 )
@@ -149,7 +139,7 @@ class AppDrawer extends StatelessWidget {
                               chatProvider.loadChats(project.id);
                               chatProvider.clearCurrentChat();
                             }
-                            Navigator.pop(context);
+                            dualSidebarKey.currentState?.closeAll();
                             context.go('/chat');
                           },
                         );
@@ -160,8 +150,11 @@ class AppDrawer extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: TextButton(
                           onPressed: () {
+                            context
+                                .read<NavigationStackProvider>()
+                                .navigate('/projects');
+                            dualSidebarKey.currentState?.closeAll();
                             context.go('/projects');
-                            Navigator.pop(context);
                           },
                           child: Text(
                             '查看全部主题 (${projects.length})',
@@ -212,7 +205,7 @@ class AppDrawer extends StatelessWidget {
                           onTap: () async {
                             await chatProvider.switchChat(chat);
                             if (context.mounted) {
-                              Navigator.pop(context);
+                              dualSidebarKey.currentState?.closeAll();
                               context.go('/chat');
                             }
                           },
@@ -223,8 +216,11 @@ class AppDrawer extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: TextButton(
                             onPressed: () {
+                              context
+                                  .read<NavigationStackProvider>()
+                                  .navigate('/chats');
+                              dualSidebarKey.currentState?.closeAll();
                               context.go('/chats');
-                              Navigator.pop(context);
                             },
                             child: Text(
                               '查看全部 (${chats.length})',
@@ -236,66 +232,6 @@ class AppDrawer extends StatelessWidget {
                           ),
                         ),
                     ],
-
-                    const Divider(),
-
-                    // 文档区
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
-                      child: Text(
-                        '文档',
-                        style: TextStyle(
-                          fontSize: 12.0,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.outline,
-                        ),
-                      ),
-                    ),
-
-                    if (allDocuments.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0, vertical: 8.0),
-                        child: Text(
-                          '暂无文档',
-                          style: TextStyle(
-                            fontSize: 13.0,
-                            color: colorScheme.outline.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      )
-                    else
-                      ...allDocuments.take(maxDisplay).map((entry) {
-                        return _DrawerMenuItem(
-                          icon: Icons.description,
-                          title: entry.filename,
-                          subtitle: entry.project.isDefault
-                              ? null
-                              : entry.project.name,
-                          onTap: () {
-                            Navigator.pop(context);
-                            _viewDocument(context, entry);
-                          },
-                        );
-                      }),
-
-                    if (allDocuments.length > maxDisplay)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            dualSidebarKey.currentState?.openRightSidebar();
-                          },
-                          child: Text(
-                            '查看全部文档 (${allDocuments.length})',
-                            style: TextStyle(
-                              fontSize: 13.0,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 );
               },
@@ -311,37 +247,13 @@ class AppDrawer extends StatelessWidget {
               icon: Icons.settings,
               title: '设置',
               onTap: () {
+                context
+                    .read<NavigationStackProvider>()
+                    .navigate('/settings');
+                dualSidebarKey.currentState?.closeAll();
                 context.go('/settings');
-                Navigator.pop(context);
               },
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _viewDocument(BuildContext context, _DocumentEntry entry) async {
-    final fullPath = await context
-        .read<ProjectProvider>()
-        .pathResolver
-        .getDocumentFullPath(entry.docPath);
-    final file = File(fullPath);
-    if (!await file.exists()) return;
-    final content = await file.readAsString();
-    if (!context.mounted) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(entry.filename),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(child: SelectableText(content)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('关闭'),
           ),
         ],
       ),
@@ -398,15 +310,7 @@ class _DrawerMenuItem extends StatelessWidget {
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle!,
-              style: TextStyle(
-                fontSize: 12.0,
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            )
-          : null,
+      subtitle: null,
       trailing: trailing,
       selected: isSelected,
       onTap: onTap,
@@ -414,14 +318,4 @@ class _DrawerMenuItem extends StatelessWidget {
   }
 }
 
-class _DocumentEntry {
-  final Project project;
-  final String docPath;
-  final String filename;
 
-  _DocumentEntry({
-    required this.project,
-    required this.docPath,
-    required this.filename,
-  });
-}

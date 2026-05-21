@@ -23,6 +23,7 @@ import 'providers/tts_provider.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'providers/voice_chat_orchestrator.dart';
 import 'providers/input_mode_provider.dart';
+import 'providers/navigation_stack_provider.dart';
 import 'providers/sound_alert_provider.dart';
 import 'services/sound_alert_service.dart';
 import 'utils/document_path_resolver.dart';
@@ -113,6 +114,11 @@ Future<void> configureDependencies() async {
   final settingsProvider = SettingsProvider();
   await settingsProvider.loadSettings();
   getIt.registerSingleton<SettingsProvider>(settingsProvider);
+
+  // ─── NavigationStackProvider（全局路由历史管理）─────────────
+  getIt.registerLazySingleton<NavigationStackProvider>(
+    () => NavigationStackProvider(),
+  );
 }
 
 void disposeDependencies() {
@@ -138,6 +144,7 @@ class InjectedProviders extends StatelessWidget {
         ChangeNotifierProvider.value(value: getIt<VoiceChatOrchestrator>()),
         ChangeNotifierProvider.value(value: getIt<InputModeProvider>()),
         ChangeNotifierProvider.value(value: getIt<SoundAlertProvider>()),
+        ChangeNotifierProvider.value(value: getIt<NavigationStackProvider>()),
       ],
       child: child,
     );

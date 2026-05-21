@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../app_scaffold.dart';
 import '../providers/chat_provider.dart';
+import '../providers/navigation_stack_provider.dart';
 import '../utils/time_formatter.dart';
 
 class ChatListScreen extends StatelessWidget {
@@ -125,6 +126,9 @@ class ChatListScreen extends StatelessWidget {
                       onTap: () async {
                         await chatProvider.switchChat(chat);
                         if (context.mounted) {
+                          context
+                              .read<NavigationStackProvider>()
+                              .navigate('/chat');
                           context.go('/chat');
                         }
                       },

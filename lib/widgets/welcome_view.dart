@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
+import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 import '../utils/dialogs.dart';
 import 'action_card.dart';
@@ -65,7 +66,12 @@ class WelcomeView extends StatelessWidget {
                 child: ActionCard(
                   icon: Icons.settings,
                   title: '设置',
-                  onTap: () => context.go('/settings'),
+                  onTap: () {
+                    context
+                        .read<NavigationStackProvider>()
+                        .navigate('/settings');
+                    context.go('/settings');
+                  },
                   vertical: true,
                 ),
               ),
@@ -90,7 +96,12 @@ class WelcomeView extends StatelessWidget {
                 )),
             if (recentProjects.length > 3)
               TextButton(
-                onPressed: () => context.go('/projects'),
+                onPressed: () {
+                  context
+                      .read<NavigationStackProvider>()
+                      .navigate('/projects');
+                  context.go('/projects');
+                },
                 child: Text('查看全部 (${recentProjects.length})'),
               ),
             const SizedBox(height: 16),
@@ -120,7 +131,12 @@ class WelcomeView extends StatelessWidget {
           }),
           if (chatProvider.chats.length > 3)
             TextButton(
-              onPressed: () => context.go('/chats'),
+              onPressed: () {
+                context
+                    .read<NavigationStackProvider>()
+                    .navigate('/chats');
+                context.go('/chats');
+              },
               child: Text('查看全部 (${chatProvider.chats.length})'),
             ),
         ],

@@ -132,7 +132,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     final velocity = details.primaryVelocity ?? 0.0;
 
     if (_leftController.value > 0 && _rightController.value <= 0) {
-      if (velocity < -100 || _leftController.value < 0.5) {
+      if (velocity < -50 || _leftController.value < 0.5) {
         _leftController.reverse();
       } else {
         _leftController.forward();
@@ -141,7 +141,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     }
 
     if (_rightController.value > 0 && _leftController.value <= 0) {
-      if (velocity > 100 || _rightController.value < 0.5) {
+      if (velocity > 50 || _rightController.value < 0.5) {
         _rightController.reverse();
       } else {
         _rightController.forward();
@@ -157,84 +157,111 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    // Z-order (bottom to top):
+    //   Scrim → LeftSidebar → RightSidebar → Body → FAB → GestureDetector
+    // The scrim must be BELOW the sidebars so sidebar taps are not intercepted.
+    // The body must be ABOVE the scrim so body taps go to body first, then
+    // only unhandled taps (on body background) fall through to close the sidebar.
     return Stack(
+      clipBehavior: Clip.hardEdge,
       children: [
+        // Layer 1: Scrim overlay (bottom-most)
+        // Lightweight ColoredBox instead of Container.
+        // Positioned beneath sidebars and body so that taps on
+        // interactive elements are not blocked.
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
-            final leftValue = _leftController.value;
-            final rightValue = _rightController.value;
-            final bodyOffset = leftValue * widget.leftSidebarWidth -
-                rightValue * widget.rightSidebarWidth;
-
-            final leftSidebarOffset =
-                (leftValue - 1.0) * widget.leftSidebarWidth;
-            final rightSidebarOffset =
-                (rightValue - 1.0) * widget.rightSidebarWidth;
-
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                if (leftValue > 0)
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    left: leftSidebarOffset,
-                    width: widget.leftSidebarWidth,
-                    child: widget.leftSidebar,
-                  ),
-                if (rightValue > 0)
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    right: rightSidebarOffset,
-                    width: widget.rightSidebarWidth,
-                    child: widget.rightSidebar,
-                  ),
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: closeAll,
-                    behavior: HitTestBehavior.translucent,
-                    child: Container(
-                      color: Colors.black.withValues(
-                        alpha: (leftValue + rightValue).clamp(0.0, 1.0) * 0.4,
-                      ),
-                    ),
+            final total = _leftController.value + _rightController.value;
+            if (total <= 0) return const SizedBox.shrink();
+            return Positioned.fill(
+              child: GestureDetector(
+                onTap: closeAll,
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: total.clamp(0.0, 1.0) * 0.4,
                   ),
                 ),
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  left: bodyOffset,
-                  right: -bodyOffset,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: colorScheme.surface,
-                      boxShadow: (leftValue > 0 || rightValue > 0)
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.2),
-                                blurRadius: 16.0 * (leftValue + rightValue),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: widget.body,
-                  ),
-                ),
-              ],
+              ),
             );
           },
         ),
+
+        // Layer 2: Left sidebar
+        // Fixed Positioned off-screen + Transform.translate
+        // so the Positioned widget itself never changes during animation.
+        AnimatedBuilder(
+          animation: _leftController,
+          builder: (context, _) {
+            if (_leftController.value <= 0) return const SizedBox.shrink();
+            return Positioned(
+              left: -widget.leftSidebarWidth,
+              top: 0,
+              bottom: 0,
+              width: widget.leftSidebarWidth,
+              child: Transform.translate(
+                offset:
+                    Offset(_leftController.value * widget.leftSidebarWidth, 0),
+                child: widget.leftSidebar,
+              ),
+            );
+          },
+        ),
+
+        // Layer 3: Right sidebar
+        AnimatedBuilder(
+          animation: _rightController,
+          builder: (context, _) {
+            if (_rightController.value <= 0) return const SizedBox.shrink();
+            return Positioned(
+              right: -widget.rightSidebarWidth,
+              top: 0,
+              bottom: 0,
+              width: widget.rightSidebarWidth,
+              child: Transform.translate(
+                offset: Offset(
+                    -_rightController.value * widget.rightSidebarWidth, 0),
+                child: widget.rightSidebar,
+              ),
+            );
+          },
+        ),
+
+        // Layer 4: Main body (above scrim and sidebars)
+        // Uses Transform.translate to avoid layout recalculation
+        // on every animation frame.
+        // Positioned.fill keeps the widget tree stable; only the
+        // paint transform changes during animation.
         Positioned.fill(
-          child: GestureDetector(
-            onHorizontalDragStart: _onHorizontalDragStart,
-            onHorizontalDragUpdate: _onHorizontalDragUpdate,
-            onHorizontalDragEnd: _onHorizontalDragEnd,
-            behavior: HitTestBehavior.translucent,
-            child: const SizedBox.expand(),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_leftController, _rightController]),
+            builder: (context, _) {
+              final bodyOffset = _leftController.value * widget.leftSidebarWidth -
+                  _rightController.value * widget.rightSidebarWidth;
+              final hasShadow =
+                  _leftController.value > 0 || _rightController.value > 0;
+              return Transform.translate(
+                offset: Offset(bodyOffset, 0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surface,
+                    boxShadow: hasShadow
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 16.0,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: widget.body,
+                ),
+              );
+            },
           ),
         ),
+
+        // Layer 5: FAB (above body)
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -250,6 +277,17 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
               child: widget.floatingActionButton!,
             );
           },
+        ),
+
+        // Layer 6: Gesture detector (top-most, never rebuilds)
+        Positioned.fill(
+          child: GestureDetector(
+            onHorizontalDragStart: _onHorizontalDragStart,
+            onHorizontalDragUpdate: _onHorizontalDragUpdate,
+            onHorizontalDragEnd: _onHorizontalDragEnd,
+            behavior: HitTestBehavior.translucent,
+            child: const SizedBox.expand(),
+          ),
         ),
       ],
     );
