@@ -113,11 +113,14 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     return Consumer<ChatProvider>(
       builder: (context, chatProvider, _) {
         final projectProvider = context.watch<ProjectProvider>();
-        final chatTitle = chatProvider.currentChat?.title ?? '对话';
-        if (!projectProvider.currentProject.isDefault) {
-          return Text('${projectProvider.currentProject.name} - $chatTitle');
+        final chat = chatProvider.currentChat;
+        if (chat == null) {
+          if (projectProvider.currentProject.isDefault) {
+            return const SizedBox.shrink();
+          }
+          return Text(projectProvider.currentProject.name);
         }
-        return Text(chatTitle);
+        return Text(chat.title);
       },
     );
   }

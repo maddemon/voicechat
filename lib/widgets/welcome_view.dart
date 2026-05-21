@@ -7,8 +7,6 @@ import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 import '../utils/dialogs.dart';
-import 'action_card.dart';
-import 'recent_chat_list.dart';
 
 class WelcomeView extends StatelessWidget {
   final VoidCallback onNewChat;
@@ -24,7 +22,6 @@ class WelcomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final projectProvider = context.watch<ProjectProvider>();
-    final chatProvider = context.watch<ChatProvider>();
     final recentProjects =
         List<Project>.from(projectProvider.projects.where((p) => !p.isDefault))
           ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
@@ -33,107 +30,77 @@ class WelcomeView extends StatelessWidget {
         : recentProjects;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text('开始',
-              style: theme.textTheme.titleMedium?.copyWith(
+          const Icon(Icons.favorite, size: 64, color: Colors.pink),
+          const SizedBox(height: 12),
+          Text('心旅',
+              style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               )),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Text(
+            '你的 AI 语音伴侣，随时陪伴，暖心交流',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
+          ),
+          const SizedBox(height: 40),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: ActionCard(
-                  icon: Icons.chat_bubble_outline,
-                  title: '新对话',
-                  onTap: onNewChat,
-                  vertical: true,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ActionCard(
-                  icon: Icons.folder_open,
-                  title: '新主题',
-                  onTap: () => showCreateProjectDialog(context),
-                  vertical: true,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ActionCard(
-                  icon: Icons.settings,
-                  title: '设置',
-                  onTap: () {
-                    context
-                        .read<NavigationStackProvider>()
-                        .navigate('/settings');
-                    context.go('/settings');
-                  },
-                  vertical: true,
-                ),
+              Text('我的主题',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  )),
+              IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: '新建主题',
+                onPressed: () => showCreateProjectDialog(context),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          if (recentProjectsLimited.isNotEmpty) ...[
-            Text('主题',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                )),
-            const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          if (recentProjectsLimited.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text(
+                  '暂无主题，点击右侧 + 创建',
+                  style: TextStyle(color: theme.colorScheme.outline),
+                ),
+              ),
+            )
+          else
             ...recentProjectsLimited.map((project) => ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.folder),
                   title: Text(project.name),
-                  subtitle: Text('文档 ${project.documents.length}'),
+                  subtitle: Text(
+                    '文档 ${project.documents.length}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
                   onTap: () {
                     context.read<ProjectProvider>().setCurrentProject(project);
                     context.read<ChatProvider>().loadChats(project.id);
                     onChatSelected();
                   },
                 )),
-            if (recentProjects.length > 3)
-              TextButton(
+          if (recentProjects.length > 3)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
                 onPressed: () {
                   context.read<NavigationStackProvider>().navigate('/projects');
                   context.go('/projects');
                 },
                 child: Text('查看全部 (${recentProjects.length})'),
               ),
-            const SizedBox(height: 16),
-          ],
-          Text('最近',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              )),
-          const SizedBox(height: 12),
-          RecentChatList(onChatTap: (chatId) async {
-            final chatProvider = context.read<ChatProvider>();
-            final chat = await chatProvider.getChat(chatId);
-            if (chat != null && context.mounted) {
-              if (chat.projectId != null) {
-                final projectProvider = context.read<ProjectProvider>();
-                final project = projectProvider.projects
-                    .where((p) => p.id == chat.projectId)
-                    .firstOrNull;
-                if (project != null) {
-                  projectProvider.setCurrentProject(project);
-                  chatProvider.loadChats(project.id);
-                }
-              }
-              await chatProvider.switchChat(chat);
-              onChatSelected();
-            }
-          }),
-          if (chatProvider.chats.length > 3)
-            TextButton(
-              onPressed: () {
-                context.read<NavigationStackProvider>().navigate('/chats');
-                context.go('/chats');
-              },
-              child: Text('查看全部 (${chatProvider.chats.length})'),
             ),
         ],
       ),

@@ -73,12 +73,6 @@ class DocumentListSection extends StatelessWidget {
           ...project.documents.map((doc) => ListTile(
                 leading: const Icon(Icons.description),
                 title: Text(doc.split(Platform.pathSeparator).last),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () => context
-                      .read<ProjectProvider>()
-                      .removeDocument(project.id, doc),
-                ),
                 onTap: () => onView(doc),
               )),
       ],
