@@ -8,11 +8,11 @@ import '../domain/models/settings.dart';
 import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
-import 'settings/deepseek_config_card.dart';
+import 'settings/about_card.dart';
 import 'settings/asr_config_card.dart';
+import 'settings/deepseek_config_card.dart';
 import 'settings/search_config_card.dart';
 import 'settings/tts_config_card.dart';
-import 'settings/about_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -67,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final settingsProvider = context.read<SettingsProvider>();
       final ttsProvider = context.read<TtsProvider>();
       final chatProvider = context.read<ChatProvider>();
+      final previousSpeed = settingsProvider.settings.ttsSpeed;
       await settingsProvider.updateSettings(
         settingsProvider.settings.copyWith(
           deepseekApiKey: _apiKeyController.text.trim(),
@@ -79,14 +80,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           maxRecordingDurationMs: _maxRecordingDurationMs,
         ),
       );
-      final currentSpeed = settingsProvider.settings.ttsSpeed;
       chatProvider.updateSearchConfig(
         settingsProvider.settings.copyWith(
           searchEngine: _searchEngine,
           searchApiKey: _searchApiKeyController.text.trim(),
         ),
       );
-      if (_ttsSpeed != currentSpeed) {
+      if (_ttsSpeed != previousSpeed) {
         await ttsProvider.setSpeed(_ttsSpeed);
       }
     } catch (e) {
@@ -262,7 +262,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('音频检测阈值', style: theme.textTheme.titleMedium),
                 const Spacer(),
                 Text(
-                  '${_audioDetectionThreshold.toStringAsFixed(2)}',
+                  _audioDetectionThreshold.toStringAsFixed(2),
                   style: TextStyle(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -310,7 +310,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('最大录音时长', style: theme.textTheme.titleMedium),
                 const Spacer(),
                 Text(
-                  '${durationSeconds}秒',
+                  '$durationSeconds秒',
                   style: TextStyle(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -330,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               min: 10000,
               max: 120000,
               divisions: 11,
-              label: '${durationSeconds}秒',
+              label: '$durationSeconds秒',
               onChanged: (value) {
                 setState(() => _maxRecordingDurationMs = value.toInt());
                 _scheduleAutoSave();

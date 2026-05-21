@@ -100,9 +100,9 @@ class LlmService {
                   reasoningContentRaw != 'null')
               ? reasoningContentRaw
               : null;
-          dev.log(
-              '[LLM] delta: content="${content ?? 'null'}", reasoning="${reasoningContent ?? 'null'}"',
-              name: 'DeepThinking');
+          //dev.log(
+          //    '[LLM] delta: content="${content ?? 'null'}", reasoning="${reasoningContent ?? 'null'}"',
+          //    name: 'DeepThinking');
 
           // 优先输出 reasoning_content（思考阶段）
           if (reasoningContent != null) {

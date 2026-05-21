@@ -16,7 +16,9 @@ class AecRecorderService {
   bool get aecEnabled => _aecEnabled;
 
   Future<bool> start(void Function(Int16List samples)? onAudioData) async {
-    if (_isRecording) return true;
+    if (_isRecording) {
+      await stop();
+    }
 
     try {
       _audioSubscription = _eventChannel.receiveBroadcastStream().map((event) {
