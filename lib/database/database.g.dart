@@ -1529,6 +1529,358 @@ class FilterRulesCompanion extends UpdateCompanion<FilterRuleRow> {
   }
 }
 
+class $DocumentMetasTable extends DocumentMetas
+    with TableInfo<$DocumentMetasTable, DocumentMetaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DocumentMetasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _projectIdMeta =
+      const VerificationMeta('projectId');
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+      'project_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _filenameMeta =
+      const VerificationMeta('filename');
+  @override
+  late final GeneratedColumn<String> filename = GeneratedColumn<String>(
+      'filename', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _summaryMeta =
+      const VerificationMeta('summary');
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+      'summary', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _lastModifiedMeta =
+      const VerificationMeta('lastModified');
+  @override
+  late final GeneratedColumn<DateTime> lastModified = GeneratedColumn<DateTime>(
+      'last_modified', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, projectId, filename, summary, lastModified, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'document_metas';
+  @override
+  VerificationContext validateIntegrity(Insertable<DocumentMetaRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(_projectIdMeta,
+          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('filename')) {
+      context.handle(_filenameMeta,
+          filename.isAcceptableOrUnknown(data['filename']!, _filenameMeta));
+    } else if (isInserting) {
+      context.missing(_filenameMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(_summaryMeta,
+          summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta));
+    }
+    if (data.containsKey('last_modified')) {
+      context.handle(
+          _lastModifiedMeta,
+          lastModified.isAcceptableOrUnknown(
+              data['last_modified']!, _lastModifiedMeta));
+    } else if (isInserting) {
+      context.missing(_lastModifiedMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DocumentMetaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DocumentMetaRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}project_id'])!,
+      filename: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}filename'])!,
+      summary: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}summary']),
+      lastModified: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_modified'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $DocumentMetasTable createAlias(String alias) {
+    return $DocumentMetasTable(attachedDatabase, alias);
+  }
+}
+
+class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
+  final String id;
+  final String projectId;
+  final String filename;
+  final String? summary;
+  final DateTime lastModified;
+  final DateTime createdAt;
+  const DocumentMetaRow(
+      {required this.id,
+      required this.projectId,
+      required this.filename,
+      this.summary,
+      required this.lastModified,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['filename'] = Variable<String>(filename);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
+    map['last_modified'] = Variable<DateTime>(lastModified);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  DocumentMetasCompanion toCompanion(bool nullToAbsent) {
+    return DocumentMetasCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      filename: Value(filename),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
+      lastModified: Value(lastModified),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DocumentMetaRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DocumentMetaRow(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      filename: serializer.fromJson<String>(json['filename']),
+      summary: serializer.fromJson<String?>(json['summary']),
+      lastModified: serializer.fromJson<DateTime>(json['lastModified']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'filename': serializer.toJson<String>(filename),
+      'summary': serializer.toJson<String?>(summary),
+      'lastModified': serializer.toJson<DateTime>(lastModified),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DocumentMetaRow copyWith(
+          {String? id,
+          String? projectId,
+          String? filename,
+          Value<String?> summary = const Value.absent(),
+          DateTime? lastModified,
+          DateTime? createdAt}) =>
+      DocumentMetaRow(
+        id: id ?? this.id,
+        projectId: projectId ?? this.projectId,
+        filename: filename ?? this.filename,
+        summary: summary.present ? summary.value : this.summary,
+        lastModified: lastModified ?? this.lastModified,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  DocumentMetaRow copyWithCompanion(DocumentMetasCompanion data) {
+    return DocumentMetaRow(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      filename: data.filename.present ? data.filename.value : this.filename,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      lastModified: data.lastModified.present
+          ? data.lastModified.value
+          : this.lastModified,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DocumentMetaRow(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('filename: $filename, ')
+          ..write('summary: $summary, ')
+          ..write('lastModified: $lastModified, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, projectId, filename, summary, lastModified, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DocumentMetaRow &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.filename == this.filename &&
+          other.summary == this.summary &&
+          other.lastModified == this.lastModified &&
+          other.createdAt == this.createdAt);
+}
+
+class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> filename;
+  final Value<String?> summary;
+  final Value<DateTime> lastModified;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const DocumentMetasCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.filename = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.lastModified = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DocumentMetasCompanion.insert({
+    required String id,
+    required String projectId,
+    required String filename,
+    this.summary = const Value.absent(),
+    required DateTime lastModified,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        projectId = Value(projectId),
+        filename = Value(filename),
+        lastModified = Value(lastModified),
+        createdAt = Value(createdAt);
+  static Insertable<DocumentMetaRow> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? filename,
+    Expression<String>? summary,
+    Expression<DateTime>? lastModified,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (filename != null) 'filename': filename,
+      if (summary != null) 'summary': summary,
+      if (lastModified != null) 'last_modified': lastModified,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DocumentMetasCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? projectId,
+      Value<String>? filename,
+      Value<String?>? summary,
+      Value<DateTime>? lastModified,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return DocumentMetasCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      filename: filename ?? this.filename,
+      summary: summary ?? this.summary,
+      lastModified: lastModified ?? this.lastModified,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (filename.present) {
+      map['filename'] = Variable<String>(filename.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (lastModified.present) {
+      map['last_modified'] = Variable<DateTime>(lastModified.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DocumentMetasCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('filename: $filename, ')
+          ..write('summary: $summary, ')
+          ..write('lastModified: $lastModified, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1536,12 +1888,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MessagesTable messages = $MessagesTable(this);
   late final $ChatsTable chats = $ChatsTable(this);
   late final $FilterRulesTable filterRules = $FilterRulesTable(this);
+  late final $DocumentMetasTable documentMetas = $DocumentMetasTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [projects, messages, chats, filterRules];
+      [projects, messages, chats, filterRules, documentMetas];
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
@@ -2320,6 +2673,195 @@ typedef $$FilterRulesTableProcessedTableManager = ProcessedTableManager<
     ),
     FilterRuleRow,
     PrefetchHooks Function()>;
+typedef $$DocumentMetasTableCreateCompanionBuilder = DocumentMetasCompanion
+    Function({
+  required String id,
+  required String projectId,
+  required String filename,
+  Value<String?> summary,
+  required DateTime lastModified,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$DocumentMetasTableUpdateCompanionBuilder = DocumentMetasCompanion
+    Function({
+  Value<String> id,
+  Value<String> projectId,
+  Value<String> filename,
+  Value<String?> summary,
+  Value<DateTime> lastModified,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$DocumentMetasTableFilterComposer
+    extends Composer<_$AppDatabase, $DocumentMetasTable> {
+  $$DocumentMetasTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get filename => $composableBuilder(
+      column: $table.filename, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastModified => $composableBuilder(
+      column: $table.lastModified, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$DocumentMetasTableOrderingComposer
+    extends Composer<_$AppDatabase, $DocumentMetasTable> {
+  $$DocumentMetasTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get filename => $composableBuilder(
+      column: $table.filename, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastModified => $composableBuilder(
+      column: $table.lastModified,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DocumentMetasTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DocumentMetasTable> {
+  $$DocumentMetasTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get filename =>
+      $composableBuilder(column: $table.filename, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastModified => $composableBuilder(
+      column: $table.lastModified, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$DocumentMetasTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $DocumentMetasTable,
+    DocumentMetaRow,
+    $$DocumentMetasTableFilterComposer,
+    $$DocumentMetasTableOrderingComposer,
+    $$DocumentMetasTableAnnotationComposer,
+    $$DocumentMetasTableCreateCompanionBuilder,
+    $$DocumentMetasTableUpdateCompanionBuilder,
+    (
+      DocumentMetaRow,
+      BaseReferences<_$AppDatabase, $DocumentMetasTable, DocumentMetaRow>
+    ),
+    DocumentMetaRow,
+    PrefetchHooks Function()> {
+  $$DocumentMetasTableTableManager(_$AppDatabase db, $DocumentMetasTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DocumentMetasTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DocumentMetasTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DocumentMetasTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> projectId = const Value.absent(),
+            Value<String> filename = const Value.absent(),
+            Value<String?> summary = const Value.absent(),
+            Value<DateTime> lastModified = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              DocumentMetasCompanion(
+            id: id,
+            projectId: projectId,
+            filename: filename,
+            summary: summary,
+            lastModified: lastModified,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String projectId,
+            required String filename,
+            Value<String?> summary = const Value.absent(),
+            required DateTime lastModified,
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              DocumentMetasCompanion.insert(
+            id: id,
+            projectId: projectId,
+            filename: filename,
+            summary: summary,
+            lastModified: lastModified,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$DocumentMetasTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $DocumentMetasTable,
+    DocumentMetaRow,
+    $$DocumentMetasTableFilterComposer,
+    $$DocumentMetasTableOrderingComposer,
+    $$DocumentMetasTableAnnotationComposer,
+    $$DocumentMetasTableCreateCompanionBuilder,
+    $$DocumentMetasTableUpdateCompanionBuilder,
+    (
+      DocumentMetaRow,
+      BaseReferences<_$AppDatabase, $DocumentMetasTable, DocumentMetaRow>
+    ),
+    DocumentMetaRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2332,4 +2874,6 @@ class $AppDatabaseManager {
       $$ChatsTableTableManager(_db, _db.chats);
   $$FilterRulesTableTableManager get filterRules =>
       $$FilterRulesTableTableManager(_db, _db.filterRules);
+  $$DocumentMetasTableTableManager get documentMetas =>
+      $$DocumentMetasTableTableManager(_db, _db.documentMetas);
 }

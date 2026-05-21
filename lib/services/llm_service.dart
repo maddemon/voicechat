@@ -121,7 +121,7 @@ class LlmService {
   }
 
   Future<String> chatSync({
-    required List<Map<String, String>> messages,
+    required List<Map<String, Object?>> messages,
     String model = 'deepseek-v4-flash',
     double temperature = 0.7,
   }) async {
@@ -148,14 +148,19 @@ class LlmService {
     double temperature = 0.7,
     bool deepThinkingEnabled = false,
   }) async {
+    final hasTools = tools.isNotEmpty;
+    final canUseDeepThinking = deepThinkingEnabled && !hasTools;
     final requestData = <String, Object?>{
       'model': model,
       'messages': messages,
       'stream': false,
-      'tools': tools,
     };
 
-    if (deepThinkingEnabled) {
+    if (hasTools) {
+      requestData['tools'] = tools;
+    }
+
+    if (canUseDeepThinking) {
       requestData['reasoning_effort'] = 'high';
       requestData['extra_body'] = {
         'thinking': {'type': 'enabled'},
@@ -163,6 +168,9 @@ class LlmService {
     } else {
       requestData['temperature'] = temperature;
     }
+
+    dev.log('[LLM] chatWithTools request: ${jsonEncode(requestData)}',
+        name: 'Debug');
 
     final response = await _dio.post(
       '/chat/completions',

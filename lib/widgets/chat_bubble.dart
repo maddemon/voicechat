@@ -49,6 +49,10 @@ class ChatBubble extends StatelessWidget {
                     fontSize: 15.0,
                   ),
                 ),
+                if (message.documentChanges.isNotEmpty) ...[
+                  const SizedBox(height: 6.0),
+                  _buildDocumentChanges(context),
+                ],
                 const SizedBox(height: 4.0),
                 Text(
                   timeFormat.format(message.timestamp),
@@ -70,6 +74,44 @@ class ChatBubble extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDocumentChanges(BuildContext context) {
+    return Wrap(
+      spacing: 6.0,
+      runSpacing: 4.0,
+      children: message.documentChanges.map((change) {
+        return ActionChip(
+          avatar: Icon(
+            Icons.description,
+            size: 16.0,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          label: Text(
+            '${change.filename} [+${change.added} -${change.removed}]',
+            style: TextStyle(
+              fontSize: 12.0,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(change.filename),
+                content: Text(change.diffSummary),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('关闭'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      }).toList(),
     );
   }
 }

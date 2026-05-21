@@ -99,6 +99,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     String? audioPath,
     bool deepThinkingEnabled = false,
     AppSettings? settings,
+    String? focusDocument,
   }) async {
     if (content.trim().isEmpty && audioPath == null) return;
     if (currentChat == null) return;
@@ -145,11 +146,11 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
 
       final projectOrDefault =
           project ?? Project(name: 'default', systemPrompt: '');
-      final hasDocuments = projectOrDefault.documents.isNotEmpty;
+      final shouldUseTools = project != null && project.id != 'default';
       dev.log(
           '[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}',
           name: 'Debug');
-      final stream = hasDocuments
+      final stream = shouldUseTools
           ? repository.chatStreamWithTools(
               project: projectOrDefault,
               history: history,
@@ -158,6 +159,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
               projectSummary: projectOrDefault.summary,
               deepThinkingEnabled: deepThinkingEnabled,
               defaultModel: settings?.model,
+              focusDocument: focusDocument,
             )
           : repository.chatStream(
               project: projectOrDefault,
@@ -175,6 +177,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           startTypingAnimation();
         },
         onDone: () async {
+          if (streamSubscription == null) return;
           typingTimer?.cancel();
           if (tokenBuffer.isNotEmpty || reasoningBuffer.isNotEmpty) {
             flushBuffers();
@@ -203,12 +206,14 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           }
           currentStreamingContent = '';
           currentStreamingReasoning = '';
+          streamSubscription = null;
           state = ChatState.idle;
           notify();
 
           unawaited(repository.updateChatSummary(chatId));
         },
         onError: (error, stackTrace) {
+          streamSubscription = null;
           typingTimer?.cancel();
           tokenBuffer.clear();
           reasoningBuffer.clear();

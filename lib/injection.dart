@@ -11,6 +11,10 @@ import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/nonsense_filter_repository.dart';
 import 'services/nonsense_filter_service.dart';
+import 'services/diff_service.dart';
+import 'services/document_service.dart';
+import 'services/tool_agent.dart';
+import 'services/search_service.dart';
 import 'providers/settings_provider.dart';
 import 'providers/project_provider.dart';
 import 'providers/chat_provider.dart';
@@ -21,6 +25,7 @@ import 'providers/voice_chat_orchestrator.dart';
 import 'providers/input_mode_provider.dart';
 import 'providers/sound_alert_provider.dart';
 import 'services/sound_alert_service.dart';
+import 'utils/document_path_resolver.dart';
 
 final getIt = GetIt.instance;
 
@@ -34,17 +39,34 @@ Future<void> configureDependencies() async {
   getIt.registerSingleton<ChatDao>(ChatDao(getIt<AppDatabase>()));
   getIt.registerSingleton<FilterRuleDao>(FilterRuleDao(getIt<AppDatabase>()));
 
-  // ─── Service 层 ──────────────────────────────────────────
-  getIt.registerSingleton<NonsenseFilterService>(NonsenseFilterService());
-
   // ─── Repository 层 ────────────────────────────────────────
   getIt.registerSingleton<ProjectRepository>(
     ProjectRepository(dao: getIt<ProjectDao>()),
   );
+
+  // ─── Service 层 (依赖 Repository) ────────────────────────────
+  getIt.registerSingleton<NonsenseFilterService>(NonsenseFilterService());
+  getIt.registerSingleton<DiffService>(DiffService());
+  getIt.registerSingleton<DocumentPathResolver>(DocumentPathResolver());
+  getIt.registerSingleton<DocumentService>(
+    DocumentService(
+      pathResolver: getIt<DocumentPathResolver>(),
+      diffService: getIt<DiffService>(),
+    ),
+  );
+  getIt.registerSingleton<ToolAgent>(
+    ToolAgent(
+      searchService: SearchService(),
+      documentService: getIt<DocumentService>(),
+      projectRepository: getIt<ProjectRepository>(),
+    ),
+  );
+
   getIt.registerSingleton<ChatRepository>(
     ChatRepository(
       chatDao: getIt<ChatDao>(),
       messageDao: getIt<MessageDao>(),
+      toolAgent: getIt<ToolAgent>(),
     ),
   );
   getIt.registerSingleton<NonsenseFilterRepository>(
@@ -64,6 +86,12 @@ Future<void> configureDependencies() async {
   getIt.registerFactory<ChatProvider>(
     () => ChatProvider(repository: getIt<ChatRepository>()),
   );
+
+  getIt<DocumentService>().onDocumentChanged = () {
+    try {
+      getIt<ProjectProvider>().loadProjects();
+    } catch (_) {}
+  };
   getIt.registerFactory<RecordingProvider>(() => RecordingProvider());
   getIt.registerFactory<TtsProvider>(() => TtsProvider());
   getIt.registerFactory<VoiceChatServiceProvider>(

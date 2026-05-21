@@ -147,6 +147,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
     notify();
   }
 
+  bool get isStreamActive => _streamSubscription != null;
+
   void disposeStreaming() {
     _streamSubscription?.cancel();
     _typingTimer?.cancel();

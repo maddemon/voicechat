@@ -207,7 +207,31 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   );
                             },
                           ),
-                        )),
+                        ))
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        children: [
+                          Text(
+                            '和 AI 聊天时会自动创建和修改文档',
+                            style: TextStyle(
+                              color: theme.colorScheme.outline,
+                              fontSize: 13.0,
+                            ),
+                          ),
+                          const SizedBox(height: 4.0),
+                          Text(
+                            '试试说：帮我创建一个角色设定文档',
+                            style: TextStyle(
+                              color: theme.colorScheme.primary,
+                              fontSize: 13.0,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 8.0),
                   SizedBox(
                     width: double.infinity,

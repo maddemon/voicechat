@@ -3,15 +3,17 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i5;
+import 'dart:async' as _i6;
 
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i6;
-import 'package:voicechat_app/database/daos/chat_dao.dart' as _i7;
-import 'package:voicechat_app/database/daos/message_dao.dart' as _i8;
+import 'package:mockito/src/dummies.dart' as _i7;
+import 'package:voicechat_app/database/daos/chat_dao.dart' as _i8;
+import 'package:voicechat_app/database/daos/message_dao.dart' as _i9;
+import 'package:voicechat_app/database/daos/project_dao.dart' as _i10;
 import 'package:voicechat_app/domain/models/chat.dart' as _i2;
 import 'package:voicechat_app/domain/models/message.dart' as _i3;
-import 'package:voicechat_app/services/asr_service.dart' as _i4;
+import 'package:voicechat_app/domain/models/project.dart' as _i4;
+import 'package:voicechat_app/services/asr_service.dart' as _i5;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -48,10 +50,20 @@ class _FakeChatMessage_1 extends _i1.SmartFake implements _i3.ChatMessage {
         );
 }
 
+class _FakeProject_2 extends _i1.SmartFake implements _i4.Project {
+  _FakeProject_2(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
 /// A class which mocks [AsrService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAsrService extends _i1.Mock implements _i4.AsrService {
+class MockAsrService extends _i1.Mock implements _i5.AsrService {
   MockAsrService() {
     _i1.throwOnMissingStub(this);
   }
@@ -82,31 +94,31 @@ class MockAsrService extends _i1.Mock implements _i4.AsrService {
       );
 
   @override
-  _i5.Future<String> recognize(String? audioFilePath) => (super.noSuchMethod(
+  _i6.Future<String> recognize(String? audioFilePath) => (super.noSuchMethod(
         Invocation.method(
           #recognize,
           [audioFilePath],
         ),
-        returnValue: _i5.Future<String>.value(_i6.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i7.dummyValue<String>(
           this,
           Invocation.method(
             #recognize,
             [audioFilePath],
           ),
         )),
-      ) as _i5.Future<String>);
+      ) as _i6.Future<String>);
 }
 
 /// A class which mocks [ChatDao].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockChatDao extends _i1.Mock implements _i7.ChatDao {
+class MockChatDao extends _i1.Mock implements _i8.ChatDao {
   MockChatDao() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<_i2.Chat> create({
+  _i6.Future<_i2.Chat> create({
     String? projectId,
     required String? title,
   }) =>
@@ -119,7 +131,7 @@ class MockChatDao extends _i1.Mock implements _i7.ChatDao {
             #title: title,
           },
         ),
-        returnValue: _i5.Future<_i2.Chat>.value(_FakeChat_0(
+        returnValue: _i6.Future<_i2.Chat>.value(_FakeChat_0(
           this,
           Invocation.method(
             #create,
@@ -130,47 +142,47 @@ class MockChatDao extends _i1.Mock implements _i7.ChatDao {
             },
           ),
         )),
-      ) as _i5.Future<_i2.Chat>);
+      ) as _i6.Future<_i2.Chat>);
 
   @override
-  _i5.Future<List<_i2.Chat>> getByProjectId(String? projectId) =>
+  _i6.Future<List<_i2.Chat>> getByProjectId(String? projectId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getByProjectId,
           [projectId],
         ),
-        returnValue: _i5.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
-      ) as _i5.Future<List<_i2.Chat>>);
+        returnValue: _i6.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
+      ) as _i6.Future<List<_i2.Chat>>);
 
   @override
-  _i5.Future<_i2.Chat?> getById(String? id) => (super.noSuchMethod(
+  _i6.Future<_i2.Chat?> getById(String? id) => (super.noSuchMethod(
         Invocation.method(
           #getById,
           [id],
         ),
-        returnValue: _i5.Future<_i2.Chat?>.value(),
-      ) as _i5.Future<_i2.Chat?>);
+        returnValue: _i6.Future<_i2.Chat?>.value(),
+      ) as _i6.Future<_i2.Chat?>);
 
   @override
-  _i5.Future<List<_i2.Chat>> getAll() => (super.noSuchMethod(
+  _i6.Future<List<_i2.Chat>> getAll() => (super.noSuchMethod(
         Invocation.method(
           #getAll,
           [],
         ),
-        returnValue: _i5.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
-      ) as _i5.Future<List<_i2.Chat>>);
+        returnValue: _i6.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
+      ) as _i6.Future<List<_i2.Chat>>);
 
   @override
-  _i5.Future<List<_i2.Chat>> getRecent(int? limit) => (super.noSuchMethod(
+  _i6.Future<List<_i2.Chat>> getRecent(int? limit) => (super.noSuchMethod(
         Invocation.method(
           #getRecent,
           [limit],
         ),
-        returnValue: _i5.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
-      ) as _i5.Future<List<_i2.Chat>>);
+        returnValue: _i6.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
+      ) as _i6.Future<List<_i2.Chat>>);
 
   @override
-  _i5.Future<void> updateTitle(
+  _i6.Future<void> updateTitle(
     String? id,
     String? title,
   ) =>
@@ -182,12 +194,12 @@ class MockChatDao extends _i1.Mock implements _i7.ChatDao {
             title,
           ],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i5.Future<void> updateSummary(
+  _i6.Future<void> updateSummary(
     String? id,
     String? summary,
   ) =>
@@ -199,47 +211,47 @@ class MockChatDao extends _i1.Mock implements _i7.ChatDao {
             summary,
           ],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i5.Future<void> delete(String? id) => (super.noSuchMethod(
+  _i6.Future<void> delete(String? id) => (super.noSuchMethod(
         Invocation.method(
           #delete,
           [id],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }
 
 /// A class which mocks [MessageDao].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockMessageDao extends _i1.Mock implements _i8.MessageDao {
+class MockMessageDao extends _i1.Mock implements _i9.MessageDao {
   MockMessageDao() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<_i3.ChatMessage> insert(_i3.ChatMessage? message) =>
+  _i6.Future<_i3.ChatMessage> insert(_i3.ChatMessage? message) =>
       (super.noSuchMethod(
         Invocation.method(
           #insert,
           [message],
         ),
-        returnValue: _i5.Future<_i3.ChatMessage>.value(_FakeChatMessage_1(
+        returnValue: _i6.Future<_i3.ChatMessage>.value(_FakeChatMessage_1(
           this,
           Invocation.method(
             #insert,
             [message],
           ),
         )),
-      ) as _i5.Future<_i3.ChatMessage>);
+      ) as _i6.Future<_i3.ChatMessage>);
 
   @override
-  _i5.Future<List<_i3.ChatMessage>> getByChatId(
+  _i6.Future<List<_i3.ChatMessage>> getByChatId(
     String? chatId, {
     int? limit = 50,
     int? offset = 0,
@@ -254,11 +266,11 @@ class MockMessageDao extends _i1.Mock implements _i8.MessageDao {
           },
         ),
         returnValue:
-            _i5.Future<List<_i3.ChatMessage>>.value(<_i3.ChatMessage>[]),
-      ) as _i5.Future<List<_i3.ChatMessage>>);
+            _i6.Future<List<_i3.ChatMessage>>.value(<_i3.ChatMessage>[]),
+      ) as _i6.Future<List<_i3.ChatMessage>>);
 
   @override
-  _i5.Future<List<_i3.ChatMessage>> getLastN(
+  _i6.Future<List<_i3.ChatMessage>> getLastN(
     String? chatId,
     int? n,
   ) =>
@@ -271,21 +283,21 @@ class MockMessageDao extends _i1.Mock implements _i8.MessageDao {
           ],
         ),
         returnValue:
-            _i5.Future<List<_i3.ChatMessage>>.value(<_i3.ChatMessage>[]),
-      ) as _i5.Future<List<_i3.ChatMessage>>);
+            _i6.Future<List<_i3.ChatMessage>>.value(<_i3.ChatMessage>[]),
+      ) as _i6.Future<List<_i3.ChatMessage>>);
 
   @override
-  _i5.Future<void> deleteByChatId(String? chatId) => (super.noSuchMethod(
+  _i6.Future<void> deleteByChatId(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #deleteByChatId,
           [chatId],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i5.Future<void> updateContent(
+  _i6.Future<void> updateContent(
     String? messageId,
     String? newContent,
   ) =>
@@ -297,7 +309,114 @@ class MockMessageDao extends _i1.Mock implements _i8.MessageDao {
             newContent,
           ],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+}
+
+/// A class which mocks [ProjectDao].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockProjectDao extends _i1.Mock implements _i10.ProjectDao {
+  MockProjectDao() {
+    _i1.throwOnMissingStub(this);
+  }
+
+  @override
+  _i6.Future<_i4.Project> create(_i4.CreateProjectInput? input) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #create,
+          [input],
+        ),
+        returnValue: _i6.Future<_i4.Project>.value(_FakeProject_2(
+          this,
+          Invocation.method(
+            #create,
+            [input],
+          ),
+        )),
+      ) as _i6.Future<_i4.Project>);
+
+  @override
+  _i6.Future<List<_i4.Project>> getAll() => (super.noSuchMethod(
+        Invocation.method(
+          #getAll,
+          [],
+        ),
+        returnValue: _i6.Future<List<_i4.Project>>.value(<_i4.Project>[]),
+      ) as _i6.Future<List<_i4.Project>>);
+
+  @override
+  _i6.Future<_i4.Project?> getById(String? id) => (super.noSuchMethod(
+        Invocation.method(
+          #getById,
+          [id],
+        ),
+        returnValue: _i6.Future<_i4.Project?>.value(),
+      ) as _i6.Future<_i4.Project?>);
+
+  @override
+  _i6.Future<void> update(
+    String? id, {
+    String? name,
+    String? systemPrompt,
+    String? summary,
+    String? model,
+    double? temperature,
+    List<String>? documents,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #update,
+          [id],
+          {
+            #name: name,
+            #systemPrompt: systemPrompt,
+            #summary: summary,
+            #model: model,
+            #temperature: temperature,
+            #documents: documents,
+          },
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
+  _i6.Future<void> updateSummary(
+    String? id,
+    String? summary,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateSummary,
+          [
+            id,
+            summary,
+          ],
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
+  _i6.Future<void> delete(String? id) => (super.noSuchMethod(
+        Invocation.method(
+          #delete,
+          [id],
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
+  _i6.Future<void> deleteCascade(String? id) => (super.noSuchMethod(
+        Invocation.method(
+          #deleteCascade,
+          [id],
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }

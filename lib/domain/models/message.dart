@@ -2,6 +2,37 @@ import 'package:uuid/uuid.dart';
 
 enum MessageRole { user, assistant }
 
+class DocumentChange {
+  final String filename;
+  final int added;
+  final int removed;
+  final String diffSummary;
+
+  const DocumentChange({
+    required this.filename,
+    required this.added,
+    required this.removed,
+    required this.diffSummary,
+  });
+
+  @override
+  String toString() => '📄 $filename [+$added -$removed]';
+
+  Map<String, dynamic> toJson() => {
+        'filename': filename,
+        'added': added,
+        'removed': removed,
+        'diffSummary': diffSummary,
+      };
+
+  factory DocumentChange.fromJson(Map<String, dynamic> json) => DocumentChange(
+        filename: json['filename'] as String,
+        added: json['added'] as int,
+        removed: json['removed'] as int,
+        diffSummary: json['diffSummary'] as String,
+      );
+}
+
 class ChatMessage {
   final String id;
   final String chatId;
@@ -10,6 +41,7 @@ class ChatMessage {
   final DateTime timestamp;
   final String? audioPath;
   final String? reasoningContent;
+  final List<DocumentChange> documentChanges;
 
   ChatMessage({
     String? id,
@@ -19,6 +51,7 @@ class ChatMessage {
     DateTime? timestamp,
     this.audioPath,
     this.reasoningContent,
+    this.documentChanges = const [],
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -37,6 +70,7 @@ class ChatMessage {
     DateTime? timestamp,
     String? audioPath,
     String? reasoningContent,
+    List<DocumentChange>? documentChanges,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -46,6 +80,7 @@ class ChatMessage {
       timestamp: timestamp ?? this.timestamp,
       audioPath: audioPath ?? this.audioPath,
       reasoningContent: reasoningContent ?? this.reasoningContent,
+      documentChanges: documentChanges ?? this.documentChanges,
     );
   }
 }
@@ -59,6 +94,7 @@ List<Map<String, String>> buildContextMessages({
   String? projectSummary,
   List<String>? documents,
   bool searchEnabled = false,
+  String? focusDocument,
 }) {
   final messages = <Map<String, String>>[];
   if (systemPrompt.isNotEmpty) {
@@ -69,6 +105,12 @@ List<Map<String, String>> buildContextMessages({
   }
   if (chatSummary != null && chatSummary.isNotEmpty) {
     messages.add({'role': 'system', 'content': '【本次对话背景】$chatSummary'});
+  }
+  if (focusDocument != null && focusDocument.isNotEmpty) {
+    messages.add({
+      'role': 'system',
+      'content': '当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。',
+    });
   }
   if (documents != null && documents.isNotEmpty) {
     final docNames = documents.map((path) {

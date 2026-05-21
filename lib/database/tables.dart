@@ -78,6 +78,24 @@ class FilterRules extends Table {
   Set<Column> get primaryKey => {ruleId};
 }
 
+@DataClassName('DocumentMetaRow')
+class DocumentMetas extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get projectId => text().named('project_id')();
+
+  TextColumn get filename => text()();
+
+  TextColumn get summary => text().nullable()();
+
+  DateTimeColumn get lastModified => dateTime().named('last_modified')();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 enum FilterRuleCategory {
   fillerWord,
   physiological,

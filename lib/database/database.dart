@@ -11,7 +11,7 @@ import 'tables.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Projects, Messages, Chats, FilterRules])
+@DriftDatabase(tables: [Projects, Messages, Chats, FilterRules, DocumentMetas])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -90,6 +90,9 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from <= 4) {
           await m.createTable(filterRules);
+        }
+        if (from <= 5) {
+          await m.createTable(documentMetas);
         }
       },
     );

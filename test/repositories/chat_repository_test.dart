@@ -2,9 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:voicechat_app/data/repositories/chat_repository.dart';
+import 'package:voicechat_app/data/repositories/project_repository.dart';
 import 'package:voicechat_app/database/daos/chat_dao.dart';
 import 'package:voicechat_app/database/daos/message_dao.dart';
+import 'package:voicechat_app/database/daos/project_dao.dart';
 import 'package:voicechat_app/services/asr_service.dart';
+import 'package:voicechat_app/services/diff_service.dart';
+import 'package:voicechat_app/services/document_service.dart';
+import 'package:voicechat_app/services/search_service.dart';
+import 'package:voicechat_app/services/tool_agent.dart';
+import 'package:voicechat_app/utils/document_path_resolver.dart';
 import 'package:voicechat_app/domain/models/chat.dart';
 
 import 'chat_repository_test.mocks.dart';
@@ -13,6 +20,7 @@ import 'chat_repository_test.mocks.dart';
   AsrService,
   ChatDao,
   MessageDao,
+  ProjectDao,
 ])
 void main() {
   group('ChatRepository 测试', () {
@@ -25,10 +33,19 @@ void main() {
       mockAsrService = MockAsrService();
       mockChatDao = MockChatDao();
       mockMessageDao = MockMessageDao();
+      final mockProjectDao = MockProjectDao();
       repository = ChatRepository(
         asrService: mockAsrService,
         chatDao: mockChatDao,
         messageDao: mockMessageDao,
+        toolAgent: ToolAgent(
+          searchService: SearchService(),
+          documentService: DocumentService(
+            pathResolver: DocumentPathResolver(),
+            diffService: DiffService(),
+          ),
+          projectRepository: ProjectRepository(dao: mockProjectDao),
+        ),
       );
     });
 

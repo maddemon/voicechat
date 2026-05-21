@@ -11,6 +11,7 @@ import 'utils/dialogs.dart';
 import 'providers/voice_chat_orchestrator.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'providers/chat_provider.dart';
+import 'providers/project_provider.dart';
 import 'providers/tts_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/sound_alert_provider.dart';
@@ -180,7 +181,8 @@ class _AppShellState extends State<_AppShell> {
       drawer: const AppDrawer(),
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
-        canPop: GoRouterState.of(context).matchedLocation == '/chat',
+        canPop: GoRouterState.of(context).matchedLocation == '/chat' &&
+            context.read<ProjectProvider>().currentProject == null,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           final scaffold = scaffoldKey.currentState;
@@ -190,6 +192,13 @@ class _AppShellState extends State<_AppShell> {
           }
           final location = GoRouterState.of(context).matchedLocation;
           if (location == '/chat') {
+            final projectProvider = context.read<ProjectProvider>();
+            if (projectProvider.currentProject != null) {
+              projectProvider.clearCurrentProject();
+              context.read<ChatProvider>().loadChats(null);
+              context.read<ChatProvider>().clearCurrentChat();
+              return;
+            }
             return;
           }
           context.go('/chat');

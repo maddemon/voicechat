@@ -57,6 +57,15 @@ class ScenarioPreset {
   final bool requiresConfirmation;   // 文档修改是否需要确认
   final bool proactiveQuestioning;   // AI 是否主动反问
   final String icon;                 // 预设图标
+  final List<PromptField> promptFields; // 结构化提示词字段
+}
+
+class PromptField {
+  final String key;          // 如 "synopsis", "style", "goal", "level"
+  final String label;        // 如 "故事梗概"、"写作风格"
+  final String placeholder;  // 占位提示文本
+  final bool multiline;      // 是否多行
+  final bool required;       // 是否必填
 }
 
 enum ToolCapability { readDocument, writeDocument, webSearch, askQuestion }
@@ -64,6 +73,42 @@ enum TtsStrategy { full, concise, stepByStep }
 enum MemoryBehavior { full, minimal, topicOnly }
 enum OutputFormat { plain, structuredOptions, bilingual }
 ```
+
+### 结构化提示词输入
+
+主题的提示词不再是巨大空白输入框，而是根据场景预设显示**带占位提示的结构化字段**：
+
+**创作模式**：
+```
+┌─ 故事梗概 ─────────────────────────┐
+│  描述你的故事核心设定、主角、世界观...  │
+│  例如：一个内向的程序员意外获得时间   │
+│  回溯能力，每次回溯都会失去一段记忆   │
+└──────────────────────────────────────┘
+┌─ 写作风格偏好 ─────────────────────┐
+│  如：简洁硬朗 / 细腻抒情 / 幽默讽刺 │
+└──────────────────────────────────────┘
+```
+
+**学习模式**：
+```
+┌─ 学习目标 ─────────────────────────┐
+│  你想学什么？如：英语四级 / Rust入门 │
+└──────────────────────────────────────┘
+┌─ 当前水平 ─────────────────────────┐
+│  零基础 / 有一些基础 / 想深入       │
+└──────────────────────────────────────┘
+```
+
+**拼接逻辑**：用户填写后，app 自动拼装为 system prompt：
+```
+你是创作助手。
+【故事梗概】{synopsis}
+【写作风格】{style}
+{defaultPrompt的剩余部分}
+```
+
+**语音输入**：每个字段旁有麦克风按钮，语音输入直接填入该字段。
 
 ### 预设列表
 
@@ -191,6 +236,8 @@ AI 调用 update_document("大纲.md", newContent)
 - 点击文档 → 查看当前内容（最新版）
 - 点击变更标记 `[+N -M]` → 从 `.versions/` 读最新快照，与当前文件对比，显示 diff
 - 长按文档 → 展开版本历史，任意两版之间对比
+- 空文档时显示引导提示："和 AI 聊天时会自动创建和修改文档，试试说：帮我创建一个角色设定文档"
+- 保留"上传文件"按钮（导入现成文档），移除"创建文档"按钮（通过聊天创建即可）
 
 ### 查看修改差异（汇总）
 

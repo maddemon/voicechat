@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/project_provider.dart';
 import '../../domain/models/project.dart';
-import 'fullscreen_editor.dart';
 
 class DocumentListSection extends StatelessWidget {
   final Project project;
@@ -26,27 +25,6 @@ class DocumentListSection extends StatelessWidget {
     }
   }
 
-  void _showCreateDocumentDialog(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => FullscreenEditor(
-          title: '新建文档',
-          initialContent: '',
-          onSave: (content) async {
-            // TODO: Implement actual document creation logic
-            // For now, we'll just show a snackbar
-            if (ctx.mounted) {
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                const SnackBar(content: Text('文档创建功能待实现')),
-              );
-            }
-          },
-          isVoiceEnabled: true,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -61,19 +39,10 @@ class DocumentListSection extends StatelessWidget {
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 )),
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.upload_file),
-                  tooltip: '上传文档',
-                  onPressed: () => _uploadDocument(context),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: '新建文档',
-                  onPressed: () => _showCreateDocumentDialog(context),
-                ),
-              ],
+            IconButton(
+              icon: const Icon(Icons.upload_file),
+              tooltip: '上传文档',
+              onPressed: () => _uploadDocument(context),
             ),
           ],
         ),
@@ -81,8 +50,22 @@ class DocumentListSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
-              child: Text('暂无文档',
-                  style: TextStyle(color: theme.colorScheme.outline)),
+              child: Column(
+                children: [
+                  Text(
+                    '和 AI 聊天时会自动创建和修改文档',
+                    style: TextStyle(color: theme.colorScheme.outline),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '试试说：帮我创建一个角色设定文档',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
             ),
           )
         else

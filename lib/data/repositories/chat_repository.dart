@@ -1,5 +1,3 @@
-import 'dart:developer' as dev;
-
 import '../../database/daos/chat_dao.dart';
 import '../../database/daos/message_dao.dart';
 import '../../domain/models/chat.dart';
@@ -9,6 +7,7 @@ import '../../domain/models/settings.dart';
 import '../../services/asr_service.dart';
 import '../../services/llm_service.dart';
 import '../../services/search_service.dart';
+import '../../services/tool_agent.dart';
 import 'chat_repository/chat_crud.dart';
 import 'chat_repository/chat_stream.dart';
 import 'chat_repository/chat_summary.dart';
@@ -24,6 +23,7 @@ class ChatRepository {
     AsrService? asrService,
     required ChatDao chatDao,
     required MessageDao messageDao,
+    required ToolAgent toolAgent,
   }) : _asrService = asrService ?? AsrService() {
     final searchService = SearchService();
 
@@ -35,6 +35,7 @@ class ChatRepository {
     _streamMixin = ChatStreamMixin(
       apiKey: apiKey,
       searchService: searchService,
+      toolAgent: toolAgent,
     );
 
     _summaryMixin = ChatSummaryMixin(
@@ -88,6 +89,7 @@ class ChatRepository {
     required String currentUserMessage,
     String? chatSummary,
     String? projectSummary,
+    String? focusDocument,
   }) {
     return _streamMixin.buildContext(
       project: project,
@@ -95,6 +97,7 @@ class ChatRepository {
       currentUserMessage: currentUserMessage,
       chatSummary: chatSummary,
       projectSummary: projectSummary,
+      focusDocument: focusDocument,
     );
   }
 
@@ -206,6 +209,7 @@ class ChatRepository {
     String? projectSummary,
     bool deepThinkingEnabled = false,
     String? defaultModel,
+    String? focusDocument,
   }) {
     return _streamMixin.chatStreamWithTools(
       project: project,
@@ -215,6 +219,7 @@ class ChatRepository {
       projectSummary: projectSummary,
       deepThinkingEnabled: deepThinkingEnabled,
       defaultModel: defaultModel,
+      focusDocument: focusDocument,
     );
   }
 }

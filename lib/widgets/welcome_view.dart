@@ -103,6 +103,16 @@ class WelcomeView extends StatelessWidget {
             final chatProvider = context.read<ChatProvider>();
             final chat = await chatProvider.getChat(chatId);
             if (chat != null && context.mounted) {
+              if (chat.projectId != null) {
+                final projectProvider = context.read<ProjectProvider>();
+                final project = projectProvider.projects
+                    .where((p) => p.id == chat.projectId)
+                    .firstOrNull;
+                if (project != null) {
+                  projectProvider.setCurrentProject(project);
+                  chatProvider.loadChats(project.id);
+                }
+              }
               await chatProvider.switchChat(chat);
               onChatSelected();
             }

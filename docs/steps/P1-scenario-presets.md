@@ -43,8 +43,28 @@ class SceneTemplate {
   final bool proactiveQuestioning;
   final OutputFormat outputFormat;
   final String icon;
+  final List<PromptField> promptFields; // 结构化提示词字段
+}
+
+class PromptField {
+  final String key;          // 如 "synopsis", "style", "goal", "level"
+  final String label;        // 如 "故事梗概"、"写作风格"
+  final String placeholder;  // 占位提示文本
+  final bool multiline;      // 是否多行
+  final bool required;       // 是否必填
 }
 ```
+
+**各预设的 promptFields 定义**：
+
+| 预设 | 字段 |
+|------|------|
+| 创作 | 故事梗概(key:synopsis,必填) + 写作风格(key:style) |
+| 探索 | 关注领域(key:focus) |
+| 学习 | 学习目标(key:goal,必填) + 当前水平(key:level) |
+| 编程 | 项目描述(key:description) + 技术栈(key:techStack) |
+| 翻译 | 源语言(key:from) + 目标语言(key:to) |
+| 角色扮演 | 角色设定(key:character,必填) |
 
 **注意**：主文档第 2 节定义了更丰富的 `ScenarioPreset`（含 TtsStrategy、MemoryBehavior 等），V1 使用此处的 `SceneTemplate` 简化版，后续按 ScenarioPreset 演进。枚举名统一用 `SceneType`。
 
@@ -126,6 +146,33 @@ List<Map<String, dynamic>> _getEnabledTools(Project project) {
 **文件**：
 - `lib/screens/project_detail_screen.dart`（修改）— 项目详情中可切换场景
 - 切换场景 → 更新 project.sceneType → 提示词可选重新应用
+
+### Step 8：结构化提示词编辑 UI
+
+**文件**：
+- `lib/widgets/structured_prompt_editor.dart`（新建）— 根据 SceneTemplate.promptFields 动态生成输入字段
+- `lib/screens/project_detail_screen.dart`（修改）— 替换原有的大空白输入框
+
+**替换现有 edit_prompt_dialog.dart**：
+
+- 原来：一个巨大空白 TextField，光标在正中间，用户不知道写什么
+- 新的：根据 sceneType 查询预设的 promptFields，每个字段渲染一个带 label + placeholder 的输入框
+- 每个字段旁有麦克风按钮（语音输入直接填入该字段）
+- 用户填写后，app 自动拼装为 system prompt：
+  ```
+  你是创作助手。
+  【故事梗概】{synopsis}
+  【写作风格】{style}
+  {defaultPrompt的剩余部分}
+  ```
+
+**存储方式**：Project.systemPrompt 仍存最终拼装结果。同时 Project 新增 `promptFieldsJson` 字段存各字段的原始值，便于回填编辑：
+
+```dart
+// Projects 表新增
+TextColumn get promptFieldsJson => text().named('prompt_fields_json').nullable()();
+// 存储格式：{"synopsis": "...", "style": "..."}
+```
 
 ---
 

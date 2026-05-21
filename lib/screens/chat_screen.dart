@@ -13,6 +13,7 @@ import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import '../providers/voice_chat_orchestrator.dart';
 import '../providers/voice_chat_service_provider.dart';
+import '../widgets/document_drawer.dart';
 import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
@@ -155,6 +156,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
         content: text.trim(),
         deepThinkingEnabled: deepThinkingEnabled,
         settings: settingsProvider.settings,
+        focusDocument: chatProvider.focusDocument,
       );
     } catch (e) {
       if (!mounted) return;
@@ -357,9 +359,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
   @override
   Widget build(BuildContext context) {
+    final projectProvider = context.watch<ProjectProvider>();
     return GestureDetector(
       onTap: () {
-        // 点击空白处时取消输入框焦点
         focusNode.unfocus();
       },
       behavior: HitTestBehavior.translucent,
@@ -369,6 +371,11 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
           onStop: () => context.read<ChatProvider>().cancelStreaming(),
           onNewChat: _handleNewChat,
         ),
+        endDrawer: projectProvider.currentProject != null
+            ? DocumentDrawer(
+                projectId: projectProvider.currentProject!.id,
+              )
+            : null,
         body: Column(
           children: [
             Expanded(

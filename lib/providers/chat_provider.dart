@@ -33,8 +33,16 @@ class ChatProvider extends ChangeNotifier
   Chat? _currentChat;
   @override
   List<Chat> _chats = [];
+  String? _focusDocument;
 
   ChatProvider({required ChatRepository repository}) : _repository = repository;
+
+  String? get focusDocument => _focusDocument;
+
+  void setFocusDocument(String? filename) {
+    _focusDocument = filename;
+    notifyListeners();
+  }
 
   ChatRepository get repository => _repository;
 

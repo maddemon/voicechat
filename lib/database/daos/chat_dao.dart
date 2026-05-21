@@ -63,6 +63,7 @@ class ChatDao {
 
   Future<List<Chat>> getRecent(int limit) async {
     final rows = await (_db.select(_db.chats)
+          ..where((t) => t.projectId.isNull())
           ..orderBy([
             (t) =>
                 OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../domain/models/project.dart';
 import '../providers/project_provider.dart';
+import '../providers/chat_provider.dart';
 
 void showCreateProjectDialog(BuildContext context) {
   final nameController = TextEditingController();
@@ -43,13 +44,16 @@ void showCreateProjectDialog(BuildContext context) {
         FilledButton(
           onPressed: () async {
             if (nameController.text.trim().isNotEmpty) {
-              await context.read<ProjectProvider>().createProject(
-                    CreateProjectInput(
-                      name: nameController.text.trim(),
-                      systemPrompt: promptController.text.trim(),
-                    ),
-                  );
+              final project =
+                  await context.read<ProjectProvider>().createProject(
+                        CreateProjectInput(
+                          name: nameController.text.trim(),
+                          systemPrompt: promptController.text.trim(),
+                        ),
+                      );
               if (context.mounted) {
+                context.read<ChatProvider>().loadChats(project.id);
+                context.read<ChatProvider>().clearCurrentChat();
                 Navigator.pop(context);
                 context.go('/chat');
               }

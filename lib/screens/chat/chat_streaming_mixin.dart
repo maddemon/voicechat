@@ -51,6 +51,9 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       }
 
       if (isStreaming) {
+        if (!wasStreaming) {
+          onLoadCurrentMessages();
+        }
         updateStreamingPlaceholder();
         setState(() {});
       }
