@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_scaffold.dart';
@@ -24,10 +25,15 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.menu),
-        onPressed: () => scaffoldKey.currentState?.openDrawer(),
-      ),
+      leading: GoRouterState.of(context).matchedLocation == '/settings'
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => context.go('/chat'),
+            )
+          : IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: () => scaffoldKey.currentState?.openDrawer(),
+            ),
       title: _buildTitle(context),
       centerTitle: true,
       actions: [

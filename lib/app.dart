@@ -182,7 +182,7 @@ class _AppShellState extends State<_AppShell> {
       drawer: const AppDrawer(),
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
-        canPop: GoRouterState.of(context).matchedLocation != '/chat',
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           final scaffold = scaffoldKey.currentState;
@@ -191,17 +191,18 @@ class _AppShellState extends State<_AppShell> {
             return;
           }
           final location = GoRouterState.of(context).matchedLocation;
+          if (location == '/settings') {
+            context.go('/chat');
+            return;
+          }
           if (location == '/chat') {
             final projectProvider = context.read<ProjectProvider>();
             if (!projectProvider.currentProject.isDefault) {
               projectProvider.clearCurrentProject();
               context.read<ChatProvider>().loadChats(Project.defaultId);
               context.read<ChatProvider>().clearCurrentChat();
-              return;
             }
-            return;
           }
-          context.go('/chat');
         },
         child: widget.child,
       ),
