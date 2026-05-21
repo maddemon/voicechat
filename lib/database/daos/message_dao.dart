@@ -1,7 +1,24 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../../domain/models/message.dart';
+
+/// 搜索结果，包含匹配的消息片段和所属聊天信息
+class MessageSearchResult {
+  final String chatId;
+  final String chatTitle;
+  final String messageContent;
+  final int matchPosition;
+
+  const MessageSearchResult({
+    required this.chatId,
+    required this.chatTitle,
+    required this.messageContent,
+    required this.matchPosition,
+  });
+}
 
 class MessageDao {
   final AppDatabase _db;
@@ -16,6 +33,9 @@ class MessageDao {
       content: message.content,
       timestamp: message.timestamp,
       audioPath: message.audioPath,
+      documentChangesJson: message.documentChanges.isNotEmpty
+          ? jsonEncode(message.documentChanges.map((c) => c.toJson()).toList())
+          : null,
     );
 
     await _db.into(_db.messages).insert(
@@ -27,6 +47,9 @@ class MessageDao {
             timestamp: row.timestamp,
             audioPath: row.audioPath != null
                 ? Value(row.audioPath)
+                : const Value.absent(),
+            documentChangesJson: row.documentChangesJson != null
+                ? Value(row.documentChangesJson!)
                 : const Value.absent(),
           ),
         );
@@ -74,9 +97,59 @@ class MessageDao {
         .write(MessagesCompanion(content: Value(newContent)));
   }
 
+  Future<List<MessageSearchResult>> searchMessagesByKeyword({
+    required String projectId,
+    required String keyword,
+    int limit = 50,
+  }) async {
+    final pattern = '%$keyword%';
+    final query = _db.select(_db.messages).join(
+      [
+        innerJoin(
+          _db.chats,
+          _db.chats.id.equalsExp(_db.messages.chatId),
+        ),
+      ],
+    )
+      ..where(_db.chats.projectId.equals(projectId))
+      ..where(_db.messages.role.equals('assistant'))
+      ..where(_db.messages.content.like(pattern));
+
+    final rows = await query.get();
+
+    final results = <MessageSearchResult>[];
+    for (final row in rows) {
+      final messageRow = row.readTable(_db.messages);
+      final chatRow = row.readTable(_db.chats);
+      final content = messageRow.content;
+      final matchIndex = content.indexOf(keyword);
+      if (matchIndex >= 0) {
+        results.add(MessageSearchResult(
+          chatId: messageRow.chatId,
+          chatTitle: chatRow.title,
+          messageContent: content,
+          matchPosition: matchIndex,
+        ));
+      }
+    }
+    return results;
+  }
+
   ChatMessage _toDomain(MessageRow row) {
     final reasoning = _extractReasoning(row.content);
     final content = _extractContent(row.content);
+
+    List<DocumentChange> docChanges = [];
+    if (row.documentChangesJson != null &&
+        row.documentChangesJson!.isNotEmpty) {
+      try {
+        final list = jsonDecode(row.documentChangesJson!) as List<dynamic>;
+        docChanges = list
+            .map((e) => DocumentChange.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+
     return ChatMessage(
       id: row.id,
       chatId: row.chatId,
@@ -85,6 +158,7 @@ class MessageDao {
       timestamp: row.timestamp,
       audioPath: row.audioPath,
       reasoningContent: reasoning.isNotEmpty ? reasoning : null,
+      documentChanges: docChanges,
     );
   }
 

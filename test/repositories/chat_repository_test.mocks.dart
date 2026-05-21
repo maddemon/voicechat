@@ -182,6 +182,22 @@ class MockChatDao extends _i1.Mock implements _i8.ChatDao {
       ) as _i6.Future<List<_i2.Chat>>);
 
   @override
+  _i6.Future<List<_i2.Chat>> searchByProjectId(
+    String? projectId,
+    String? query,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #searchByProjectId,
+          [
+            projectId,
+            query,
+          ],
+        ),
+        returnValue: _i6.Future<List<_i2.Chat>>.value(<_i2.Chat>[]),
+      ) as _i6.Future<List<_i2.Chat>>);
+
+  @override
   _i6.Future<void> updateTitle(
     String? id,
     String? title,
@@ -312,6 +328,26 @@ class MockMessageDao extends _i1.Mock implements _i9.MessageDao {
         returnValue: _i6.Future<void>.value(),
         returnValueForMissingStub: _i6.Future<void>.value(),
       ) as _i6.Future<void>);
+
+  @override
+  _i6.Future<List<_i9.MessageSearchResult>> searchMessagesByKeyword({
+    required String? projectId,
+    required String? keyword,
+    int? limit = 50,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #searchMessagesByKeyword,
+          [],
+          {
+            #projectId: projectId,
+            #keyword: keyword,
+            #limit: limit,
+          },
+        ),
+        returnValue: _i6.Future<List<_i9.MessageSearchResult>>.value(
+            <_i9.MessageSearchResult>[]),
+      ) as _i6.Future<List<_i9.MessageSearchResult>>);
 }
 
 /// A class which mocks [ProjectDao].
@@ -334,6 +370,22 @@ class MockProjectDao extends _i1.Mock implements _i10.ProjectDao {
           Invocation.method(
             #create,
             [input],
+          ),
+        )),
+      ) as _i6.Future<_i4.Project>);
+
+  @override
+  _i6.Future<_i4.Project> createWithId(_i4.Project? project) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #createWithId,
+          [project],
+        ),
+        returnValue: _i6.Future<_i4.Project>.value(_FakeProject_2(
+          this,
+          Invocation.method(
+            #createWithId,
+            [project],
           ),
         )),
       ) as _i6.Future<_i4.Project>);

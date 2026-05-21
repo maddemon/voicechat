@@ -56,6 +56,9 @@ class Messages extends Table {
 
   TextColumn get audioPath => text().named('audio_path').nullable()();
 
+  TextColumn get documentChangesJson =>
+      text().named('document_changes_json').nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

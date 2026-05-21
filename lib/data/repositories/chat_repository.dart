@@ -20,6 +20,7 @@ class ChatRepository {
   late final ChatCrudMixin _crudMixin;
   late final ChatStreamMixin _streamMixin;
   late final ChatSummaryMixin _summaryMixin;
+  final MessageDao _messageDao;
 
   ChatRepository({
     String apiKey = '',
@@ -27,7 +28,8 @@ class ChatRepository {
     required ChatDao chatDao,
     required MessageDao messageDao,
     required ToolExecutor toolExecutor,
-  }) : _asrService = asrService ?? AsrService() {
+  })  : _asrService = asrService ?? AsrService(),
+        _messageDao = messageDao {
     if (apiKey.isNotEmpty) {
       _llmClient = LlmClient(apiKey: apiKey);
     }
@@ -132,10 +134,12 @@ class ChatRepository {
   Future<ChatMessage> saveAssistantMessage({
     required String chatId,
     required String content,
+    List<DocumentChange> documentChanges = const [],
   }) async {
     return await _crudMixin.saveAssistantMessage(
       chatId: chatId,
       content: content,
+      documentChanges: documentChanges,
     );
   }
 
@@ -161,6 +165,16 @@ class ChatRepository {
 
   Future<List<Chat>> searchChats(String projectId, String query) {
     return _crudMixin.searchChats(projectId, query);
+  }
+
+  Future<List<MessageSearchResult>> searchMessagesByContent({
+    required String projectId,
+    required String keyword,
+  }) {
+    return _messageDao.searchMessagesByKeyword(
+      projectId: projectId,
+      keyword: keyword,
+    );
   }
 
   Future<void> deleteChat(String chatId) async {

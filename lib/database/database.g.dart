@@ -521,9 +521,15 @@ class $MessagesTable extends Messages
   late final GeneratedColumn<String> audioPath = GeneratedColumn<String>(
       'audio_path', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _documentChangesJsonMeta =
+      const VerificationMeta('documentChangesJson');
+  @override
+  late final GeneratedColumn<String> documentChangesJson =
+      GeneratedColumn<String>('document_changes_json', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, chatId, role, content, timestamp, audioPath];
+      [id, chatId, role, content, timestamp, audioPath, documentChangesJson];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -567,6 +573,12 @@ class $MessagesTable extends Messages
       context.handle(_audioPathMeta,
           audioPath.isAcceptableOrUnknown(data['audio_path']!, _audioPathMeta));
     }
+    if (data.containsKey('document_changes_json')) {
+      context.handle(
+          _documentChangesJsonMeta,
+          documentChangesJson.isAcceptableOrUnknown(
+              data['document_changes_json']!, _documentChangesJsonMeta));
+    }
     return context;
   }
 
@@ -588,6 +600,8 @@ class $MessagesTable extends Messages
           .read(DriftSqlType.dateTime, data['${effectivePrefix}timestamp'])!,
       audioPath: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}audio_path']),
+      documentChangesJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}document_changes_json']),
     );
   }
 
@@ -604,13 +618,15 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String content;
   final DateTime timestamp;
   final String? audioPath;
+  final String? documentChangesJson;
   const MessageRow(
       {required this.id,
       required this.chatId,
       required this.role,
       required this.content,
       required this.timestamp,
-      this.audioPath});
+      this.audioPath,
+      this.documentChangesJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -621,6 +637,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     map['timestamp'] = Variable<DateTime>(timestamp);
     if (!nullToAbsent || audioPath != null) {
       map['audio_path'] = Variable<String>(audioPath);
+    }
+    if (!nullToAbsent || documentChangesJson != null) {
+      map['document_changes_json'] = Variable<String>(documentChangesJson);
     }
     return map;
   }
@@ -635,6 +654,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       audioPath: audioPath == null && nullToAbsent
           ? const Value.absent()
           : Value(audioPath),
+      documentChangesJson: documentChangesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(documentChangesJson),
     );
   }
 
@@ -648,6 +670,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       content: serializer.fromJson<String>(json['content']),
       timestamp: serializer.fromJson<DateTime>(json['timestamp']),
       audioPath: serializer.fromJson<String?>(json['audioPath']),
+      documentChangesJson:
+          serializer.fromJson<String?>(json['documentChangesJson']),
     );
   }
   @override
@@ -660,6 +684,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'content': serializer.toJson<String>(content),
       'timestamp': serializer.toJson<DateTime>(timestamp),
       'audioPath': serializer.toJson<String?>(audioPath),
+      'documentChangesJson': serializer.toJson<String?>(documentChangesJson),
     };
   }
 
@@ -669,7 +694,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           String? role,
           String? content,
           DateTime? timestamp,
-          Value<String?> audioPath = const Value.absent()}) =>
+          Value<String?> audioPath = const Value.absent(),
+          Value<String?> documentChangesJson = const Value.absent()}) =>
       MessageRow(
         id: id ?? this.id,
         chatId: chatId ?? this.chatId,
@@ -677,6 +703,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
         content: content ?? this.content,
         timestamp: timestamp ?? this.timestamp,
         audioPath: audioPath.present ? audioPath.value : this.audioPath,
+        documentChangesJson: documentChangesJson.present
+            ? documentChangesJson.value
+            : this.documentChangesJson,
       );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -686,6 +715,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       content: data.content.present ? data.content.value : this.content,
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
       audioPath: data.audioPath.present ? data.audioPath.value : this.audioPath,
+      documentChangesJson: data.documentChangesJson.present
+          ? data.documentChangesJson.value
+          : this.documentChangesJson,
     );
   }
 
@@ -697,14 +729,15 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('role: $role, ')
           ..write('content: $content, ')
           ..write('timestamp: $timestamp, ')
-          ..write('audioPath: $audioPath')
+          ..write('audioPath: $audioPath, ')
+          ..write('documentChangesJson: $documentChangesJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, chatId, role, content, timestamp, audioPath);
+  int get hashCode => Object.hash(
+      id, chatId, role, content, timestamp, audioPath, documentChangesJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -714,7 +747,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.role == this.role &&
           other.content == this.content &&
           other.timestamp == this.timestamp &&
-          other.audioPath == this.audioPath);
+          other.audioPath == this.audioPath &&
+          other.documentChangesJson == this.documentChangesJson);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -724,6 +758,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<String> content;
   final Value<DateTime> timestamp;
   final Value<String?> audioPath;
+  final Value<String?> documentChangesJson;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -732,6 +767,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.content = const Value.absent(),
     this.timestamp = const Value.absent(),
     this.audioPath = const Value.absent(),
+    this.documentChangesJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -741,6 +777,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     required String content,
     required DateTime timestamp,
     this.audioPath = const Value.absent(),
+    this.documentChangesJson = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         chatId = Value(chatId),
@@ -754,6 +791,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? content,
     Expression<DateTime>? timestamp,
     Expression<String>? audioPath,
+    Expression<String>? documentChangesJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -763,6 +801,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (content != null) 'content': content,
       if (timestamp != null) 'timestamp': timestamp,
       if (audioPath != null) 'audio_path': audioPath,
+      if (documentChangesJson != null)
+        'document_changes_json': documentChangesJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -774,6 +814,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       Value<String>? content,
       Value<DateTime>? timestamp,
       Value<String?>? audioPath,
+      Value<String?>? documentChangesJson,
       Value<int>? rowid}) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -782,6 +823,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       content: content ?? this.content,
       timestamp: timestamp ?? this.timestamp,
       audioPath: audioPath ?? this.audioPath,
+      documentChangesJson: documentChangesJson ?? this.documentChangesJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -807,6 +849,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (audioPath.present) {
       map['audio_path'] = Variable<String>(audioPath.value);
     }
+    if (documentChangesJson.present) {
+      map['document_changes_json'] =
+          Variable<String>(documentChangesJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -822,6 +868,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('content: $content, ')
           ..write('timestamp: $timestamp, ')
           ..write('audioPath: $audioPath, ')
+          ..write('documentChangesJson: $documentChangesJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2131,6 +2178,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   required String content,
   required DateTime timestamp,
   Value<String?> audioPath,
+  Value<String?> documentChangesJson,
   Value<int> rowid,
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
@@ -2140,6 +2188,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<String> content,
   Value<DateTime> timestamp,
   Value<String?> audioPath,
+  Value<String?> documentChangesJson,
   Value<int> rowid,
 });
 
@@ -2169,6 +2218,10 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<String> get audioPath => $composableBuilder(
       column: $table.audioPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get documentChangesJson => $composableBuilder(
+      column: $table.documentChangesJson,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$MessagesTableOrderingComposer
@@ -2197,6 +2250,10 @@ class $$MessagesTableOrderingComposer
 
   ColumnOrderings<String> get audioPath => $composableBuilder(
       column: $table.audioPath, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get documentChangesJson => $composableBuilder(
+      column: $table.documentChangesJson,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$MessagesTableAnnotationComposer
@@ -2225,6 +2282,9 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<String> get audioPath =>
       $composableBuilder(column: $table.audioPath, builder: (column) => column);
+
+  GeneratedColumn<String> get documentChangesJson => $composableBuilder(
+      column: $table.documentChangesJson, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager extends RootTableManager<
@@ -2256,6 +2316,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<String> content = const Value.absent(),
             Value<DateTime> timestamp = const Value.absent(),
             Value<String?> audioPath = const Value.absent(),
+            Value<String?> documentChangesJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion(
@@ -2265,6 +2326,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             content: content,
             timestamp: timestamp,
             audioPath: audioPath,
+            documentChangesJson: documentChangesJson,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -2274,6 +2336,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             required String content,
             required DateTime timestamp,
             Value<String?> audioPath = const Value.absent(),
+            Value<String?> documentChangesJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion.insert(
@@ -2283,6 +2346,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             content: content,
             timestamp: timestamp,
             audioPath: audioPath,
+            documentChangesJson: documentChangesJson,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

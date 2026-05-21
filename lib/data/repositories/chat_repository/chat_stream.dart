@@ -1,6 +1,7 @@
 import 'dart:developer' as dev;
 
 import 'package:openai_dart/openai_dart.dart' as oai;
+import 'package:voicechat_app/config/app_config.dart';
 
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
@@ -27,10 +28,12 @@ class ChatToolCallCompletedEvent extends ChatStreamEvent {
   final String toolCallId;
   final String summary;
   final String? detail;
+  final DocumentChange? documentChange;
   ChatToolCallCompletedEvent(
     this.toolCallId,
     this.summary, {
     this.detail,
+    this.documentChange,
   });
 }
 
@@ -117,7 +120,7 @@ class ChatStreamMixin {
     )) {
       if (event is TextTokenEvent) {
         if (event.isReasoning) {
-          yield '<think>${event.token}</think>';
+          yield '${AppConfig.thinkTag}${event.token}${AppConfig.thinkEndTag}';
         } else {
           yield event.token;
         }
@@ -199,6 +202,7 @@ class ChatStreamMixin {
           r.toolCallId,
           r.toSummary(Duration.zero),
           detail: r.result,
+          documentChange: r.documentChange,
         );
       }
 

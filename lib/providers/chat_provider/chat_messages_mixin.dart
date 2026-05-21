@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:developer' as dev;
 
+import 'package:voicechat_app/config/app_config.dart';
+
 import '../../data/repositories/chat_repository.dart';
 import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../domain/models/chat.dart';
@@ -16,16 +18,24 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   // 由使用此 mixin 的类提供这些字段和方法
   ChatRepository get repository;
 
+  @override
   List<ChatMessage> get messages;
+  @override
   set messages(List<ChatMessage> value);
 
+  @override
   ChatState get state;
+  @override
   set state(ChatState value);
 
+  @override
   String get errorMessage;
+  @override
   set errorMessage(String value);
 
+  @override
   String get lastGeneratedTitle;
+  @override
   set lastGeneratedTitle(String value);
 
   Chat? get currentChat;
@@ -34,6 +44,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   List<Chat> get chats;
   set chats(List<Chat> value);
 
+  @override
   void notify();
 
   Future<void> loadChats(String? projectId) async {
@@ -169,9 +180,11 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
             case ChatToolCallCompletedEvent(
                 :final toolCallId,
                 :final summary,
-                :final detail
+                :final detail,
+                :final documentChange,
               ):
-              onToolCallCompleted(toolCallId, summary, detail: detail);
+              onToolCallCompleted(toolCallId, summary,
+                  detail: detail, documentChange: documentChange);
           }
           startTypingAnimation();
         },
@@ -184,11 +197,14 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           if (currentStreamingContent.isNotEmpty ||
               currentStreamingReasoning.isNotEmpty) {
             final fullContent = currentStreamingReasoning.isNotEmpty
-                ? '<think>$currentStreamingReasoning</think>\n\n$currentStreamingContent'
+                ? '${AppConfig.thinkTag}$currentStreamingReasoning${AppConfig.thinkEndTag}\n\n$currentStreamingContent'
                 : currentStreamingContent;
+            final docChanges = List<DocumentChange>.from(documentChanges);
+            clearDocumentChanges();
             final assistantMessage = await repository.saveAssistantMessage(
               chatId: chatId,
               content: fullContent,
+              documentChanges: docChanges,
             );
             // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
             // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
@@ -203,14 +219,16 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
               reasoningContent: reasoning,
             ));
           }
+          final savedContent = currentStreamingContent;
+          final savedReasoning = currentStreamingReasoning;
           currentStreamingContent = '';
           currentStreamingReasoning = '';
           streamSubscription = null;
           state = ChatState.idle;
           notify();
 
-          if (isFirstMessage && currentStreamingContent.isNotEmpty) {
-            final titleContext = '$content\n$currentStreamingContent';
+          if (isFirstMessage && savedContent.isNotEmpty) {
+            final titleContext = '$content\n$savedContent';
             unawaited(
               repository.generateTitle(titleContext).then((title) {
                 if (title.isNotEmpty) {

@@ -6,11 +6,12 @@
 import 'dart:async' as _i6;
 
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i9;
+import 'package:mockito/src/dummies.dart' as _i10;
 import 'package:openai_dart/openai_dart.dart' as _i7;
 import 'package:voicechat_app/data/repositories/chat_repository.dart' as _i4;
 import 'package:voicechat_app/data/repositories/chat_repository/chat_stream.dart'
-    as _i10;
+    as _i11;
+import 'package:voicechat_app/database/daos/message_dao.dart' as _i9;
 import 'package:voicechat_app/domain/models/chat.dart' as _i3;
 import 'package:voicechat_app/domain/models/message.dart' as _i2;
 import 'package:voicechat_app/domain/models/project.dart' as _i8;
@@ -201,6 +202,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
   _i6.Future<_i2.ChatMessage> saveAssistantMessage({
     required String? chatId,
     required String? content,
+    List<_i2.DocumentChange>? documentChanges = const [],
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -209,6 +211,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           {
             #chatId: chatId,
             #content: content,
+            #documentChanges: documentChanges,
           },
         ),
         returnValue: _i6.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
@@ -219,6 +222,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             {
               #chatId: chatId,
               #content: content,
+              #documentChanges: documentChanges,
             },
           ),
         )),
@@ -292,6 +296,40 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       ) as _i6.Future<List<_i3.Chat>>);
 
   @override
+  _i6.Future<List<_i3.Chat>> searchChats(
+    String? projectId,
+    String? query,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #searchChats,
+          [
+            projectId,
+            query,
+          ],
+        ),
+        returnValue: _i6.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
+      ) as _i6.Future<List<_i3.Chat>>);
+
+  @override
+  _i6.Future<List<_i9.MessageSearchResult>> searchMessagesByContent({
+    required String? projectId,
+    required String? keyword,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #searchMessagesByContent,
+          [],
+          {
+            #projectId: projectId,
+            #keyword: keyword,
+          },
+        ),
+        returnValue: _i6.Future<List<_i9.MessageSearchResult>>.value(
+            <_i9.MessageSearchResult>[]),
+      ) as _i6.Future<List<_i9.MessageSearchResult>>);
+
+  @override
   _i6.Future<void> deleteChat(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #deleteChat,
@@ -327,7 +365,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           #generateTitle,
           [firstMessage],
         ),
-        returnValue: _i6.Future<String>.value(_i9.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i10.dummyValue<String>(
           this,
           Invocation.method(
             #generateTitle,
@@ -343,7 +381,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           #transcribeAudio,
           [audioFilePath],
         ),
-        returnValue: _i6.Future<String>.value(_i9.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i10.dummyValue<String>(
           this,
           Invocation.method(
             #transcribeAudio,
@@ -358,7 +396,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           #getChatSummary,
           [chatId],
         ),
-        returnValue: _i6.Future<String>.value(_i9.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i10.dummyValue<String>(
           this,
           Invocation.method(
             #getChatSummary,
@@ -384,7 +422,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           #generateProjectSummary,
           [projectId],
         ),
-        returnValue: _i6.Future<String>.value(_i9.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i10.dummyValue<String>(
           this,
           Invocation.method(
             #generateProjectSummary,
@@ -394,7 +432,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       ) as _i6.Future<String>);
 
   @override
-  _i6.Stream<_i10.ChatStreamEvent> chatStreamWithTools({
+  _i6.Stream<_i11.ChatStreamEvent> chatStreamWithTools({
     required _i8.Project? project,
     required List<_i2.ChatMessage>? history,
     required String? userMessage,
@@ -419,6 +457,6 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #focusDocument: focusDocument,
           },
         ),
-        returnValue: _i6.Stream<_i10.ChatStreamEvent>.empty(),
-      ) as _i6.Stream<_i10.ChatStreamEvent>);
+        returnValue: _i6.Stream<_i11.ChatStreamEvent>.empty(),
+      ) as _i6.Stream<_i11.ChatStreamEvent>);
 }

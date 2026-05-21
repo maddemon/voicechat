@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import 'app_scaffold.dart';
 import 'screens/chat_list_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/diff_viewer_screen.dart';
+import 'screens/document_viewer_screen.dart';
 import 'screens/project_list_screen.dart';
+import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
-import 'widgets/app_drawer.dart';
-import 'widgets/document_drawer.dart';
+import 'widgets/app_sidebar.dart';
 import 'widgets/dual_sidebar_scaffold.dart';
 import 'utils/dialogs.dart';
 import 'providers/voice_chat_orchestrator.dart';
@@ -67,6 +69,46 @@ class VoiceChatApp extends StatelessWidget {
             pageBuilder: (context, state) => const NoTransitionPage(
               child: SettingsScreen(),
             ),
+          ),
+          GoRoute(
+            path: '/search',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SearchScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/document-viewer',
+            pageBuilder: (context, state) {
+              final filename = state.uri.queryParameters['filename'] ?? '';
+              final projectId = state.uri.queryParameters['projectId'] ?? '';
+              return NoTransitionPage(
+                child: DocumentViewerScreen(
+                  projectId: projectId,
+                  filename: filename,
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/diff-viewer',
+            pageBuilder: (context, state) {
+              final filename = state.uri.queryParameters['filename'] ?? '';
+              final projectId = state.uri.queryParameters['projectId'] ?? '';
+              final summary = state.uri.queryParameters['summary'] ?? '';
+              final added =
+                  int.tryParse(state.uri.queryParameters['added'] ?? '0') ?? 0;
+              final removed =
+                  int.tryParse(state.uri.queryParameters['removed'] ?? '0') ?? 0;
+              return NoTransitionPage(
+                child: DiffViewerScreen(
+                  projectId: projectId,
+                  filename: filename,
+                  summary: summary,
+                  added: added,
+                  removed: removed,
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -180,13 +222,11 @@ class _AppShellState extends State<_AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final projectProvider = context.watch<ProjectProvider>();
-    final projectId = projectProvider.currentProject.id;
-
     return DualSidebarScaffold(
       key: dualSidebarKey,
-      leftSidebar: const AppDrawer(),
-      rightSidebar: DocumentDrawer(projectId: projectId),
+      leftSidebar: const AppSidebar(),
+      rightSidebar: const SizedBox.shrink(),
+      enableRightSidebar: false,
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
         canPop: false,

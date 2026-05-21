@@ -35,11 +35,13 @@ class ChatCrudMixin {
   Future<ChatMessage> saveAssistantMessage({
     required String chatId,
     required String content,
+    List<DocumentChange> documentChanges = const [],
   }) async {
     final message = ChatMessage(
       chatId: chatId,
       role: MessageRole.assistant,
       content: content,
+      documentChanges: documentChanges,
     );
     return await _messageDao.insert(message);
   }

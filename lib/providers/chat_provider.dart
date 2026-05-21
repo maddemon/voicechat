@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/repositories/chat_repository.dart';
+import '../database/daos/message_dao.dart';
 import '../domain/models/chat.dart';
 import '../domain/models/message.dart';
-import '../domain/models/project.dart';
 import '../domain/models/settings.dart';
 import 'chat_provider/chat_messages_mixin.dart';
 import 'chat_provider/chat_streaming_mixin.dart';
@@ -50,6 +50,34 @@ class ChatProvider extends ChangeNotifier
   Future<Chat?> getChat(String chatId) => _repository.getChat(chatId);
   Future<List<Chat>> getRecentChats(int limit) =>
       _repository.getRecentChats(limit);
+
+  Future<List<MessageSearchResult>> searchMessages({
+    required String projectId,
+    required String keyword,
+  }) {
+    return _repository.searchMessagesByContent(
+      projectId: projectId,
+      keyword: keyword,
+    );
+  }
+
+  Future<void> updateChatTitle(String chatId, String title) async {
+    await _repository.updateChatTitle(chatId, title);
+    final index = _chats.indexWhere((c) => c.id == chatId);
+    if (index >= 0) {
+      _chats[index] = _chats[index].copyWith(
+        title: title,
+        updatedAt: DateTime.now(),
+      );
+    }
+    if (_currentChat?.id == chatId) {
+      _currentChat = _currentChat!.copyWith(
+        title: title,
+        updatedAt: DateTime.now(),
+      );
+    }
+    notifyListeners();
+  }
 
   Future<bool> isChatEmpty(String chatId) async {
     try {

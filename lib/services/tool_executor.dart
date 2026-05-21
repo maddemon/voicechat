@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../data/repositories/project_repository.dart';
+import '../domain/models/message.dart';
 import '../domain/models/project.dart';
-import '../services/diff_service.dart';
 import '../services/document_service.dart';
 import '../services/llm_client.dart';
 import '../services/search_service.dart';
@@ -13,12 +13,14 @@ class ToolExecutionResult {
   final String toolName;
   final String result;
   final bool success;
+  final DocumentChange? documentChange;
 
   const ToolExecutionResult({
     required this.toolCallId,
     required this.toolName,
     required this.result,
     required this.success,
+    this.documentChange,
   });
 
   String toReportLine(int index) => '[$index] $toolName: $result';
@@ -83,13 +85,18 @@ class ToolExecutor implements ToolExecutorBase {
     for (final tc in toolCalls) {
       try {
         final args = jsonDecode(tc.arguments) as Map<String, dynamic>;
-        final result = await _executeSingle(project, tc.name, args);
-        results.add(ToolExecutionResult(
-          toolCallId: tc.id,
-          toolName: tc.name,
-          result: result,
-          success: true,
-        ));
+        if (tc.name == 'update_document') {
+          final result = await _updateDocument(project, tc, args);
+          results.add(result);
+        } else {
+          final result = await _executeSingle(project, tc.name, args);
+          results.add(ToolExecutionResult(
+            toolCallId: tc.id,
+            toolName: tc.name,
+            result: result,
+            success: true,
+          ));
+        }
       } catch (e) {
         results.add(ToolExecutionResult(
           toolCallId: tc.id,
@@ -126,8 +133,6 @@ class ToolExecutor implements ToolExecutorBase {
         return _searchService.searchAsText(query);
       case 'create_document':
         return _createDocument(project, args);
-      case 'update_document':
-        return _updateDocument(project, args);
       case 'list_documents':
         return _listDocuments(project);
       case 'summarize_to_document':
@@ -159,15 +164,30 @@ class ToolExecutor implements ToolExecutorBase {
     return '文档 $filename 已创建';
   }
 
-  Future<String> _updateDocument(
+  Future<ToolExecutionResult> _updateDocument(
     Project project,
+    CompletedToolCall toolCall,
     Map<String, dynamic> args,
   ) async {
     final filename = args['filename'] as String;
     final content = args['content'] as String;
-    final result =
+    final diffResult =
         await _documentService.updateDocument(project.id, filename, content);
-    return '文档 $filename 已更新。${result.summary}';
+
+    final documentChange = DocumentChange(
+      filename: filename,
+      added: diffResult.added,
+      removed: diffResult.removed,
+      diffSummary: diffResult.summary,
+    );
+
+    return ToolExecutionResult(
+      toolCallId: toolCall.id,
+      toolName: toolCall.name,
+      result: '文档 $filename 已更新。${diffResult.summary}',
+      success: true,
+      documentChange: documentChange,
+    );
   }
 
   Future<String> _listDocuments(Project project) async {

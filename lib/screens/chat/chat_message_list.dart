@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
@@ -129,6 +130,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 required bool isStreaming,
                 required String messageId,
                 List<ToolCallStatus> toolCallStatuses = const [],
+                List<domain.DocumentChange> documentChanges = const [],
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -290,6 +292,56 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       contentWidget,
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
                         _AssistantMessageActions(text: displayText),
+                      if (documentChanges.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: documentChanges.map((dc) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 4.0),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        dc.filename,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    TextButton(
+                                      onPressed: () {
+                                        final projectProvider =
+                                            context.read<ProjectProvider>();
+                                        context.go(
+                                          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&filename=${Uri.encodeComponent(dc.filename)}',
+                                        );
+                                      },
+                                      child: const Text('查看文档'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () {
+                                        final projectProvider =
+                                            context.read<ProjectProvider>();
+                                        context.go(
+                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&filename=${Uri.encodeComponent(dc.filename)}&summary=${Uri.encodeComponent(dc.diffSummary)}&added=${dc.added}&removed=${dc.removed}',
+                                        );
+                                      },
+                                      child: const Text('查看修改'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
                     ],
                   ),
                 );
@@ -305,6 +357,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                             : null;
                     final displayText = provider.currentStreamingContent;
                     final toolCallStatuses = provider.toolCallStatuses;
+                    final docChanges = provider.documentChanges;
 
                     final messageContent = buildMessageContent(
                       context: context,
@@ -315,6 +368,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       isStreaming: true,
                       messageId: message.id,
                       toolCallStatuses: toolCallStatuses,
+                      documentChanges: docChanges,
                     );
 
                     return messageContent;
@@ -329,6 +383,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                   .firstOrNull;
               final reasoningText = domainMsg?.reasoningContent;
               final displayText = message.text;
+              final documentChanges = domainMsg?.documentChanges ?? [];
 
               return buildMessageContent(
                 context: context,
@@ -338,6 +393,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 displayText: displayText,
                 isStreaming: false,
                 messageId: message.id,
+                documentChanges: documentChanges,
               );
             },
           ),

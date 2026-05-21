@@ -16,6 +16,12 @@ class AppConfig {
   /// DeepSeek 默认模型
   static const String defaultModel = 'deepseek-v4-flash';
 
+  /// think 标签
+  static const String thinkTag = '<think>';
+
+  /// think 标签结束
+  static const String thinkEndTag = '</think>';
+
   // ==================== 超时配置 ====================
 
   /// ASR 识别超时时间（毫秒）

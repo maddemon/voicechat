@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:voicechat_app/config/app_config.dart';
 
 import '../domain/models/chat.dart';
 import '../domain/models/project.dart';
@@ -521,7 +522,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       final chat = chatProvider.currentChat;
       if (chat != null) {
         final fullContent = reasoning.isNotEmpty
-            ? '<think>$reasoning</think>\n\n$contentForTts'
+            ? '${AppConfig.thinkTag}$reasoning${AppConfig.thinkEndTag}\n\n$contentForTts'
             : contentForTts;
         await _saveAssistantMessage(fullContent);
         await chatProvider.loadMessages();

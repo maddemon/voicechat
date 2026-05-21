@@ -38,22 +38,6 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: true,
       actions: [
         _buildBluetoothIcon(context),
-        Consumer<ChatProvider>(
-          builder: (context, chatProvider, _) {
-            if (chatProvider.focusDocument == null) {
-              return const SizedBox.shrink();
-            }
-            return Padding(
-              padding: const EdgeInsets.only(right: 4.0),
-              child: ActionChip(
-                avatar: const Icon(Icons.description, size: 16.0),
-                label: Text(chatProvider.focusDocument!),
-                onPressed: () =>
-                    dualSidebarKey.currentState?.openRightSidebar(),
-              ),
-            );
-          },
-        ),
         if (isStreaming)
           IconButton(
             icon: const Icon(Icons.stop),

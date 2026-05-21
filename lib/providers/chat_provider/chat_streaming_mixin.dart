@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:voicechat_app/config/app_config.dart';
 
 import '../../domain/models/message.dart';
 import '../../domain/models/tool_call_status.dart';
@@ -33,6 +34,13 @@ mixin ChatStreamingMixin on ChangeNotifier {
   List<ToolCallStatus> _toolCallStatuses = [];
   List<ToolCallStatus> get toolCallStatuses => _toolCallStatuses;
 
+  List<DocumentChange> _documentChanges = [];
+  List<DocumentChange> get documentChanges => _documentChanges;
+
+  void clearDocumentChanges() {
+    _documentChanges = [];
+  }
+
   StreamSubscription<dynamic>? _streamSubscription;
   Timer? _typingTimer;
   final StringBuffer _tokenBuffer = StringBuffer();
@@ -46,7 +54,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
 
     while (remaining.isNotEmpty) {
       if (!_isInThinkTag) {
-        final thinkStart = remaining.indexOf('<think>');
+        final thinkStart = remaining.indexOf(AppConfig.thinkTag);
         if (thinkStart == -1) {
           _tokenBuffer.write(remaining);
           remaining = '';
@@ -58,7 +66,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
           _isInThinkTag = true;
         }
       } else {
-        final thinkEnd = remaining.indexOf('</think>');
+        final thinkEnd = remaining.indexOf(AppConfig.thinkEndTag);
         if (thinkEnd == -1) {
           _reasoningBuffer.write(remaining);
           remaining = '';
@@ -195,7 +203,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
   }
 
   void onToolCallCompleted(String toolCallId, String summary,
-      {String? detail}) {
+      {String? detail, DocumentChange? documentChange}) {
     _toolCallStatuses = _toolCallStatuses
         .map((s) => s.toolCallId == toolCallId
             ? s.copyWith(
@@ -206,6 +214,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
               )
             : s)
         .toList();
+    if (documentChange != null) {
+      _documentChanges.add(documentChange);
+    }
     notify();
   }
 }

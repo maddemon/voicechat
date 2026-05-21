@@ -5,6 +5,18 @@ import 'diff_service.dart';
 
 typedef DocumentChangedCallback = void Function();
 
+class DocumentSearchResult {
+  final String filename;
+  final String matchedLine;
+  final int matchPosition;
+
+  const DocumentSearchResult({
+    required this.filename,
+    required this.matchedLine,
+    required this.matchPosition,
+  });
+}
+
 class DocumentService {
   final DocumentPathResolver _pathResolver;
   final DiffService _diffService;
@@ -82,6 +94,62 @@ class DocumentService {
       await file.delete();
     }
     onDocumentChanged?.call();
+  }
+
+  Future<void> renameDocument(
+    String projectId,
+    String oldFilename,
+    String newFilename,
+  ) async {
+    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
+    final old = File('${docDir.path}/${_sanitizeFilename(oldFilename)}');
+    final newName = _sanitizeFilename(newFilename);
+    final newFile = File('${docDir.path}/$newName');
+    if (!await old.exists()) {
+      throw Exception('文档不存在: $oldFilename');
+    }
+    if (await newFile.exists()) {
+      throw Exception('文档已存在: $newFilename');
+    }
+    final content = await old.readAsString();
+    await _saveSnapshot(projectId, newName, content);
+    await newFile.writeAsString(content);
+    await old.delete();
+    onDocumentChanged?.call();
+  }
+
+  Future<List<DocumentSearchResult>> searchDocumentsByContent({
+    required String projectId,
+    required String keyword,
+  }) async {
+    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
+    if (!await docDir.exists()) return [];
+
+    final results = <DocumentSearchResult>[];
+    await for (final entity in docDir.list()) {
+      if (entity is File && entity.path.endsWith('.md')) {
+        try {
+          final content = await entity.readAsString();
+          final matchIndex = content.indexOf(keyword);
+          if (matchIndex >= 0) {
+            final lineStart = content.lastIndexOf('\n', matchIndex);
+            final lineEnd = content.indexOf('\n', matchIndex);
+            final line = content
+                .substring(
+                  lineStart >= 0 ? lineStart + 1 : 0,
+                  lineEnd >= 0 ? lineEnd : content.length,
+                )
+                .trim();
+            results.add(DocumentSearchResult(
+              filename: entity.uri.pathSegments.last,
+              matchedLine: line,
+              matchPosition: matchIndex,
+            ));
+          }
+        } catch (_) {}
+      }
+    }
+    return results;
   }
 
   Future<String> getSnapshot(

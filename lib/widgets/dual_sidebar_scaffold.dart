@@ -11,6 +11,7 @@ class DualSidebarScaffold extends StatefulWidget {
   final Duration animationDuration;
   final Duration reverseDuration;
   final Widget? floatingActionButton;
+  final bool enableRightSidebar;
 
   const DualSidebarScaffold({
     super.key,
@@ -22,6 +23,7 @@ class DualSidebarScaffold extends StatefulWidget {
     this.animationDuration = const Duration(milliseconds: 280),
     this.reverseDuration = const Duration(milliseconds: 150),
     this.floatingActionButton,
+    this.enableRightSidebar = true,
   });
 
   @override
@@ -36,10 +38,30 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
   late AnimationController _leftController;
   late AnimationController _rightController;
 
+  int _selectedSidebarSegment = 0; // 0=聊天, 1=文档
+
   double _dragStartX = 0.0;
   double _leftDragStartValue = 0.0;
   double _rightDragStartValue = 0.0;
   bool _isDragging = false;
+
+  int get selectedSidebarSegment => _selectedSidebarSegment;
+  set selectedSidebarSegment(int value) {
+    if (_selectedSidebarSegment != value) {
+      _selectedSidebarSegment = value;
+      _notifySidebarChanged();
+    }
+  }
+
+  VoidCallback? _sidebarChangeListener;
+
+  void setSidebarChangeListener(VoidCallback? listener) {
+    _sidebarChangeListener = listener;
+  }
+
+  void _notifySidebarChanged() {
+    _sidebarChangeListener?.call();
+  }
 
   @override
   void initState() {
@@ -82,6 +104,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
   }
 
   void openRightSidebar() {
+    if (!widget.enableRightSidebar) return;
     _leftController.reverse();
     _rightController.forward();
   }
@@ -92,7 +115,9 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
   void closeAll() {
     _leftController.reverse();
-    _rightController.reverse();
+    if (widget.enableRightSidebar) {
+      _rightController.reverse();
+    }
   }
 
   void _onHorizontalDragStart(DragStartDetails details) {
@@ -101,7 +126,9 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     _leftDragStartValue = _leftController.value;
     _rightDragStartValue = _rightController.value;
     _leftController.stop();
-    _rightController.stop();
+    if (widget.enableRightSidebar) {
+      _rightController.stop();
+    }
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
@@ -117,7 +144,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
       return;
     }
 
-    if (_rightDragStartValue > 0) {
+    if (widget.enableRightSidebar && _rightDragStartValue > 0) {
       final newValue = (_rightDragStartValue -
               dx / widget.rightSidebarWidth * _dragSensitivity)
           .clamp(0.0, 1.0);
@@ -129,7 +156,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
       final newValue =
           (dx / widget.leftSidebarWidth * _dragSensitivity).clamp(0.0, 1.0);
       _leftController.value = newValue;
-    } else {
+    } else if (widget.enableRightSidebar) {
       final newValue =
           (-dx / widget.rightSidebarWidth * _dragSensitivity).clamp(0.0, 1.0);
       _rightController.value = newValue;
@@ -142,7 +169,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
     final velocity = details.primaryVelocity ?? 0.0;
 
-    if (_leftController.value > 0 && _rightController.value <= 0) {
+    if (_leftController.value > 0) {
       if (velocity < -50 || _leftController.value < _commitThreshold) {
         _leftController.reverse();
       } else {
@@ -151,7 +178,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
       return;
     }
 
-    if (_rightController.value > 0 && _leftController.value <= 0) {
+    if (widget.enableRightSidebar && _rightController.value > 0) {
       if (velocity > 50 || _rightController.value < _commitThreshold) {
         _rightController.reverse();
       } else {
@@ -161,7 +188,9 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     }
 
     _leftController.reverse();
-    _rightController.reverse();
+    if (widget.enableRightSidebar) {
+      _rightController.reverse();
+    }
   }
 
   @override
@@ -270,7 +299,8 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             final total = _leftController.value + _rightController.value;
             if (total <= 0) return const SizedBox.shrink();
             final leftInset = _leftController.value * widget.leftSidebarWidth;
-            final rightInset = _rightController.value * widget.rightSidebarWidth;
+            final rightInset =
+                _rightController.value * widget.rightSidebarWidth;
             return Positioned(
               left: leftInset,
               right: rightInset,

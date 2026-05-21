@@ -15,16 +15,18 @@ class ProjectListScreen extends StatelessWidget {
     return Column(
       children: [
         AppBar(
-          leading: GoRouterState.of(context).matchedLocation == '/settings'
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/chat'),
-                )
-              : IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () =>
-                      dualSidebarKey.currentState?.openLeftSidebar(),
-                ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              final sidebar = dualSidebarKey.currentState;
+              if (sidebar != null &&
+                  sidebar.currentState != SidebarState.closed) {
+                sidebar.closeAll();
+              } else {
+                context.go('/chat');
+              }
+            },
+          ),
           title: const Text('主题'),
         ),
         Expanded(
@@ -70,9 +72,11 @@ class ProjectListScreen extends StatelessWidget {
 
               return ListView.builder(
                 padding: const EdgeInsets.all(16.0),
-                itemCount: provider.projects.length,
+                itemCount: provider.projects.where((p) => !p.isDefault).length,
                 itemBuilder: (context, index) {
-                  final project = provider.projects[index];
+                  final nonDefault =
+                      provider.projects.where((p) => !p.isDefault).toList();
+                  final project = nonDefault[index];
                   return _ProjectCard(project: project);
                 },
               );

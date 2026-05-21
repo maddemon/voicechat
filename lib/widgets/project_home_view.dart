@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/models/project.dart';
@@ -75,32 +76,11 @@ class ProjectHomeView extends StatelessWidget {
     );
   }
 
-  void _viewDocumentContent(BuildContext context, String docPath) async {
-    final fullPath = await context
-        .read<ProjectProvider>()
-        .pathResolver
-        .getDocumentFullPath(docPath);
-    final file = File(fullPath);
-    if (!await file.exists()) return;
-
-    final content = await file.readAsString();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(docPath.split(Platform.pathSeparator).last),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: SelectableText(content),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
+  void _viewDocumentContent(BuildContext context, String docPath) {
+    final projectProvider = context.read<ProjectProvider>();
+    final filename = docPath.split(Platform.pathSeparator).last;
+    context.go(
+      '/document-viewer?projectId=${projectProvider.currentProject.id}&filename=${Uri.encodeComponent(filename)}',
     );
   }
 }
