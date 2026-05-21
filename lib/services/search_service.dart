@@ -30,6 +30,8 @@ class SearchService {
     return _apiKey.isNotEmpty;
   }
 
+  String get engineName => _engine.name;
+
   void updateConfig({
     required SearchEngine engine,
     String apiKey = '',

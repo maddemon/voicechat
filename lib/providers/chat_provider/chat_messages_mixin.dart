@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as dev;
 
 import '../../data/repositories/chat_repository.dart';
+import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
@@ -146,34 +147,39 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
 
       final projectOrDefault =
           project ?? Project(name: 'default', systemPrompt: '');
-      final shouldUseTools = project != null && project.id != 'default';
       dev.log(
           '[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}',
           name: 'Debug');
-      final stream = shouldUseTools
-          ? repository.chatStreamWithTools(
-              project: projectOrDefault,
-              history: history,
-              userMessage: content.trim(),
-              chatSummary: currentChat?.summary,
-              projectSummary: projectOrDefault.summary,
-              deepThinkingEnabled: deepThinkingEnabled,
-              defaultModel: settings?.model,
-              focusDocument: focusDocument,
-            )
-          : repository.chatStream(
-              project: projectOrDefault,
-              history: history,
-              userMessage: content.trim(),
-              chatSummary: currentChat?.summary,
-              projectSummary: projectOrDefault.summary,
-              deepThinkingEnabled: deepThinkingEnabled,
-              defaultModel: settings?.model,
-            );
+
+      final stream = repository.chatStreamWithTools(
+        project: projectOrDefault,
+        history: history,
+        userMessage: content.trim(),
+        chatSummary: currentChat?.summary,
+        projectSummary: projectOrDefault.summary,
+        deepThinkingEnabled: deepThinkingEnabled,
+        defaultModel: settings?.model,
+        focusDocument: focusDocument,
+      );
 
       streamSubscription = stream.listen(
-        (token) {
-          processToken(token);
+        (event) {
+          switch (event) {
+            case ChatTextEvent(:final token, :final isReasoning):
+              if (isReasoning) {
+                reasoningBuffer.write(token);
+              } else {
+                tokenBuffer.write(token);
+              }
+            case ChatToolCallsStartedEvent(:final toolCalls):
+              onToolCallsStarted(toolCalls);
+            case ChatToolCallCompletedEvent(
+                :final toolCallId,
+                :final summary,
+                :final detail
+              ):
+              onToolCallCompleted(toolCallId, summary, detail: detail);
+          }
           startTypingAnimation();
         },
         onDone: () async {

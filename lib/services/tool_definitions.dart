@@ -1,0 +1,145 @@
+import 'package:openai_dart/openai_dart.dart' as oai;
+
+import '../domain/models/project.dart';
+
+class ToolDefinitions {
+  ToolDefinitions._();
+
+  static List<oai.Tool> getEnabledTools(
+    Project project, {
+    required bool searchEnabled,
+  }) {
+    final tools = <oai.Tool>[];
+
+    if (searchEnabled) {
+      tools.add(webSearchTool);
+    }
+
+    tools.addAll([
+      createDocumentTool,
+      summarizeToDocumentTool,
+      listDocumentsTool,
+    ]);
+
+    if (project.documents.isNotEmpty) {
+      tools.addAll([readDocumentTool, updateDocumentTool]);
+    }
+
+    return tools;
+  }
+
+  static oai.Tool get readDocumentTool => oai.Tool.function(
+        name: 'read_document',
+        description: '阅读参考文档的完整内容。当用户询问文档的细节、或需要查阅某份参考文档的全文才能准确回答时，调用此函数。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'filename': {
+              'type': 'string',
+              'description': '参考文档的文件名，如"人物设定.md"、"第一章大纲.md"等',
+            },
+          },
+          'required': ['filename'],
+        },
+      );
+
+  static oai.Tool get createDocumentTool => oai.Tool.function(
+        name: 'create_document',
+        description: '创建新文档。当用户要求新建文档、起草文章、编写章节时调用此函数。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'filename': {
+              'type': 'string',
+              'description': '文档文件名，如"第一章.md"',
+            },
+            'content': {
+              'type': 'string',
+              'description': '文档完整内容',
+            },
+          },
+          'required': ['filename', 'content'],
+        },
+      );
+
+  static oai.Tool get updateDocumentTool => oai.Tool.function(
+        name: 'update_document',
+        description: '修改已有文档的内容。修改前会自动保存版本快照，用户可以查看差异和撤回。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'filename': {
+              'type': 'string',
+              'description': '要修改的文档文件名',
+            },
+            'content': {
+              'type': 'string',
+              'description': '修改后的完整文档内容',
+            },
+          },
+          'required': ['filename', 'content'],
+        },
+      );
+
+  static oai.Tool get listDocumentsTool => oai.Tool.function(
+        name: 'list_documents',
+        description: '列出当前项目所有文档。当用户想查看有哪些文档时调用。',
+        parameters: {
+          'type': 'object',
+          'properties': <String, Object>{},
+          'required': <String>[],
+        },
+      );
+
+  static oai.Tool get summarizeToDocumentTool => oai.Tool.function(
+        name: 'summarize_to_document',
+        description: '将当前对话整理为文档保存。当用户说"整理一下"、"总结成文档"时调用。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'filename': {
+              'type': 'string',
+              'description': '文档文件名',
+            },
+            'content': {
+              'type': 'string',
+              'description': '整理后的文档内容，结构清晰，去除口语化',
+            },
+          },
+          'required': ['filename', 'content'],
+        },
+      );
+
+  static oai.Tool get webSearchTool => oai.Tool.function(
+        name: 'web_search',
+        description: '联网搜索互联网。当用户询问实时信息、最新资讯或你不确定的知识时，调用此函数获取最新搜索结果。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'query': {
+              'type': 'string',
+              'description': '搜索关键词，尽量简洁准确',
+            },
+          },
+          'required': ['query'],
+        },
+      );
+
+  static const Map<String, String> displayNames = {
+    'web_search': '搜索',
+    'read_document': '读取',
+    'create_document': '创建',
+    'update_document': '修改',
+    'list_documents': '列出文档',
+    'summarize_to_document': '整理',
+  };
+
+  static const Map<String, String> displayIcons = {
+    'web_search': '🔍',
+    'read_document': '📄',
+    'create_document': '✍️',
+    'update_document': '✍️',
+    'list_documents': '📋',
+    'summarize_to_document': '📝',
+  };
+}

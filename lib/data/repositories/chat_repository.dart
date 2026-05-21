@@ -1,3 +1,5 @@
+import 'package:openai_dart/openai_dart.dart' as oai;
+
 import '../../database/daos/chat_dao.dart';
 import '../../database/daos/message_dao.dart';
 import '../../domain/models/chat.dart';
@@ -5,15 +7,16 @@ import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/settings.dart';
 import '../../services/asr_service.dart';
-import '../../services/llm_service.dart';
+import '../../services/llm_client.dart';
 import '../../services/search_service.dart';
-import '../../services/tool_agent.dart';
+import '../../services/tool_executor.dart';
 import 'chat_repository/chat_crud.dart';
 import 'chat_repository/chat_stream.dart';
 import 'chat_repository/chat_summary.dart';
 
 class ChatRepository {
   final AsrService _asrService;
+  LlmClient? _llmClient;
   late final ChatCrudMixin _crudMixin;
   late final ChatStreamMixin _streamMixin;
   late final ChatSummaryMixin _summaryMixin;
@@ -23,36 +26,29 @@ class ChatRepository {
     AsrService? asrService,
     required ChatDao chatDao,
     required MessageDao messageDao,
-    required ToolAgent toolAgent,
+    required ToolExecutor toolExecutor,
   }) : _asrService = asrService ?? AsrService() {
-    final searchService = SearchService();
-
-    _crudMixin = ChatCrudMixin(
-      chatDao: chatDao,
-      messageDao: messageDao,
-    );
-
+    if (apiKey.isNotEmpty) {
+      _llmClient = LlmClient(apiKey: apiKey);
+    }
+    _crudMixin = ChatCrudMixin(chatDao: chatDao, messageDao: messageDao);
     _streamMixin = ChatStreamMixin(
-      apiKey: apiKey,
-      searchService: searchService,
-      toolAgent: toolAgent,
+      llmClient: _llmClient,
+      searchService: SearchService(),
+      toolExecutor: toolExecutor,
     );
-
     _summaryMixin = ChatSummaryMixin(
-      llmService: apiKey.isNotEmpty ? LlmService(apiKey: apiKey) : null,
+      llmClient: _llmClient,
       chatDao: chatDao,
       messageDao: messageDao,
     );
   }
 
   void setApiKey(String apiKey) {
-    _streamMixin.setApiKey(apiKey);
-    // Update LLM service in summary mixin as well
-    if (apiKey.isNotEmpty) {
-      _summaryMixin.setLlmService(LlmService(apiKey: apiKey));
-    } else {
-      _summaryMixin.setLlmService(null);
-    }
+    _llmClient?.close();
+    _llmClient = apiKey.isNotEmpty ? LlmClient(apiKey: apiKey) : null;
+    _streamMixin.setLlmClient(_llmClient);
+    _summaryMixin.setLlmClient(_llmClient);
   }
 
   void updateSearchConfig({
@@ -83,7 +79,7 @@ class ChatRepository {
     return _crudMixin.getRecentChats(limit);
   }
 
-  List<Map<String, String>> buildContext({
+  List<oai.ChatMessage> buildContext({
     required Project project,
     required List<ChatMessage> history,
     required String currentUserMessage,
@@ -201,7 +197,7 @@ class ChatRepository {
 
   // ─── Tool-Enabled Streaming ──────────────────────────────────────
 
-  Stream<String> chatStreamWithTools({
+  Stream<ChatStreamEvent> chatStreamWithTools({
     required Project project,
     required List<ChatMessage> history,
     required String userMessage,

@@ -1,3 +1,4 @@
+import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:uuid/uuid.dart';
 
 enum MessageRole { user, assistant }
@@ -137,5 +138,61 @@ List<Map<String, String>> buildContextMessages({
     messages.add(msg.toLLMMessage());
   }
   messages.add({'role': 'user', 'content': currentUserMessage});
+  return messages;
+}
+
+List<oai.ChatMessage> buildApiContextMessages({
+  required String systemPrompt,
+  required List<ChatMessage> history,
+  required String currentUserMessage,
+  int maxHistoryLength = 20,
+  String? chatSummary,
+  String? projectSummary,
+  List<String>? documents,
+  bool searchEnabled = false,
+  String? focusDocument,
+}) {
+  final messages = <oai.ChatMessage>[];
+  if (systemPrompt.isNotEmpty) {
+    messages.add(oai.ChatMessage.system(systemPrompt));
+  }
+  if (projectSummary != null && projectSummary.isNotEmpty) {
+    messages.add(oai.ChatMessage.system('【项目进展】$projectSummary'));
+  }
+  if (chatSummary != null && chatSummary.isNotEmpty) {
+    messages.add(oai.ChatMessage.system('【本次对话背景】$chatSummary'));
+  }
+  if (focusDocument != null && focusDocument.isNotEmpty) {
+    messages.add(oai.ChatMessage.system(
+      '当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。',
+    ));
+  }
+  if (documents != null && documents.isNotEmpty) {
+    final docNames = documents.map((path) {
+      final parts = path.replaceAll('\\', '/').split('/');
+      return parts.last;
+    }).join(', ');
+    messages.add(oai.ChatMessage.system(
+      '你有以下参考文档可供查阅：$docNames。'
+      '需要详细内容时，请使用 read_document 工具读取文档全文。',
+    ));
+  }
+  if (searchEnabled) {
+    messages.add(oai.ChatMessage.system(
+      '你拥有联网搜索能力。当用户询问实时信息、最新资讯、'
+      '或你对某些内容不确定时，请使用 web_search 工具搜索互联网获取最新信息。',
+    ));
+  }
+  final recentHistory = history.length > maxHistoryLength
+      ? history.sublist(history.length - maxHistoryLength)
+      : history;
+  for (final msg in recentHistory) {
+    if (msg.role == MessageRole.user) {
+      messages.add(oai.ChatMessage.user(msg.content));
+    } else {
+      messages.add(oai.ChatMessage.assistant(content: msg.content));
+    }
+  }
+  messages.add(oai.ChatMessage.user(currentUserMessage));
   return messages;
 }

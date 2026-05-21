@@ -1,41 +1,54 @@
 import 'dart:developer' as dev;
 
-import '../../../data/models/tool_call.dart';
+import 'package:openai_dart/openai_dart.dart' as oai;
+
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
 import '../../../domain/models/settings.dart';
-import '../../../services/llm_service.dart';
+import '../../../services/llm_client.dart';
 import '../../../services/search_service.dart';
-import '../../../services/tool_agent.dart';
+import '../../../services/tool_definitions.dart';
+import '../../../services/tool_executor.dart';
+
+sealed class ChatStreamEvent {}
+
+class ChatTextEvent extends ChatStreamEvent {
+  final String token;
+  final bool isReasoning;
+  ChatTextEvent(this.token, {this.isReasoning = false});
+}
+
+class ChatToolCallsStartedEvent extends ChatStreamEvent {
+  final List<CompletedToolCall> toolCalls;
+  ChatToolCallsStartedEvent(this.toolCalls);
+}
+
+class ChatToolCallCompletedEvent extends ChatStreamEvent {
+  final String toolCallId;
+  final String summary;
+  final String? detail;
+  ChatToolCallCompletedEvent(
+    this.toolCallId,
+    this.summary, {
+    this.detail,
+  });
+}
 
 class ChatStreamMixin {
-  String _apiKey = '';
-  LlmService? _llmService;
+  LlmClient? _llmClient;
   final SearchService _searchService;
-  final ToolAgent _toolAgent;
+  final ToolExecutor _toolExecutor;
 
   ChatStreamMixin({
-    String apiKey = '',
+    LlmClient? llmClient,
     required SearchService searchService,
-    required ToolAgent toolAgent,
-  })  : _apiKey = apiKey,
+    required ToolExecutor toolExecutor,
+  })  : _llmClient = llmClient,
         _searchService = searchService,
-        _toolAgent = toolAgent {
-    if (apiKey.isNotEmpty) {
-      _llmService = LlmService(apiKey: apiKey);
-    }
-  }
+        _toolExecutor = toolExecutor;
 
-  void setApiKey(String apiKey) {
-    if (_apiKey == apiKey) return;
-    _apiKey = apiKey;
-    if (_llmService != null && apiKey.isNotEmpty) {
-      _llmService!.updateApiKey(apiKey);
-    } else if (apiKey.isNotEmpty) {
-      _llmService = LlmService(apiKey: apiKey);
-    } else {
-      _llmService = null;
-    }
+  void setLlmClient(LlmClient? client) {
+    _llmClient = client;
   }
 
   void updateSearchConfig({
@@ -50,7 +63,7 @@ class ChatStreamMixin {
     );
   }
 
-  List<Map<String, String>> buildContext({
+  List<oai.ChatMessage> buildContext({
     required Project project,
     required List<ChatMessage> history,
     required String currentUserMessage,
@@ -58,7 +71,7 @@ class ChatStreamMixin {
     String? projectSummary,
     String? focusDocument,
   }) {
-    return buildContextMessages(
+    return buildApiContextMessages(
       systemPrompt: project.systemPrompt,
       history: history,
       currentUserMessage: currentUserMessage,
@@ -78,8 +91,8 @@ class ChatStreamMixin {
     String? projectSummary,
     bool deepThinkingEnabled = false,
     String? defaultModel,
-  }) {
-    if (_llmService == null) {
+  }) async* {
+    if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
     }
     final context = buildContext(
@@ -92,17 +105,27 @@ class ChatStreamMixin {
     final model =
         defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
     dev.log(
-        '[ChatRepository] chatStream using model: $model (defaultModel: $defaultModel, project.model: ${project.model})',
-        name: 'Debug');
-    return _llmService!.chatStream(
+      '[ChatStreamMixin] chatStream using model: $model',
+      name: 'Debug',
+    );
+
+    await for (final event in _llmClient!.chatStream(
       messages: context,
       model: model,
       temperature: project.temperature,
       deepThinkingEnabled: deepThinkingEnabled,
-    );
+    )) {
+      if (event is TextTokenEvent) {
+        if (event.isReasoning) {
+          yield '<think>${event.token}</think>';
+        } else {
+          yield event.token;
+        }
+      }
+    }
   }
 
-  Stream<String> chatStreamWithTools({
+  Stream<ChatStreamEvent> chatStreamWithTools({
     required Project project,
     required List<ChatMessage> history,
     required String userMessage,
@@ -112,14 +135,13 @@ class ChatStreamMixin {
     String? defaultModel,
     String? focusDocument,
   }) async* {
-    if (_llmService == null) {
+    if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
     }
 
     final model =
         defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
-
-    final context = buildContext(
+    var currentMessages = buildContext(
       project: project,
       history: history,
       currentUserMessage: userMessage,
@@ -128,46 +150,77 @@ class ChatStreamMixin {
       focusDocument: focusDocument,
     );
 
-    final messagesForProbe =
-        context.map((m) => Map<String, Object?>.from(m)).toList();
-
-    final enabledTools = ToolAgent.getEnabledTools(
+    final searchEnabled = _searchService.hasApiKey;
+    final enabledTools = ToolDefinitions.getEnabledTools(
       project,
-      searchEnabled: _searchService.hasApiKey,
+      searchEnabled: searchEnabled,
+    );
+    dev.log(
+      '[ChatStreamMixin] chatStreamWithTools: searchEnabled=$searchEnabled, '
+      'tools=${enabledTools.length}, engine=${_searchService.engineName}',
+      name: 'Debug',
     );
 
-    final probeResponse = await _llmService!.chatWithTools(
-      messages: messagesForProbe,
-      tools: enabledTools,
-      model: model,
-      temperature: project.temperature,
-      deepThinkingEnabled: false,
-    );
+    const maxRounds = 5;
 
-    final toolCalls = _llmService!.parseToolCalls(probeResponse);
+    for (var round = 0; round < maxRounds; round++) {
+      var completedToolCalls = <CompletedToolCall>[];
+      String? roundReasoning;
+      String? roundText;
 
-    if (toolCalls.isEmpty) {
-      final content =
-          probeResponse['choices']?[0]?['message']?['content'] as String? ?? '';
-      if (content.isNotEmpty) yield content;
-      return;
+      await for (final event in _llmClient!.chatStream(
+        messages: currentMessages,
+        model: model,
+        tools: enabledTools,
+        temperature: project.temperature,
+        deepThinkingEnabled: deepThinkingEnabled,
+      )) {
+        switch (event) {
+          case TextTokenEvent(:final token, :final isReasoning):
+            yield ChatTextEvent(token, isReasoning: isReasoning);
+          case ToolCallsEvent(
+              :final toolCalls,
+              :final reasoningContent,
+              :final textContent
+            ):
+            completedToolCalls = toolCalls;
+            roundReasoning = reasoningContent;
+            roundText = textContent;
+        }
+      }
+
+      if (completedToolCalls.isEmpty) break;
+
+      yield ChatToolCallsStartedEvent(completedToolCalls);
+
+      final results = await _toolExecutor.execute(project, completedToolCalls);
+      for (final r in results) {
+        yield ChatToolCallCompletedEvent(
+          r.toolCallId,
+          r.toSummary(Duration.zero),
+          detail: r.result,
+        );
+      }
+
+      currentMessages.add(oai.AssistantMessage(
+        content: roundText,
+        reasoningContent: roundReasoning,
+        toolCalls: completedToolCalls
+            .map((tc) => oai.ToolCall.functionCall(
+                  id: tc.id,
+                  call: oai.FunctionCall(
+                    name: tc.name,
+                    arguments: tc.arguments,
+                  ),
+                ))
+            .toList(),
+      ));
+      for (final r in results) {
+        currentMessages.add(oai.ChatMessage.tool(
+          toolCallId: r.toolCallId,
+          content: r.result,
+        ));
+      }
     }
-
-    final toolResults = await _toolAgent.executeToolCalls(project, toolCalls);
-    final toolReport = _toolAgent.buildToolReport(toolResults);
-
-    final messagesWithReport =
-        context.map((m) => Map<String, Object?>.from(m)).toList();
-    messagesWithReport.add({
-      'role': 'system',
-      'content': '你刚才调用了以下工具，结果如下：\n$toolReport\n请根据这些结果，用自然语言回复用户。',
-    });
-
-    yield* _llmService!.chatStream(
-      messages: messagesWithReport,
-      model: model,
-      temperature: project.temperature,
-      deepThinkingEnabled: deepThinkingEnabled,
-    );
   }
 }

@@ -13,7 +13,7 @@ import 'data/repositories/nonsense_filter_repository.dart';
 import 'services/nonsense_filter_service.dart';
 import 'services/diff_service.dart';
 import 'services/document_service.dart';
-import 'services/tool_agent.dart';
+import 'services/tool_executor.dart';
 import 'services/search_service.dart';
 import 'providers/settings_provider.dart';
 import 'providers/project_provider.dart';
@@ -54,8 +54,8 @@ Future<void> configureDependencies() async {
       diffService: getIt<DiffService>(),
     ),
   );
-  getIt.registerSingleton<ToolAgent>(
-    ToolAgent(
+  getIt.registerSingleton<ToolExecutor>(
+    ToolExecutor(
       searchService: SearchService(),
       documentService: getIt<DocumentService>(),
       projectRepository: getIt<ProjectRepository>(),
@@ -66,7 +66,7 @@ Future<void> configureDependencies() async {
     ChatRepository(
       chatDao: getIt<ChatDao>(),
       messageDao: getIt<MessageDao>(),
-      toolAgent: getIt<ToolAgent>(),
+      toolExecutor: getIt<ToolExecutor>(),
     ),
   );
   getIt.registerSingleton<NonsenseFilterRepository>(

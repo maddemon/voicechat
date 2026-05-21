@@ -6,12 +6,14 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
+import '../../domain/models/tool_call_status.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
 import '../../widgets/reasoning_panel.dart';
+import '../../widgets/tool_call_panel.dart';
 import '../../widgets/welcome_view.dart';
 
 /// Chat 消息列表 UI 组件
@@ -126,6 +128,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 required String displayText,
                 required bool isStreaming,
                 required String messageId,
+                List<ToolCallStatus> toolCallStatuses = const [],
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -282,6 +285,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
                             });
                           },
                         ),
+                      if (toolCallStatuses.isNotEmpty)
+                        ToolCallPanel(statuses: toolCallStatuses),
                       contentWidget,
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
                         _AssistantMessageActions(text: displayText),
@@ -299,8 +304,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
                             ? provider.currentStreamingReasoning
                             : null;
                     final displayText = provider.currentStreamingContent;
+                    final toolCallStatuses = provider.toolCallStatuses;
 
-                    return buildMessageContent(
+                    final messageContent = buildMessageContent(
                       context: context,
                       theme: theme,
                       isSentByMe: isSentByMe,
@@ -308,7 +314,10 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       displayText: displayText,
                       isStreaming: true,
                       messageId: message.id,
+                      toolCallStatuses: toolCallStatuses,
                     );
+
+                    return messageContent;
                   },
                 );
               }

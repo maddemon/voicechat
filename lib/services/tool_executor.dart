@@ -1,0 +1,190 @@
+import 'dart:convert';
+import 'dart:io';
+
+import '../data/repositories/project_repository.dart';
+import '../domain/models/project.dart';
+import '../services/diff_service.dart';
+import '../services/document_service.dart';
+import '../services/llm_client.dart';
+import '../services/search_service.dart';
+
+class ToolExecutionResult {
+  final String toolCallId;
+  final String toolName;
+  final String result;
+  final bool success;
+
+  const ToolExecutionResult({
+    required this.toolCallId,
+    required this.toolName,
+    required this.result,
+    required this.success,
+  });
+
+  String toReportLine(int index) => '[$index] $toolName: $result';
+
+  String toSummary(Duration elapsed) {
+    final elapsedStr = _formatElapsed(elapsed);
+    if (!success) return '执行失败$elapsedStr';
+    switch (toolName) {
+      case 'web_search':
+        return '搜索完成$elapsedStr';
+      case 'read_document':
+        return '读取完成${result.length}字$elapsedStr';
+      case 'create_document':
+        return '创建完成$elapsedStr';
+      case 'update_document':
+        return '修改完成$elapsedStr';
+      case 'list_documents':
+        return '列出文档完成$elapsedStr';
+      case 'summarize_to_document':
+        return '整理完成$elapsedStr';
+      default:
+        return '完成$elapsedStr';
+    }
+  }
+
+  static String _formatElapsed(Duration elapsed) {
+    if (elapsed.inMilliseconds < 1000) {
+      return ' (${elapsed.inMilliseconds}ms)';
+    }
+    return ' (${(elapsed.inMilliseconds / 1000.0).toStringAsFixed(1)}s)';
+  }
+}
+
+abstract class ToolExecutorBase {
+  Future<List<ToolExecutionResult>> execute(
+    Project project,
+    List<CompletedToolCall> toolCalls,
+  );
+
+  String buildReport(List<ToolExecutionResult> results);
+}
+
+class ToolExecutor implements ToolExecutorBase {
+  final SearchService _searchService;
+  final DocumentService _documentService;
+  final ProjectRepository _projectRepository;
+
+  ToolExecutor({
+    required SearchService searchService,
+    required DocumentService documentService,
+    required ProjectRepository projectRepository,
+  })  : _searchService = searchService,
+        _documentService = documentService,
+        _projectRepository = projectRepository;
+
+  @override
+  Future<List<ToolExecutionResult>> execute(
+    Project project,
+    List<CompletedToolCall> toolCalls,
+  ) async {
+    final results = <ToolExecutionResult>[];
+    for (final tc in toolCalls) {
+      try {
+        final args = jsonDecode(tc.arguments) as Map<String, dynamic>;
+        final result = await _executeSingle(project, tc.name, args);
+        results.add(ToolExecutionResult(
+          toolCallId: tc.id,
+          toolName: tc.name,
+          result: result,
+          success: true,
+        ));
+      } catch (e) {
+        results.add(ToolExecutionResult(
+          toolCallId: tc.id,
+          toolName: tc.name,
+          result: '执行失败: $e',
+          success: false,
+        ));
+      }
+    }
+    return results;
+  }
+
+  @override
+  String buildReport(List<ToolExecutionResult> results) {
+    if (results.isEmpty) return '';
+    return results
+        .asMap()
+        .entries
+        .map((e) => e.value.toReportLine(e.key + 1))
+        .join('\n');
+  }
+
+  Future<String> _executeSingle(
+    Project project,
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    switch (name) {
+      case 'read_document':
+        return _readDocument(project, args['filename'] as String);
+      case 'web_search':
+        final query = args['query'] as String? ?? '';
+        if (query.isEmpty) return '搜索关键词为空';
+        return _searchService.searchAsText(query);
+      case 'create_document':
+        return _createDocument(project, args);
+      case 'update_document':
+        return _updateDocument(project, args);
+      case 'list_documents':
+        return _listDocuments(project);
+      case 'summarize_to_document':
+        return _summarizeToDocument(project, args);
+      default:
+        return '未知工具: $name';
+    }
+  }
+
+  Future<String> _readDocument(Project project, String filename) async {
+    final match = project.documents.where(
+      (path) => path.endsWith(filename) || path.contains('/$filename'),
+    );
+    if (match.isEmpty) return '未找到文档: $filename';
+    final file = File(match.first);
+    if (!await file.exists()) return '文档文件不存在: $filename';
+    return await file.readAsString();
+  }
+
+  Future<String> _createDocument(
+    Project project,
+    Map<String, dynamic> args,
+  ) async {
+    final filename = args['filename'] as String;
+    final content = args['content'] as String;
+    final docPath =
+        await _documentService.createDocument(project.id, filename, content);
+    await _projectRepository.addDocument(project.id, docPath);
+    return '文档 $filename 已创建';
+  }
+
+  Future<String> _updateDocument(
+    Project project,
+    Map<String, dynamic> args,
+  ) async {
+    final filename = args['filename'] as String;
+    final content = args['content'] as String;
+    final result =
+        await _documentService.updateDocument(project.id, filename, content);
+    return '文档 $filename 已更新。${result.summary}';
+  }
+
+  Future<String> _listDocuments(Project project) async {
+    final docs = await _documentService.listDocuments(project.id);
+    if (docs.isEmpty) return '当前项目没有文档';
+    return '当前项目文档列表：\n${docs.map((d) => '- $d').join('\n')}';
+  }
+
+  Future<String> _summarizeToDocument(
+    Project project,
+    Map<String, dynamic> args,
+  ) async {
+    final filename = args['filename'] as String;
+    final content = args['content'] as String;
+    final docPath =
+        await _documentService.createDocument(project.id, filename, content);
+    await _projectRepository.addDocument(project.id, docPath);
+    return '已整理为文档：$filename';
+  }
+}

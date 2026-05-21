@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/message.dart';
+import '../../domain/models/tool_call_status.dart';
+import '../../services/llm_client.dart';
 import '../../utils/error_handler.dart';
 import '../chat_provider.dart' show ChatState;
 
@@ -29,7 +31,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
 
   void notify();
 
-  StreamSubscription<String>? _streamSubscription;
+  List<ToolCallStatus> _toolCallStatuses = [];
+  List<ToolCallStatus> get toolCallStatuses => _toolCallStatuses;
+
+  StreamSubscription<dynamic>? _streamSubscription;
   Timer? _typingTimer;
   final StringBuffer _tokenBuffer = StringBuffer();
   final StringBuffer _reasoningBuffer = StringBuffer();
@@ -155,8 +160,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
   }
 
   // 暴露给外部使用的方法
-  StreamSubscription<String>? get streamSubscription => _streamSubscription;
-  set streamSubscription(StreamSubscription<String>? value) {
+  StreamSubscription<dynamic>? get streamSubscription => _streamSubscription;
+  set streamSubscription(StreamSubscription<dynamic>? value) {
     _streamSubscription = value;
   }
 
@@ -176,4 +181,32 @@ mixin ChatStreamingMixin on ChangeNotifier {
   void processToken(String token) => _processToken(token);
   void flushBuffers() => _flushBuffers();
   void startTypingAnimation() => _startTypingAnimation();
+
+  void onToolCallsStarted(List<CompletedToolCall> toolCalls) {
+    _toolCallStatuses = toolCalls
+        .map((tc) => ToolCallStatus(
+              toolCallId: tc.id,
+              toolName: tc.name,
+              displayName: ToolCallStatus.displayNames[tc.name] ?? tc.name,
+              phase: ToolCallPhase.running,
+              startTime: DateTime.now(),
+            ))
+        .toList();
+    notify();
+  }
+
+  void onToolCallCompleted(String toolCallId, String summary,
+      {String? detail}) {
+    _toolCallStatuses = _toolCallStatuses
+        .map((s) => s.toolCallId == toolCallId
+            ? s.copyWith(
+                phase: ToolCallPhase.done,
+                summary: summary,
+                detail: detail,
+                elapsed: DateTime.now().difference(s.startTime),
+              )
+            : s)
+        .toList();
+    notify();
+  }
 }
