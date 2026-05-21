@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
 import '../utils/dialogs.dart';
@@ -59,12 +61,24 @@ class AppDrawer extends StatelessWidget {
               builder: (context, chatProvider, projectProvider, _) {
                 const int maxDisplay = 5;
                 final chats = chatProvider.chats;
-                final projects = projectProvider.projects;
+                final projects = projectProvider.projects
+                    .where((p) => !p.isDefault)
+                    .toList();
+
+                final allDocuments = <_DocumentEntry>[];
+                for (final project in projectProvider.projects) {
+                  for (final doc in project.documents) {
+                    allDocuments.add(_DocumentEntry(
+                      project: project,
+                      docPath: doc,
+                      filename: doc.split(Platform.pathSeparator).last,
+                    ));
+                  }
+                }
 
                 return ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    // Projects 区放上面
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
                       child: Row(
@@ -106,7 +120,7 @@ class AppDrawer extends StatelessWidget {
                     else
                       ...projects.take(maxDisplay).map((project) {
                         final isCurrent =
-                            projectProvider.currentProject?.id == project.id;
+                            projectProvider.currentProject.id == project.id;
                         return _DrawerMenuItem(
                           icon: Icons.folder_open,
                           title: project.name,
@@ -117,7 +131,7 @@ class AppDrawer extends StatelessWidget {
                                   tooltip: '取消选中',
                                   onPressed: () {
                                     projectProvider.clearCurrentProject();
-                                    chatProvider.loadChats(null);
+                                    chatProvider.loadChats(Project.defaultId);
                                     chatProvider.clearCurrentChat();
                                     Navigator.pop(context);
                                     context.go('/chat');
@@ -127,7 +141,7 @@ class AppDrawer extends StatelessWidget {
                           onTap: () {
                             if (isCurrent) {
                               projectProvider.clearCurrentProject();
-                              chatProvider.loadChats(null);
+                              chatProvider.loadChats(Project.defaultId);
                               chatProvider.clearCurrentChat();
                             } else {
                               projectProvider.setCurrentProject(project);
@@ -160,7 +174,7 @@ class AppDrawer extends StatelessWidget {
 
                     const Divider(),
 
-                    // 聊天记录区放下面
+                    // 聊天记录区
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
                       child: Text(
@@ -221,6 +235,66 @@ class AppDrawer extends StatelessWidget {
                           ),
                         ),
                     ],
+
+                    const Divider(),
+
+                    // 文档区
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
+                      child: Text(
+                        '文档',
+                        style: TextStyle(
+                          fontSize: 12.0,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.outline,
+                        ),
+                      ),
+                    ),
+
+                    if (allDocuments.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0, vertical: 8.0),
+                        child: Text(
+                          '暂无文档',
+                          style: TextStyle(
+                            fontSize: 13.0,
+                            color: colorScheme.outline.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      )
+                    else
+                      ...allDocuments.take(maxDisplay).map((entry) {
+                        return _DrawerMenuItem(
+                          icon: Icons.description,
+                          title: entry.filename,
+                          subtitle: entry.project.isDefault
+                              ? null
+                              : entry.project.name,
+                          onTap: () {
+                            Navigator.pop(context);
+                            _viewDocument(context, entry);
+                          },
+                        );
+                      }),
+
+                    if (allDocuments.length > maxDisplay)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            Scaffold.maybeOf(context)?.openEndDrawer();
+                          },
+                          child: Text(
+                            '查看全部文档 (${allDocuments.length})',
+                            style: TextStyle(
+                              fontSize: 13.0,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -240,6 +314,33 @@ class AppDrawer extends StatelessWidget {
                 Navigator.pop(context);
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _viewDocument(BuildContext context, _DocumentEntry entry) async {
+    final fullPath = await context
+        .read<ProjectProvider>()
+        .pathResolver
+        .getDocumentFullPath(entry.docPath);
+    final file = File(fullPath);
+    if (!await file.exists()) return;
+    final content = await file.readAsString();
+    if (!context.mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(entry.filename),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(child: SelectableText(content)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('关闭'),
           ),
         ],
       ),
@@ -310,4 +411,16 @@ class _DrawerMenuItem extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+class _DocumentEntry {
+  final Project project;
+  final String docPath;
+  final String filename;
+
+  _DocumentEntry({
+    required this.project,
+    required this.docPath,
+    required this.filename,
+  });
 }

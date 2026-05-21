@@ -63,7 +63,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
             chatProvider.currentStreamingContent.isEmpty) {
           if (chatProvider.currentChat == null) {
             final project = context.watch<ProjectProvider>().currentProject;
-            if (project != null) {
+            if (!project.isDefault) {
               return ProjectHomeView(
                 project: project,
                 onNewChat: widget.onNewChat,
@@ -82,7 +82,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
             );
           }
           return EmptyChatView(
-            projectName: context.watch<ProjectProvider>().currentProject?.name,
+            projectName: context.watch<ProjectProvider>().currentProject.name,
           );
         }
 

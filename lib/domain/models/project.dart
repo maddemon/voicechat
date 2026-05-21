@@ -1,6 +1,8 @@
 import 'package:uuid/uuid.dart';
 
 class Project {
+  static const String defaultId = 'default';
+
   final String id;
   final String name;
   final String systemPrompt;
@@ -8,6 +10,7 @@ class Project {
   final String model;
   final double temperature;
   final List<String> documents;
+  final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -22,6 +25,7 @@ class Project {
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
+        isDefault = id == defaultId,
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 

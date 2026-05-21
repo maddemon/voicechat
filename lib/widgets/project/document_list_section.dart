@@ -39,11 +39,12 @@ class DocumentListSection extends StatelessWidget {
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 )),
-            IconButton(
-              icon: const Icon(Icons.upload_file),
-              tooltip: '上传文档',
-              onPressed: () => _uploadDocument(context),
-            ),
+            if (!project.isDefault)
+              IconButton(
+                icon: const Icon(Icons.upload_file),
+                tooltip: '上传文档',
+                onPressed: () => _uploadDocument(context),
+              ),
           ],
         ),
         if (project.documents.isEmpty)

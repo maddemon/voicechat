@@ -39,6 +39,21 @@ class ProjectDao {
     return _toDomain(row);
   }
 
+  Future<Project> createWithId(Project project) async {
+    await _db.into(_db.projects).insert(
+          ProjectsCompanion.insert(
+            id: project.id,
+            name: project.name,
+            systemPrompt: project.systemPrompt,
+            model: project.model,
+            temperature: project.temperature,
+            updatedAt: project.updatedAt,
+            createdAt: project.createdAt,
+          ),
+        );
+    return project;
+  }
+
   Future<List<Project>> getAll() async {
     final rows = await _db.select(_db.projects).get();
     return rows.map(_toDomain).toList();

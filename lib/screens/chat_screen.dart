@@ -62,7 +62,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chatProvider = context.read<ChatProvider>();
       final projectProvider = context.read<ProjectProvider>();
-      chatProvider.loadChats(projectProvider.currentProject?.id);
+      chatProvider.loadChats(projectProvider.currentProject.id);
       if (chatProvider.currentChat != null) {
         loadCurrentMessages();
       }
@@ -138,7 +138,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     if (chatProvider.currentChat == null) {
       await chatProvider.createChat(
-          projectId: projectProvider.currentProject?.id);
+          projectId: projectProvider.currentProject.id);
     }
 
     textController.clear();
@@ -189,7 +189,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     if (chatProvider.currentChat == null) {
       await chatProvider.createChat(
-          projectId: projectProvider.currentProject?.id);
+          projectId: projectProvider.currentProject.id);
     }
 
     final pendingId = 'pending_voice_${DateTime.now().millisecondsSinceEpoch}';
@@ -283,8 +283,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
 
     // 没有空聊天才创建新的
-    await chatProvider.createChat(
-        projectId: projectProvider.currentProject?.id);
+    await chatProvider.createChat(projectId: projectProvider.currentProject.id);
     chatController.setMessages([]);
   }
 
@@ -371,11 +370,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
           onStop: () => context.read<ChatProvider>().cancelStreaming(),
           onNewChat: _handleNewChat,
         ),
-        endDrawer: projectProvider.currentProject != null
-            ? DocumentDrawer(
-                projectId: projectProvider.currentProject!.id,
-              )
-            : null,
+        endDrawer: DocumentDrawer(
+          projectId: projectProvider.currentProject.id,
+        ),
         body: Column(
           children: [
             Expanded(

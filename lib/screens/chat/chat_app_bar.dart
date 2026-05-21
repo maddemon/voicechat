@@ -32,19 +32,6 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: true,
       actions: [
         _buildBluetoothIcon(context),
-        Consumer<ProjectProvider>(
-          builder: (context, projectProvider, _) {
-            if (projectProvider.currentProject == null ||
-                projectProvider.currentProject!.id == 'default') {
-              return const SizedBox.shrink();
-            }
-            return IconButton(
-              icon: const Icon(Icons.folder_open),
-              onPressed: () => Scaffold.of(context).openEndDrawer(),
-              tooltip: '文档面板',
-            );
-          },
-        ),
         Consumer<ChatProvider>(
           builder: (context, chatProvider, _) {
             if (chatProvider.focusDocument == null) {
@@ -120,8 +107,8 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       builder: (context, chatProvider, _) {
         final projectProvider = context.watch<ProjectProvider>();
         final chatTitle = chatProvider.currentChat?.title ?? '对话';
-        if (projectProvider.currentProject != null) {
-          return Text('${projectProvider.currentProject!.name} - $chatTitle');
+        if (!projectProvider.currentProject.isDefault) {
+          return Text('${projectProvider.currentProject.name} - $chatTitle');
         }
         return Text(chatTitle);
       },

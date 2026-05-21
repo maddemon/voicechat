@@ -94,7 +94,7 @@ class _ProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCurrent =
-        context.watch<ProjectProvider>().currentProject?.id == project.id;
+        context.watch<ProjectProvider>().currentProject.id == project.id;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12.0),

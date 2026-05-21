@@ -3,6 +3,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:voicechat_app/data/repositories/chat_repository.dart';
 import 'package:voicechat_app/domain/models/chat.dart';
+import 'package:voicechat_app/domain/models/project.dart';
 import 'package:voicechat_app/providers/chat_provider.dart';
 
 import 'chat_provider_test.mocks.dart';
@@ -60,7 +61,10 @@ void main() {
     });
 
     test('sendMessage 应在内容为空时直接返回', () async {
-      await provider.sendMessage(project: null, content: '');
+      await provider.sendMessage(
+        project: Project(id: Project.defaultId, name: '默认'),
+        content: '',
+      );
       expect(provider.state, ChatState.idle);
     });
 

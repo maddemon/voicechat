@@ -24,8 +24,9 @@ class WelcomeView extends StatelessWidget {
     final theme = Theme.of(context);
     final projectProvider = context.watch<ProjectProvider>();
     final chatProvider = context.watch<ChatProvider>();
-    final recentProjects = List<Project>.from(projectProvider.projects)
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final recentProjects =
+        List<Project>.from(projectProvider.projects.where((p) => !p.isDefault))
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     final recentProjectsLimited = recentProjects.length > 3
         ? recentProjects.sublist(0, 3)
         : recentProjects;
@@ -80,7 +81,7 @@ class WelcomeView extends StatelessWidget {
             ...recentProjectsLimited.map((project) => ListTile(
                   leading: const Icon(Icons.folder),
                   title: Text(project.name),
-                  subtitle: const Text('主题'),
+                  subtitle: Text('文档 ${project.documents.length}'),
                   onTap: () {
                     context.read<ProjectProvider>().setCurrentProject(project);
                     context.read<ChatProvider>().loadChats(project.id);

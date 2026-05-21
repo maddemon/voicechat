@@ -95,7 +95,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   }
 
   Future<void> sendMessage({
-    required Project? project,
+    required Project project,
     required String content,
     String? audioPath,
     bool deepThinkingEnabled = false,
@@ -145,18 +145,16 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     try {
       final history = messages.where((m) => m.id != userMessage.id).toList();
 
-      final projectOrDefault =
-          project ?? Project(name: 'default', systemPrompt: '');
       dev.log(
-          '[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${projectOrDefault.model}',
+          '[ChatProvider] Calling repository with model: ${settings?.model}, project.model: ${project.model}',
           name: 'Debug');
 
       final stream = repository.chatStreamWithTools(
-        project: projectOrDefault,
+        project: project,
         history: history,
         userMessage: content.trim(),
         chatSummary: currentChat?.summary,
-        projectSummary: projectOrDefault.summary,
+        projectSummary: project.summary,
         deepThinkingEnabled: deepThinkingEnabled,
         defaultModel: settings?.model,
         focusDocument: focusDocument,
@@ -236,7 +234,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   }
 
   Future<void> sendAudioMessage({
-    required Project? project,
+    required Project project,
     required String audioPath,
     required String xunfeiAppId,
     required String xunfeiApiKey,

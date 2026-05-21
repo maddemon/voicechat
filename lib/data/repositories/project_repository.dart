@@ -10,6 +10,10 @@ class ProjectRepository {
     return _dao.create(input);
   }
 
+  Future<Project> createWithId(Project project) {
+    return _dao.createWithId(project);
+  }
+
   Future<List<Project>> getAll() {
     return _dao.getAll();
   }
