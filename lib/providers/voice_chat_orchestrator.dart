@@ -7,6 +7,7 @@ import '../domain/models/project.dart';
 import '../domain/models/sound_alert_type.dart';
 import '../services/barge_in_detection_service.dart';
 import '../services/input_content_merger.dart';
+import '../services/new_topic_intent_service.dart';
 import '../services/nonsense_filter_service.dart';
 import '../services/sherpa_onnx_model_manager.dart';
 import '../services/sherpa_onnx_vad_asr_service.dart';
@@ -31,6 +32,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   final NonsenseFilterService _nonsenseFilter = NonsenseFilterService();
   final BargeInDetectionService _bargeInDetection = BargeInDetectionService();
   final InputContentMerger _inputMerger = InputContentMerger();
+  final NewTopicIntentService _newTopicIntent = NewTopicIntentService();
 
   SherpaOnnxVadAsrService get vadAsrService => _vadAsrService;
 
@@ -92,6 +94,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _serviceProvider!.onConversationModeExit = () {
       debugPrint('[Orchestrator] 蓝牙按键: 退出对话模式');
       toggleConversationMode();
+    };
+    _serviceProvider!.onLongPress = () {
+      debugPrint('[Orchestrator] 蓝牙长按: 创建新话题');
+      _handleNewTopicIntent();
     };
 
     _ttsProvider!.onCompleteCallback = () {
@@ -392,6 +398,12 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
     _partialAsrText = '';
     notifyListeners();
+
+    if (_newTopicIntent.isNewTopicIntent(textToSend)) {
+      _handleNewTopicIntent();
+      return;
+    }
+
     _processWithLlm(textToSend);
   }
 
@@ -572,6 +584,38 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         debugPrint('创建聊天失败: $e');
       }
     }
+  }
+
+  Future<void> _handleNewTopicIntent() async {
+    debugPrint('[Orchestrator] 创建新话题');
+
+    _llmSubscription?.cancel();
+    _llmSubscription = null;
+    _chatProvider?.cancelStreaming();
+    _ttsProvider?.stop();
+
+    try {
+      final chat = await _chatProvider!.repository.createChat();
+      _chatProvider!.currentChat = chat;
+      _chatProvider!.notify();
+      debugPrint('[Orchestrator] 新话题已创建: ${chat.id}');
+    } catch (e) {
+      debugPrint('[Orchestrator] 创建新话题失败: $e');
+      return;
+    }
+
+    if (_mode != ConversationMode.idle) {
+      _mode = ConversationMode.listening;
+      _statusText = '新对话已创建，监听中...';
+      _isBargeIn = false;
+      _partialAsrText = '';
+      notifyListeners();
+      await _startVadListening();
+    }
+
+    _ttsProvider?.speak('好的，开始新话题').catchError((e) {
+      debugPrint('[Orchestrator] 新话题TTS确认播放失败: $e');
+    });
   }
 
   Future<void> _generateChatTitle(String chatId, String firstMessage) async {

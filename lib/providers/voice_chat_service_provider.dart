@@ -8,48 +8,73 @@ class VoiceChatServiceProvider extends ChangeNotifier {
   static const _buttonEventChannel =
       EventChannel('com.zlj.voicechat/mediabutton');
 
+  static const _longPressDuration = Duration(milliseconds: 600);
+
   bool _isServiceRunning = false;
   bool _isButtonDown = false;
   bool _isInConversationMode = false;
-  bool _isToggling = false;
+  bool _isLongPressed = false;
+  Timer? _longPressTimer;
   StreamSubscription? _eventSubscription;
 
   VoidCallback? onConversationModeEnter;
   VoidCallback? onConversationModeExit;
   VoidCallback? onToggleComplete;
+  VoidCallback? onLongPress;
 
   bool get isServiceRunning => _isServiceRunning;
   bool get isButtonDown => _isButtonDown;
   bool get isInConversationMode => _isInConversationMode;
 
   void _onButtonDown() {
-    if (_isToggling) {
-      debugPrint('[VoiceChatService] 忽略重复按键，上一次切换尚未完成');
+    if (_longPressTimer != null) {
+      debugPrint('[VoiceChatService] 忽略重复按键，Timer尚在运行');
       return;
     }
 
     _isButtonDown = true;
-    _isToggling = true;
+    _isLongPressed = false;
+    notifyListeners();
     debugPrint('[VoiceChatService] 蓝牙按键按下');
 
-    if (_isInConversationMode) {
-      _isInConversationMode = false;
-      notifyListeners();
-      debugPrint('[VoiceChatService] 蓝牙按键: 退出对话模式');
-      onConversationModeExit?.call();
-      _isToggling = false;
-    } else {
-      _isInConversationMode = true;
-      notifyListeners();
-      debugPrint('[VoiceChatService] 蓝牙按键: 进入对话模式');
-      onConversationModeEnter?.call();
-      _isToggling = false;
-    }
+    _longPressTimer = Timer(_longPressDuration, () {
+      _isLongPressed = true;
+      _longPressTimer = null;
+      debugPrint('[VoiceChatService] 长按触发');
+      onLongPress?.call();
+    });
   }
 
   void _onButtonUp() {
     _isButtonDown = false;
+
+    if (_isLongPressed) {
+      _isLongPressed = false;
+      notifyListeners();
+      debugPrint('[VoiceChatService] 蓝牙按键松开（长按已触发，忽略toggle）');
+      return;
+    }
+
+    if (_longPressTimer != null) {
+      _longPressTimer!.cancel();
+      _longPressTimer = null;
+      debugPrint('[VoiceChatService] 蓝牙按键：短按toggle');
+      _toggleConversationMode();
+    }
+
     notifyListeners();
+  }
+
+  void _toggleConversationMode() {
+    if (_isInConversationMode) {
+      _isInConversationMode = false;
+      debugPrint('[VoiceChatService] 退出对话模式');
+      onConversationModeExit?.call();
+    } else {
+      _isInConversationMode = true;
+      debugPrint('[VoiceChatService] 进入对话模式');
+      onConversationModeEnter?.call();
+    }
   }
 
   void clearConversationMode() {
@@ -92,6 +117,7 @@ class VoiceChatServiceProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _longPressTimer?.cancel();
     _eventSubscription?.cancel();
     super.dispose();
   }
