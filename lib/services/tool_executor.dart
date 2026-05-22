@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../data/repositories/project_repository.dart';
 import '../domain/models/message.dart';
 import '../domain/models/project.dart';
+import '../domain/models/question_option.dart';
 import '../services/document_service.dart';
 import '../services/llm_client.dart';
 import '../services/memory_service.dart';
@@ -14,6 +15,7 @@ class ToolExecutionResult {
   final String result;
   final bool success;
   final DocumentChange? documentChange;
+  final List<QuestionOption>? options;
 
   const ToolExecutionResult({
     required this.toolCallId,
@@ -21,6 +23,7 @@ class ToolExecutionResult {
     required this.result,
     required this.success,
     this.documentChange,
+    this.options,
   });
 
   String toReportLine(int index) => '[$index] $toolName: $result';
@@ -45,6 +48,8 @@ class ToolExecutionResult {
         return '记忆搜索完成$elapsedStr';
       case 'add_to_favorites':
         return '已收藏$elapsedStr';
+      case 'ask_question':
+        return '已提问$elapsedStr';
       default:
         return '完成$elapsedStr';
     }
@@ -101,6 +106,23 @@ class ToolExecutor implements ToolExecutorBase {
         } else if (tc.name == 'summarize_to_document') {
           final result = await _summarizeToDocument(project, tc, args);
           results.add(result);
+        } else if (tc.name == 'ask_question') {
+          final text = args['text'] as String;
+          final optionsList = (args['options'] as List?)
+              ?.map(
+                (o) => QuestionOption(
+                  id: o['id'] as String,
+                  label: o['label'] as String,
+                ),
+              )
+              .toList();
+          results.add(ToolExecutionResult(
+            toolCallId: tc.id,
+            toolName: tc.name,
+            result: '已向用户提问：$text',
+            success: true,
+            options: optionsList,
+          ));
         } else {
           final result = await _executeSingle(project, tc.name, args);
           results.add(ToolExecutionResult(
@@ -154,6 +176,9 @@ class ToolExecutor implements ToolExecutorBase {
         return _searchMemory(project, args['query'] as String);
       case 'add_to_favorites':
         return _addToFavorites(project, args);
+      case 'ask_question':
+        final text = args['text'] as String;
+        return '已向用户提问：$text';
       default:
         return '未知工具: $name';
     }

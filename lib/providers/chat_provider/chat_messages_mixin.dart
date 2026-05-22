@@ -8,6 +8,7 @@ import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
+import '../../domain/models/thinking_step.dart';
 import '../../domain/models/settings.dart';
 import '../../utils/error_handler.dart';
 import '../chat_provider.dart' show ChatState;
@@ -184,9 +185,17 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
                 :final summary,
                 :final detail,
                 :final documentChange,
+                :final options,
               ):
+              String? questionText;
+              if (detail != null && detail.startsWith('已向用户提问：')) {
+                questionText = detail.substring('已向用户提问：'.length);
+              }
               onToolCallCompleted(toolCallId, summary,
-                  detail: detail, documentChange: documentChange);
+                  detail: detail,
+                  documentChange: documentChange,
+                  questionText: questionText,
+                  options: options);
           }
           startTypingAnimation();
         },
@@ -203,10 +212,14 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
                 : currentStreamingContent;
             final docChanges = List<DocumentChange>.from(documentChanges);
             clearDocumentChanges();
+            final qOptions = questionOptionsFromStatuses();
+            final tSteps = List<ThinkingStep>.from(thinkingSteps);
             final assistantMessage = await repository.saveAssistantMessage(
               chatId: chatId,
               content: fullContent,
               documentChanges: docChanges,
+              questionOptions: qOptions,
+              thinkingSteps: tSteps,
             );
             // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
             // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
@@ -225,6 +238,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           final savedReasoning = currentStreamingReasoning;
           currentStreamingContent = '';
           currentStreamingReasoning = '';
+          clearThinkingSteps();
+          clearToolCallStatuses();
           streamSubscription = null;
           state = ChatState.idle;
           notify();

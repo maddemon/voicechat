@@ -8,6 +8,7 @@ import 'package:voicechat_app/config/model_registry.dart';
 import '../../../database/daos/chat_dao.dart';
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
+import '../../../domain/models/question_option.dart';
 import '../../../domain/models/settings.dart';
 import '../../../services/document_service.dart';
 import '../../../services/llm_client.dart';
@@ -35,11 +36,13 @@ class ChatToolCallCompletedEvent extends ChatStreamEvent {
   final String summary;
   final String? detail;
   final DocumentChange? documentChange;
+  final List<QuestionOption>? options;
   ChatToolCallCompletedEvent(
     this.toolCallId,
     this.summary, {
     this.detail,
     this.documentChange,
+    this.options,
   });
 }
 
@@ -253,6 +256,7 @@ class ChatStreamMixin {
       var completedToolCalls = <CompletedToolCall>[];
       String? roundReasoning;
       String? roundText;
+      var hasToolCalls = false;
 
       await for (final event in _llmClient!.chatStream(
         messages: currentMessages,
@@ -272,10 +276,11 @@ class ChatStreamMixin {
             completedToolCalls = toolCalls;
             roundReasoning = reasoningContent;
             roundText = textContent;
+            hasToolCalls = true;
         }
       }
 
-      if (completedToolCalls.isEmpty) break;
+      if (!hasToolCalls) break;
 
       yield ChatToolCallsStartedEvent(completedToolCalls);
 
@@ -286,6 +291,7 @@ class ChatStreamMixin {
           r.toSummary(Duration.zero),
           detail: r.result,
           documentChange: r.documentChange,
+          options: r.options,
         );
       }
 

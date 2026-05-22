@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:voicechat_app/config/app_config.dart';
 
 import '../../domain/models/message.dart';
+import '../../domain/models/question_option.dart';
+import '../../domain/models/thinking_step.dart';
 import '../../domain/models/tool_call_status.dart';
 import '../../services/llm_client.dart';
 import '../chat_provider.dart' show ChatState;
@@ -33,6 +35,17 @@ mixin ChatStreamingMixin on ChangeNotifier {
 
   List<ToolCallStatus> _toolCallStatuses = [];
   List<ToolCallStatus> get toolCallStatuses => _toolCallStatuses;
+
+  List<ThinkingStep> _thinkingSteps = [];
+  List<ThinkingStep> get thinkingSteps => _thinkingSteps;
+
+  void clearThinkingSteps() {
+    _thinkingSteps = [];
+  }
+
+  void clearToolCallStatuses() {
+    _toolCallStatuses = [];
+  }
 
   List<DocumentChange> _documentChanges = [];
   List<DocumentChange> get documentChanges => _documentChanges;
@@ -98,8 +111,24 @@ mixin ChatStreamingMixin on ChangeNotifier {
     if (_reasoningBuffer.isNotEmpty) {
       currentStreamingReasoning += _reasoningBuffer.toString();
       _reasoningBuffer.clear();
+      _appendReasoning(currentStreamingReasoning);
     }
     notify();
+  }
+
+  void _appendReasoning(String text) {
+    final lastStep = _thinkingSteps.lastOrNull;
+    if (lastStep is ReasoningStep) {
+      _thinkingSteps = [
+        ..._thinkingSteps.sublist(0, _thinkingSteps.length - 1),
+        ReasoningStep(text: text, isStreaming: true),
+      ];
+    } else {
+      _thinkingSteps = [
+        ..._thinkingSteps,
+        ReasoningStep(text: text, isStreaming: true),
+      ];
+    }
   }
 
   String _takeFirstGrapheme(String text) {
@@ -130,7 +159,6 @@ mixin ChatStreamingMixin on ChangeNotifier {
         // 1. 只要思考缓冲区还有数据，就继续输出思考
         // 2. 只有当思考缓冲区完全清空后，才开始处理正文缓冲区
         if (hasReasoning) {
-          // 思考阶段：逐字输出 reasoning
           final bufferText = _reasoningBuffer.toString();
           final char = _takeFirstGrapheme(bufferText);
           final remaining = bufferText.substring(char.length);
@@ -138,6 +166,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
           _reasoningBuffer
             ..clear()
             ..write(remaining);
+          _appendReasoning(currentStreamingReasoning);
         } else if (hasContent && _reasoningBuffer.length == 0) {
           // 回答阶段：只有思考缓冲区完全清空后，才逐字输出 content
           // 注意：必须检查 _reasoningBuffer.length == 0，而不是 _isInThinkTag
@@ -165,6 +194,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _reasoningBuffer.clear();
     currentStreamingContent = '';
     currentStreamingReasoning = '';
+    _toolCallStatuses = [];
+    _thinkingSteps = [];
     state = ChatState.idle;
     notify();
   }
@@ -209,11 +240,36 @@ mixin ChatStreamingMixin on ChangeNotifier {
               startTime: DateTime.now(),
             ))
         .toList();
+
+    final lastStep = _thinkingSteps.lastOrNull;
+    if (lastStep is ReasoningStep && lastStep.isStreaming) {
+      _thinkingSteps = [
+        ..._thinkingSteps.sublist(0, _thinkingSteps.length - 1),
+        ReasoningStep(text: lastStep.text, isStreaming: false),
+      ];
+    }
+    for (final tc in toolCalls) {
+      _thinkingSteps = [
+        ..._thinkingSteps,
+        ToolCallStep(
+          status: ToolCallStatus(
+            toolCallId: tc.id,
+            toolName: tc.name,
+            displayName: ToolCallStatus.displayNames[tc.name] ?? tc.name,
+            phase: ToolCallPhase.running,
+            startTime: DateTime.now(),
+          ),
+        ),
+      ];
+    }
     notify();
   }
 
   void onToolCallCompleted(String toolCallId, String summary,
-      {String? detail, DocumentChange? documentChange}) {
+      {String? detail,
+      DocumentChange? documentChange,
+      String? questionText,
+      List<QuestionOption>? options}) {
     _toolCallStatuses = _toolCallStatuses
         .map((s) => s.toolCallId == toolCallId
             ? s.copyWith(
@@ -221,12 +277,40 @@ mixin ChatStreamingMixin on ChangeNotifier {
                 summary: summary,
                 detail: detail,
                 elapsed: DateTime.now().difference(s.startTime),
+                questionText: questionText,
+                options: options,
               )
             : s)
         .toList();
+
+    _thinkingSteps = _thinkingSteps.map((step) {
+      if (step is ToolCallStep && step.status.toolCallId == toolCallId) {
+        return ToolCallStep(
+          status: step.status.copyWith(
+            phase: ToolCallPhase.done,
+            summary: summary,
+            detail: detail,
+            elapsed: DateTime.now().difference(step.status.startTime),
+            questionText: questionText,
+            options: options,
+          ),
+        );
+      }
+      return step;
+    }).toList();
+
     if (documentChange != null) {
       _documentChanges.add(documentChange);
     }
     notify();
+  }
+
+  List<QuestionOption> questionOptionsFromStatuses() {
+    for (final s in _toolCallStatuses) {
+      if (s.toolName == 'ask_question' && s.options != null) {
+        return s.options!;
+      }
+    }
+    return [];
   }
 }

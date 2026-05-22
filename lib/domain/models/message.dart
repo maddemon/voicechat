@@ -1,6 +1,9 @@
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:uuid/uuid.dart';
 
+import 'question_option.dart';
+import 'thinking_step.dart';
+
 enum MessageRole { user, assistant }
 
 class DocumentChange {
@@ -49,6 +52,8 @@ class ChatMessage {
   final String? audioPath;
   final String? reasoningContent;
   final List<DocumentChange> documentChanges;
+  final List<QuestionOption> questionOptions;
+  final List<ThinkingStep> thinkingSteps;
 
   ChatMessage({
     String? id,
@@ -59,6 +64,8 @@ class ChatMessage {
     this.audioPath,
     this.reasoningContent,
     this.documentChanges = const [],
+    this.questionOptions = const [],
+    this.thinkingSteps = const [],
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -78,6 +85,8 @@ class ChatMessage {
     String? audioPath,
     String? reasoningContent,
     List<DocumentChange>? documentChanges,
+    List<QuestionOption>? questionOptions,
+    List<ThinkingStep>? thinkingSteps,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -88,6 +97,8 @@ class ChatMessage {
       audioPath: audioPath ?? this.audioPath,
       reasoningContent: reasoningContent ?? this.reasoningContent,
       documentChanges: documentChanges ?? this.documentChanges,
+      questionOptions: questionOptions ?? this.questionOptions,
+      thinkingSteps: thinkingSteps ?? this.thinkingSteps,
     );
   }
 }

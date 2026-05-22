@@ -6,6 +6,8 @@ import '../../database/daos/message_dao.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
+import '../../domain/models/question_option.dart';
+import '../../domain/models/thinking_step.dart';
 import '../../domain/models/settings.dart';
 import '../../services/asr_service.dart';
 import '../../services/llm_client.dart';
@@ -142,11 +144,15 @@ class ChatRepository {
     required String chatId,
     required String content,
     List<DocumentChange> documentChanges = const [],
+    List<QuestionOption> questionOptions = const [],
+    List<ThinkingStep> thinkingSteps = const [],
   }) async {
     return await _crudMixin.saveAssistantMessage(
       chatId: chatId,
       content: content,
       documentChanges: documentChanges,
+      questionOptions: questionOptions,
+      thinkingSteps: thinkingSteps,
     );
   }
 

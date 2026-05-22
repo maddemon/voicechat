@@ -6,6 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
+import '../../domain/models/thinking_step.dart';
 import '../../domain/models/tool_call_status.dart';
 import '../../injection.dart';
 import '../../providers/chat_provider.dart';
@@ -15,8 +16,7 @@ import '../../services/memory_service.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
-import '../../widgets/reasoning_panel.dart';
-import '../../widgets/tool_call_panel.dart';
+import '../../widgets/thinking_panel.dart';
 import '../../widgets/welcome_view.dart';
 
 /// Chat 消息列表 UI 组件
@@ -30,6 +30,7 @@ class ChatMessageList extends StatefulWidget {
   final String streamingPlaceholderId;
   final VoidCallback onNewChat;
   final VoidCallback onLoadCurrentMessages;
+  final void Function(String optionLabel)? onOptionSelected;
 
   const ChatMessageList({
     super.key,
@@ -41,6 +42,7 @@ class ChatMessageList extends StatefulWidget {
     required this.streamingPlaceholderId,
     required this.onNewChat,
     required this.onLoadCurrentMessages,
+    this.onOptionSelected,
   });
 
   @override
@@ -133,6 +135,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 required String messageId,
                 List<ToolCallStatus> toolCallStatuses = const [],
                 List<domain.DocumentChange> documentChanges = const [],
+                List<ThinkingStep> thinkingSteps = const [],
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -274,12 +277,26 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (reasoningText != null && reasoningText.isNotEmpty)
-                        ReasoningPanel(
-                          reasoning: reasoningText,
+                      ThinkingPanel(
+                        steps: thinkingSteps,
+                        isStreaming: isStreaming,
+                        messageId: messageId,
+                        expanded: isStreaming
+                            ? true
+                            : (_reasoningExpandedStates[messageId] ?? false),
+                        onExpandedChanged: (expanded) {
+                          setState(() {
+                            _reasoningExpandedStates[messageId] = expanded;
+                          });
+                        },
+                        onOptionSelected: widget.onOptionSelected,
+                      ),
+                      contentWidget,
+                      if (thinkingSteps.isNotEmpty)
+                        ThinkingPanel(
+                          steps: thinkingSteps,
                           isStreaming: isStreaming,
                           messageId: messageId,
-                          // 流式消息默认展开思考面板，非流式消息保持用户的选择
                           expanded: isStreaming
                               ? true
                               : (_reasoningExpandedStates[messageId] ?? false),
@@ -288,10 +305,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
                               _reasoningExpandedStates[messageId] = expanded;
                             });
                           },
-                        ),
-                      if (toolCallStatuses.isNotEmpty)
-                        ToolCallPanel(statuses: toolCallStatuses),
-                      contentWidget,
+                          onOptionSelected: widget.onOptionSelected,
+                        ).buildOptionButtons(context),
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
                         _AssistantMessageActions(
                           text: displayText,
@@ -300,7 +315,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                               .currentProject
                               .id,
                         ),
-                      if (documentChanges.isNotEmpty)
+                      if (!isStreaming && documentChanges.isNotEmpty)
                         DocumentChangesPanel(documentChanges: documentChanges),
                     ],
                   ),
@@ -315,9 +330,18 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         provider.currentStreamingReasoning.isNotEmpty
                             ? provider.currentStreamingReasoning
                             : null;
-                    final displayText = provider.currentStreamingContent;
                     final toolCallStatuses = provider.toolCallStatuses;
                     final docChanges = provider.documentChanges;
+                    final thinkingSteps = provider.thinkingSteps;
+                    final hasRunningTool = toolCallStatuses.any(
+                      (s) => s.phase == ToolCallPhase.running,
+                    );
+                    final isReasoning = reasoningText != null &&
+                        reasoningText.isNotEmpty &&
+                        provider.currentStreamingContent.isEmpty;
+                    final displayText = (hasRunningTool || isReasoning)
+                        ? ''
+                        : provider.currentStreamingContent;
 
                     final messageContent = buildMessageContent(
                       context: context,
@@ -329,6 +353,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       messageId: message.id,
                       toolCallStatuses: toolCallStatuses,
                       documentChanges: docChanges,
+                      thinkingSteps: thinkingSteps,
                     );
 
                     return messageContent;
@@ -344,6 +369,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
               final reasoningText = domainMsg?.reasoningContent;
               final displayText = message.text;
               final documentChanges = domainMsg?.documentChanges ?? [];
+              final historyThinkingSteps = domainMsg?.thinkingSteps ?? [];
 
               return buildMessageContent(
                 context: context,
@@ -354,6 +380,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 isStreaming: false,
                 messageId: message.id,
                 documentChanges: documentChanges,
+                thinkingSteps: historyThinkingSteps,
               );
             },
           ),

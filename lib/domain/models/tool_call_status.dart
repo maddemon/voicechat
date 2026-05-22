@@ -1,3 +1,5 @@
+import 'question_option.dart';
+
 enum ToolCallPhase { running, done, error }
 
 class ToolCallStatus {
@@ -9,6 +11,8 @@ class ToolCallStatus {
   final String? detail;
   final DateTime startTime;
   final Duration? elapsed;
+  final String? questionText;
+  final List<QuestionOption>? options;
 
   const ToolCallStatus({
     required this.toolCallId,
@@ -19,6 +23,8 @@ class ToolCallStatus {
     this.detail,
     required this.startTime,
     this.elapsed,
+    this.questionText,
+    this.options,
   });
 
   ToolCallStatus copyWith({
@@ -30,6 +36,8 @@ class ToolCallStatus {
     String? detail,
     DateTime? startTime,
     Duration? elapsed,
+    String? questionText,
+    List<QuestionOption>? options,
   }) {
     return ToolCallStatus(
       toolCallId: toolCallId ?? this.toolCallId,
@@ -40,6 +48,8 @@ class ToolCallStatus {
       detail: detail ?? this.detail,
       startTime: startTime ?? this.startTime,
       elapsed: elapsed ?? this.elapsed,
+      questionText: questionText ?? this.questionText,
+      options: options ?? this.options,
     );
   }
 
@@ -50,6 +60,9 @@ class ToolCallStatus {
     'update_document': '修改',
     'list_documents': '列出文档',
     'summarize_to_document': '整理',
+    'search_memory': '搜索记忆',
+    'add_to_favorites': '收藏',
+    'ask_question': '提问',
   };
 
   static const Map<String, String> displayIcons = {
@@ -59,5 +72,8 @@ class ToolCallStatus {
     'update_document': '✍️',
     'list_documents': '📋',
     'summarize_to_document': '📝',
+    'search_memory': '🧠',
+    'add_to_favorites': '⭐',
+    'ask_question': '❓',
   };
 }

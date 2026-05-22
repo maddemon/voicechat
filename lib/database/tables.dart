@@ -68,6 +68,12 @@ class Messages extends Table {
   TextColumn get documentChangesJson =>
       text().named('document_changes_json').nullable()();
 
+  TextColumn get questionOptionsJson =>
+      text().named('question_options_json').nullable()();
+
+  TextColumn get thinkingStepsJson =>
+      text().named('thinking_steps_json').nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -32,6 +32,8 @@ class ToolDefinitions {
             tools.add(searchMemoryTool);
           case 'add_to_favorites':
             tools.add(addToFavoritesTool);
+          case 'ask_question':
+            tools.add(askQuestionTool);
         }
       }
     } else {
@@ -164,6 +166,40 @@ class ToolDefinitions {
         },
       );
 
+  static oai.Tool get askQuestionTool => oai.Tool.function(
+        name: 'ask_question',
+        description: '向用户提出引导性问题，问题会展示在对话中。用户自由回复，不阻断对话流。'
+            '亮屏下选项渲染为可点选按钮，息屏下TTS播报选项供参考。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'text': {
+              'type': 'string',
+              'description': '问题文本',
+            },
+            'options': {
+              'type': 'array',
+              'description': '可选的参考选项，亮屏下渲染为可点选按钮',
+              'items': {
+                'type': 'object',
+                'properties': {
+                  'id': {
+                    'type': 'string',
+                    'description': '选项标识',
+                  },
+                  'label': {
+                    'type': 'string',
+                    'description': '选项显示文本',
+                  },
+                },
+                'required': ['id', 'label'],
+              },
+            },
+          },
+          'required': ['text'],
+        },
+      );
+
   static oai.Tool get addToFavoritesTool => oai.Tool.function(
         name: 'add_to_favorites',
         description: '将重要内容加入收藏（收藏即记忆）。当用户说"收藏"、"记住这个"、"重要"时调用。',
@@ -192,6 +228,7 @@ class ToolDefinitions {
     'summarize_to_document': '整理',
     'search_memory': '搜索记忆',
     'add_to_favorites': '收藏',
+    'ask_question': '提问',
   };
 
   static const Map<String, String> displayIcons = {
@@ -203,5 +240,6 @@ class ToolDefinitions {
     'summarize_to_document': '📝',
     'search_memory': '🧠',
     'add_to_favorites': '⭐',
+    'ask_question': '❓',
   };
 }

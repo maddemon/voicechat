@@ -360,6 +360,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
                 streamingPlaceholderId: streamingPlaceholderId,
                 onNewChat: _handleNewChat,
                 onLoadCurrentMessages: loadCurrentMessages,
+                onOptionSelected: (label) => sendMessage(label),
               ),
             ),
             ChatComposer(

@@ -515,6 +515,15 @@ class MockMemoryService extends _i1.Mock implements _i13.MemoryService {
   }
 
   @override
+  void clearEmbeddingCache() => super.noSuchMethod(
+        Invocation.method(
+          #clearEmbeddingCache,
+          [],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   _i7.Future<void> generateMemory({
     required String? chatId,
     required String? chatSummary,
@@ -714,4 +723,13 @@ class MockMemoryService extends _i1.Mock implements _i13.MemoryService {
         ),
         returnValueForMissingStub: null,
       );
+
+  @override
+  _i7.Stream<(int, int)> rebuildAllEmbeddings() => (super.noSuchMethod(
+        Invocation.method(
+          #rebuildAllEmbeddings,
+          [],
+        ),
+        returnValue: _i7.Stream<(int, int)>.empty(),
+      ) as _i7.Stream<(int, int)>);
 }

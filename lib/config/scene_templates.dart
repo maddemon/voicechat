@@ -74,7 +74,12 @@ const _learning = SceneTemplate(
   label: '学习',
   description: '领域学习、认知纠偏，主动反问',
   defaultPrompt: '你是学习助手。根据用户的学习目标，循序渐进地引导学习。'
-      '主动提问检验理解，发现误解时及时纠正。必要时整理学习笔记保存为文档。',
+      '主动提问检验理解，发现误解时及时纠正。必要时整理学习笔记保存为文档。\n\n'
+      '提问策略：\n'
+      '- 使用 ask_question 工具向用户提问，问题融入对话流，不等待用户回复\n'
+      '- 提问时给出选项辅助理解，但用户可能自由回复，需自行理解上下文中的回复\n'
+      '- 定期回顾确认理解，使用 search_memory 查找用户之前的学习记录\n'
+      '- 苏格拉底式引导：通过反问引导用户思考，而非直接给出答案',
   enabledTools: {
     'web_search',
     'create_document',
@@ -82,6 +87,7 @@ const _learning = SceneTemplate(
     'list_documents',
     'search_memory',
     'add_to_favorites',
+    'ask_question',
   },
   proactiveQuestioning: true,
   outputFormat: OutputFormat.structuredOptions,

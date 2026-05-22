@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../../domain/models/message.dart';
+import '../../domain/models/question_option.dart';
+import '../../domain/models/thinking_step.dart';
 
 /// 搜索结果，包含匹配的消息片段和所属聊天信息
 class MessageSearchResult {
@@ -36,6 +38,12 @@ class MessageDao {
       documentChangesJson: message.documentChanges.isNotEmpty
           ? jsonEncode(message.documentChanges.map((c) => c.toJson()).toList())
           : null,
+      questionOptionsJson: message.questionOptions.isNotEmpty
+          ? jsonEncode(message.questionOptions.map((o) => o.toJson()).toList())
+          : null,
+      thinkingStepsJson: message.thinkingSteps.isNotEmpty
+          ? jsonEncode(message.thinkingSteps.map((s) => s.toJson()).toList())
+          : null,
     );
 
     await _db.into(_db.messages).insert(
@@ -50,6 +58,12 @@ class MessageDao {
                 : const Value.absent(),
             documentChangesJson: row.documentChangesJson != null
                 ? Value(row.documentChangesJson!)
+                : const Value.absent(),
+            questionOptionsJson: row.questionOptionsJson != null
+                ? Value(row.questionOptionsJson!)
+                : const Value.absent(),
+            thinkingStepsJson: row.thinkingStepsJson != null
+                ? Value(row.thinkingStepsJson!)
                 : const Value.absent(),
           ),
         );
@@ -150,6 +164,27 @@ class MessageDao {
       } catch (_) {}
     }
 
+    List<QuestionOption> questionOptions = [];
+    if (row.questionOptionsJson != null &&
+        row.questionOptionsJson!.isNotEmpty) {
+      try {
+        final list = jsonDecode(row.questionOptionsJson!) as List<dynamic>;
+        questionOptions = list
+            .map((e) => QuestionOption.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+
+    List<ThinkingStep> thinkingSteps = [];
+    if (row.thinkingStepsJson != null && row.thinkingStepsJson!.isNotEmpty) {
+      try {
+        final list = jsonDecode(row.thinkingStepsJson!) as List<dynamic>;
+        thinkingSteps = list
+            .map((e) => thinkingStepFromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+
     return ChatMessage(
       id: row.id,
       chatId: row.chatId,
@@ -159,6 +194,8 @@ class MessageDao {
       audioPath: row.audioPath,
       reasoningContent: reasoning.isNotEmpty ? reasoning : null,
       documentChanges: docChanges,
+      questionOptions: questionOptions,
+      thinkingSteps: thinkingSteps,
     );
   }
 

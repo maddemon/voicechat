@@ -2,6 +2,8 @@ import '../../../database/daos/chat_dao.dart';
 import '../../../database/daos/message_dao.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/message.dart';
+import '../../../domain/models/question_option.dart';
+import '../../../domain/models/thinking_step.dart';
 
 /// ChatRepository 的 CRUD 和消息操作模块
 class ChatCrudMixin {
@@ -36,12 +38,16 @@ class ChatCrudMixin {
     required String chatId,
     required String content,
     List<DocumentChange> documentChanges = const [],
+    List<QuestionOption> questionOptions = const [],
+    List<ThinkingStep> thinkingSteps = const [],
   }) async {
     final message = ChatMessage(
       chatId: chatId,
       role: MessageRole.assistant,
       content: content,
       documentChanges: documentChanges,
+      questionOptions: questionOptions,
+      thinkingSteps: thinkingSteps,
     );
     return await _messageDao.insert(message);
   }
