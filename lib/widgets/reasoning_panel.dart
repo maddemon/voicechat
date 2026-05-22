@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import '../utils/markdown_style_builder.dart';
+
 class ReasoningPanel extends StatelessWidget {
   final String reasoning;
   final bool isStreaming;
@@ -95,42 +97,9 @@ class ReasoningPanel extends StatelessWidget {
             ),
             child: MarkdownBody(
               data: reasoning,
-              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                p: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  height: 1.4,
-                ),
-                code: TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  backgroundColor:
-                      theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
-                ),
-                h1: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                h2: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                h3: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                blockquote: TextStyle(
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                ),
-                listBullet: TextStyle(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                ),
+              styleSheet: MarkdownStyleBuilder.build(
+                theme,
+                variant: MarkdownStyleVariant.reasoning,
               ),
             ),
           ),

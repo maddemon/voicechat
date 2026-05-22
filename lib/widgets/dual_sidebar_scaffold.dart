@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 
 enum SidebarState { closed, leftOpen, rightOpen }
@@ -203,19 +205,33 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     }
   }
 
+  static bool _isConflictingWidget(PointerDownEvent event) {
+    final hitResult = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      hitResult,
+      event.position,
+      event.viewId,
+    );
+    return hitResult.path.any((entry) {
+      if (entry.target is ScrollableState) {
+        return (entry.target as ScrollableState).widget.axis ==
+            Axis.horizontal;
+      }
+      final typeName = entry.target.runtimeType.toString();
+      if (typeName == '_RenderSlider' ||
+          typeName == '_RenderCupertinoSlider' ||
+          typeName == '_RenderRangeSlider') {
+        return true;
+      }
+      return false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Z-order (bottom to top):
-    //   LeftSidebar → RightSidebar → Body → ScrimOverlay → FAB → GestureDetector
-    // The scrim is ABOVE the body but uses Positioned(left/right) to avoid
-    // covering the sidebar, so sidebar taps are not intercepted.
-    // Tapping the visible body area closes the sidebar instead of triggering body links.
     return Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        // Layer 1: Left sidebar
-        // Fixed Positioned off-screen + Transform.translate + Transform.scale
-        // The scale creates a subtle zoom effect (97% → 100%) as it slides in.
         AnimatedBuilder(
           animation: _leftController,
           builder: (context, _) {
@@ -239,7 +255,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 2: Right sidebar
         AnimatedBuilder(
           animation: _rightController,
           builder: (context, _) {
@@ -263,9 +278,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 3: Main body
-        // Transform.translate only changes offset per frame — no widget rebuild.
-        // Shadow is handled by Layer 3b below.
         Positioned.fill(
           child: AnimatedBuilder(
             animation: Listenable.merge([_leftController, _rightController]),
@@ -281,7 +293,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           ),
         ),
 
-        // Layer 3b: Body shadow (separate layer to avoid rebuilding body)
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -310,9 +321,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 4: Scrim overlay (above body, positioned to avoid sidebar)
-        // Only covers the visible body area so taps there close the sidebar,
-        // while sidebar content remains tappable.
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -339,7 +347,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 5: FAB (above scrim)
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -357,17 +364,39 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
           },
         ),
 
-        // Layer 6: Gesture detector (top-most, never rebuilds)
         Positioned.fill(
-          child: GestureDetector(
-            onHorizontalDragStart: _onHorizontalDragStart,
-            onHorizontalDragUpdate: _onHorizontalDragUpdate,
-            onHorizontalDragEnd: _onHorizontalDragEnd,
+          child: RawGestureDetector(
+            gestures: {
+              _SelectiveDragRecognizer:
+                  GestureRecognizerFactoryWithHandlers<_SelectiveDragRecognizer>(
+                () => _SelectiveDragRecognizer(
+                  debugOwner: this,
+                ),
+                (recognizer) {
+                  recognizer
+                    ..onStart = _onHorizontalDragStart
+                    ..onUpdate = _onHorizontalDragUpdate
+                    ..onEnd = _onHorizontalDragEnd;
+                },
+              ),
+            },
             behavior: HitTestBehavior.translucent,
             child: const SizedBox.expand(),
           ),
         ),
       ],
     );
+  }
+}
+
+class _SelectiveDragRecognizer extends HorizontalDragGestureRecognizer {
+  _SelectiveDragRecognizer({super.debugOwner});
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    if (DualSidebarScaffoldState._isConflictingWidget(event)) {
+      return;
+    }
+    super.addPointer(event);
   }
 }

@@ -264,8 +264,7 @@ class _AppSidebarState extends State<AppSidebar> {
     if (confirmed == true) {
       try {
         final projectProvider = context.read<ProjectProvider>();
-        final documentService = GetIt.instance<DocumentService>();
-        await documentService.deleteDocument(
+        await projectProvider.removeDocument(
           projectProvider.currentProject.id,
           docId,
         );

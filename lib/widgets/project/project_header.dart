@@ -3,12 +3,12 @@ import '../../domain/models/project.dart';
 
 class ProjectHeader extends StatelessWidget {
   final Project project;
-  final VoidCallback onEditPrompt;
+  final VoidCallback onEditProject;
 
   const ProjectHeader({
     super.key,
     required this.project,
-    required this.onEditPrompt,
+    required this.onEditProject,
   });
 
   @override
@@ -27,35 +27,29 @@ class ProjectHeader extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                project.systemPrompt.isNotEmpty
-                    ? '提示词: ${project.systemPrompt}'
-                    : '暂无自定义提示词',
-                style: TextStyle(
-                  color: theme.colorScheme.outline,
-                  fontSize: 13,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            const SizedBox(width: 8),
             InkWell(
-              onTap: onEditPrompt,
+              onTap: onEditProject,
               child: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(Icons.edit,
-                    size: 16, color: theme.colorScheme.primary),
+                padding: const EdgeInsets.all(4),
+                child: Icon(Icons.settings,
+                    size: 20, color: theme.colorScheme.primary),
               ),
             ),
           ],
         ),
+        if (project.systemPrompt.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            '提示词: ${project.systemPrompt}',
+            style: TextStyle(
+              color: theme.colorScheme.outline,
+              fontSize: 13,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ],
     );
   }

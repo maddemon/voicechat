@@ -13,6 +13,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
 import '../../services/memory_service.dart';
+import '../../utils/markdown_style_builder.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
@@ -151,103 +152,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     style: baseTextStyle,
                   );
                 } else {
-                  final isDark = theme.brightness == Brightness.dark;
-                  final codeBackground = isDark
-                      ? theme.colorScheme.surfaceContainer
-                      : theme.colorScheme.surfaceContainerHighest;
-                  final blockquoteBorderColor = isDark
-                      ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                      : theme.colorScheme.primary.withValues(alpha: 0.3);
-                  final blockquoteBackground = isDark
-                      ? theme.colorScheme.surfaceContainer
-                          .withValues(alpha: 0.5)
-                      : theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5);
-
-                  final markdownStyle =
-                      MarkdownStyleSheet.fromTheme(theme).copyWith(
-                    p: baseTextStyle,
-                    h1: baseTextStyle.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h2: baseTextStyle.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h3: baseTextStyle.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h4: baseTextStyle.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h5: baseTextStyle.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h6: baseTextStyle.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    code: baseTextStyle.copyWith(
-                      fontFamily: 'monospace',
-                      backgroundColor: codeBackground,
-                    ),
-                    codeblockDecoration: BoxDecoration(
-                      color: codeBackground,
-                      borderRadius: BorderRadius.circular(8),
-                      border: isDark
-                          ? Border.all(
-                              color: theme.colorScheme.outline.withValues(
-                                alpha: 0.2,
-                              ),
-                            )
-                          : null,
-                    ),
-                    blockquote: baseTextStyle.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: 0.7,
-                      ),
-                      fontStyle: FontStyle.italic,
-                    ),
-                    blockquoteDecoration: BoxDecoration(
-                      color: blockquoteBackground,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border(
-                        left: BorderSide(
-                          color: blockquoteBorderColor,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                    listBullet: baseTextStyle,
-                    a: baseTextStyle.copyWith(
-                      color: theme.colorScheme.primary,
-                      decoration: TextDecoration.underline,
-                    ),
-                    horizontalRuleDecoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: theme.dividerColor.withValues(
-                            alpha: 0.5,
-                          ),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    tableHead: baseTextStyle.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    tableBorder: TableBorder.all(
-                      color: theme.dividerColor.withValues(alpha: 0.3),
-                      width: 1,
-                    ),
-                    tableCellsPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
+                  final markdownStyle = MarkdownStyleBuilder.build(
+                    theme,
+                    variant: MarkdownStyleVariant.chat,
                   );
                   contentWidget = MarkdownBody(
                     data: displayText,

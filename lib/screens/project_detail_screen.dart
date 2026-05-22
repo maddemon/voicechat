@@ -6,8 +6,9 @@ import '../config/scene_templates.dart';
 import '../domain/models/project.dart';
 import '../domain/models/scene_template.dart';
 import '../providers/project_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/document_service.dart';
-import '../widgets/structured_prompt_editor.dart';
+import '../services/prompt_polish_service.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   final Project project;
@@ -22,10 +23,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   late TextEditingController _nameController;
   late TextEditingController _promptController;
   late SceneType _selectedScene;
-  late Map<String, String> _promptFieldValues;
   Map<String, String> _docDisplayNames = {};
   bool _isSaving = false;
-  bool _useStructuredEditor = true;
+  bool _isPolishing = false;
+  bool _isInitialBuild = true;
 
   @override
   void initState() {
@@ -34,7 +35,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     _promptController =
         TextEditingController(text: widget.project.systemPrompt);
     _selectedScene = widget.project.sceneType;
-    _promptFieldValues = Map.from(widget.project.promptFields);
+    _isInitialBuild = true;
     _loadDocDisplayNames();
   }
 
@@ -61,27 +62,34 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     } catch (_) {}
   }
 
-  SceneTemplate get _currentTemplate =>
-      sceneTemplates[_selectedScene] ?? sceneTemplates[SceneType.casual]!;
+  Future<void> _polishPrompt() async {
+    setState(() => _isPolishing = true);
+    try {
+      final apiKey = context.read<SettingsProvider>().apiKey;
+      final service = PromptPolishService(apiKey: apiKey);
+      final polished = await service.polish(_promptController.text);
+      if (mounted) {
+        _promptController.text = polished;
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('润色失败: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPolishing = false);
+    }
+  }
 
   Future<void> _save() async {
     setState(() => _isSaving = true);
     try {
-      String systemPrompt;
-      if (_useStructuredEditor && _promptFieldValues.isNotEmpty) {
-        systemPrompt = _currentTemplate.buildSystemPrompt(_promptFieldValues);
-      } else if (_useStructuredEditor) {
-        systemPrompt = _currentTemplate.defaultPrompt;
-      } else {
-        systemPrompt = _promptController.text.trim();
-      }
-
       await context.read<ProjectProvider>().updateProject(
             id: widget.project.id,
             name: _nameController.text.trim(),
-            systemPrompt: systemPrompt,
+            systemPrompt: _promptController.text.trim(),
             sceneType: _selectedScene,
-            promptFields: _useStructuredEditor ? _promptFieldValues : {},
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -115,20 +123,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     }
   }
 
-  void _onSceneChanged(SceneType newScene) {
-    setState(() {
-      _selectedScene = newScene;
-      final template = sceneTemplates[newScene]!;
-      final preserved = <String, String>{};
-      for (final field in template.promptFields) {
-        if (_promptFieldValues.containsKey(field.key)) {
-          preserved[field.key] = _promptFieldValues[field.key]!;
-        }
-      }
-      _promptFieldValues = preserved;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -136,6 +130,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           (p) => p.id == widget.project.id,
           orElse: () => widget.project,
         );
+
+    if (_isInitialBuild) {
+      _isInitialBuild = false;
+      _nameController.text = project.name;
+      _promptController.text = project.systemPrompt;
+      _selectedScene = project.sceneType;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -226,17 +227,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   avatar: Text(t.icon, style: const TextStyle(fontSize: 16.0)),
                   label: Text(t.label),
                   selected: selected,
-                  onSelected: (_) => _onSceneChanged(t.type),
+                  onSelected: (_) => setState(() => _selectedScene = t.type),
                 );
               }).toList(),
-            ),
-            const SizedBox(height: 4.0),
-            Text(
-              _currentTemplate.description,
-              style: TextStyle(
-                fontSize: 12.0,
-                color: theme.colorScheme.outline,
-              ),
             ),
           ],
         ),
@@ -256,24 +249,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 Icon(Icons.psychology, color: theme.colorScheme.primary),
                 const SizedBox(width: 8.0),
                 Text('全局提示词', style: theme.textTheme.titleSmall),
-                const Spacer(),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _useStructuredEditor = !_useStructuredEditor;
-                      if (!_useStructuredEditor) {
-                        _promptController.text = _promptFieldValues.isNotEmpty
-                            ? _currentTemplate
-                                .buildSystemPrompt(_promptFieldValues)
-                            : _currentTemplate.defaultPrompt;
-                      }
-                    });
-                  },
-                  child: Text(
-                    _useStructuredEditor ? '自由编辑' : '结构化编辑',
-                    style: const TextStyle(fontSize: 12.0),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 8.0),
@@ -285,23 +260,29 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               ),
             ),
             const SizedBox(height: 12.0),
-            if (_useStructuredEditor)
-              StructuredPromptEditor(
-                template: _currentTemplate,
-                initialValues: _promptFieldValues,
-                onChanged: (values) {
-                  _promptFieldValues = values;
-                },
-              )
-            else
-              TextField(
-                controller: _promptController,
-                decoration: const InputDecoration(
-                  hintText: '例如：你是一个英语口语教练...',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 5,
+            TextField(
+              controller: _promptController,
+              decoration: const InputDecoration(
+                hintText: '例如：你是一个英语口语教练...',
+                border: OutlineInputBorder(),
               ),
+              maxLines: 5,
+            ),
+            const SizedBox(height: 8.0),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton.outlined(
+                icon: _isPolishing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high),
+                onPressed: _isPolishing ? null : _polishPrompt,
+                tooltip: 'AI 润色',
+              ),
+            ),
           ],
         ),
       ),

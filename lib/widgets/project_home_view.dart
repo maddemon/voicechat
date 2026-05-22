@@ -5,10 +5,10 @@ import 'package:provider/provider.dart';
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
+import '../screens/project_detail_screen.dart';
 import 'project/project_header.dart';
 import 'project/document_list_section.dart';
 import 'project/chat_history_section.dart';
-import 'project/fullscreen_editor.dart';
 
 class ProjectHomeView extends StatelessWidget {
   final Project project;
@@ -39,7 +39,12 @@ class ProjectHomeView extends StatelessWidget {
         children: [
           ProjectHeader(
             project: currentProject,
-            onEditPrompt: () => _showEditPromptDialog(context, currentProject),
+            onEditProject: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (ctx) =>
+                    ProjectDetailScreen(project: currentProject),
+              ),
+            ),
           ),
           ChatHistorySection(
             chats: projectChats,
@@ -53,24 +58,6 @@ class ProjectHomeView extends StatelessWidget {
             onView: (docId) => _viewDocumentContent(context, docId),
           ),
         ],
-      ),
-    );
-  }
-
-  void _showEditPromptDialog(BuildContext context, Project project) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => FullscreenEditor(
-          title: '编辑提示词',
-          initialContent: project.systemPrompt,
-          onSave: (content) async {
-            await context.read<ProjectProvider>().updateProject(
-                  id: project.id,
-                  systemPrompt: content,
-                );
-          },
-          isVoiceEnabled: true,
-        ),
       ),
     );
   }

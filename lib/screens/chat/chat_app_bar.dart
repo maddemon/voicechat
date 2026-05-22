@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../app_scaffold.dart';
 import '../../providers/chat_provider.dart';
-import '../../providers/project_provider.dart';
 import '../../providers/voice_chat_orchestrator.dart';
 
 class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -96,13 +95,9 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget _buildTitle(BuildContext context) {
     return Consumer<ChatProvider>(
       builder: (context, chatProvider, _) {
-        final projectProvider = context.watch<ProjectProvider>();
         final chat = chatProvider.currentChat;
         if (chat == null) {
-          if (projectProvider.currentProject.isDefault) {
-            return const SizedBox.shrink();
-          }
-          return Text(projectProvider.currentProject.name);
+          return const SizedBox.shrink();
         }
         return Text(chat.title);
       },

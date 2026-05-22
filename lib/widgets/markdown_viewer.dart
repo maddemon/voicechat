@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import '../utils/markdown_style_builder.dart';
+
 class MarkdownViewer extends StatefulWidget {
   final String data;
   final bool editable;
@@ -94,120 +96,15 @@ class MarkdownViewerState extends State<MarkdownViewer> {
     ];
   }
 
-  MarkdownStyleSheet _buildMarkdownStyle(ThemeData theme) {
-    final isDark = theme.brightness == Brightness.dark;
-    final baseTextStyle = TextStyle(
-      color: isDark ? theme.colorScheme.onSurface : theme.colorScheme.onSurface,
-      fontSize: 15.0,
-      height: 1.6,
-    );
-    final codeBackground = isDark
-        ? theme.colorScheme.surfaceContainer
-        : theme.colorScheme.surfaceContainerHighest;
-    final blockquoteBorderColor = isDark
-        ? theme.colorScheme.primary.withValues(alpha: 0.5)
-        : theme.colorScheme.primary.withValues(alpha: 0.3);
-    final blockquoteBackground = isDark
-        ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.5)
-        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
-    final horizontalRuleColor = isDark
-        ? theme.colorScheme.outline.withValues(alpha: 0.3)
-        : theme.dividerColor.withValues(alpha: 0.5);
-    final tableBorderColor = isDark
-        ? theme.colorScheme.outline.withValues(alpha: 0.2)
-        : theme.dividerColor.withValues(alpha: 0.3);
-
-    return MarkdownStyleSheet.fromTheme(theme).copyWith(
-      p: baseTextStyle,
-      h1: baseTextStyle.copyWith(
-        fontSize: 24,
-        fontWeight: FontWeight.bold,
-        height: 1.4,
-      ),
-      h2: baseTextStyle.copyWith(
-        fontSize: 21,
-        fontWeight: FontWeight.bold,
-        height: 1.4,
-      ),
-      h3: baseTextStyle.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        height: 1.4,
-      ),
-      h4: baseTextStyle.copyWith(
-        fontSize: 16,
-        fontWeight: FontWeight.bold,
-      ),
-      h5: baseTextStyle.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.bold,
-      ),
-      h6: baseTextStyle.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-      ),
-      code: baseTextStyle.copyWith(
-        fontFamily: 'monospace',
-        fontSize: 13,
-        backgroundColor: codeBackground,
-      ),
-      codeblockDecoration: BoxDecoration(
-        color: codeBackground,
-        borderRadius: BorderRadius.circular(8),
-        border: isDark
-            ? Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.2),
-              )
-            : null,
-      ),
-      blockquote: baseTextStyle.copyWith(
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-        fontStyle: FontStyle.italic,
-      ),
-      blockquoteDecoration: BoxDecoration(
-        color: blockquoteBackground,
-        borderRadius: BorderRadius.circular(4),
-        border: Border(
-          left: BorderSide(
-            color: blockquoteBorderColor,
-            width: 3,
-          ),
-        ),
-      ),
-      listBullet: baseTextStyle,
-      listIndent: 24,
-      a: baseTextStyle.copyWith(
-        color: theme.colorScheme.primary,
-        decoration: TextDecoration.underline,
-      ),
-      horizontalRuleDecoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            color: horizontalRuleColor,
-            width: 1,
-          ),
-        ),
-      ),
-      tableHead: baseTextStyle.copyWith(
-        fontWeight: FontWeight.bold,
-      ),
-      tableBorder: TableBorder.all(
-        color: tableBorderColor,
-        width: 1,
-      ),
-      tableCellsPadding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     if (_isPreview) {
-      final markdownStyle = _buildMarkdownStyle(theme);
+      final markdownStyle = MarkdownStyleBuilder.build(
+        theme,
+        variant: MarkdownStyleVariant.document,
+      );
       return Scrollbar(
         controller: _scrollController,
         child: SingleChildScrollView(
