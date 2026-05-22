@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
 import '../../domain/models/tool_call_status.dart';
+import '../../injection.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
+import '../../services/memory_service.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
@@ -291,7 +293,13 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         ToolCallPanel(statuses: toolCallStatuses),
                       contentWidget,
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
-                        _AssistantMessageActions(text: displayText),
+                        _AssistantMessageActions(
+                          text: displayText,
+                          projectId: context
+                              .watch<ProjectProvider>()
+                              .currentProject
+                              .id,
+                        ),
                       if (documentChanges.isNotEmpty)
                         DocumentChangesPanel(documentChanges: documentChanges),
                     ],
@@ -357,7 +365,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
 
 class _AssistantMessageActions extends StatelessWidget {
   final String text;
-  const _AssistantMessageActions({required this.text});
+  final String projectId;
+  const _AssistantMessageActions({required this.text, required this.projectId});
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +446,55 @@ class _AssistantMessageActions extends StatelessWidget {
                       const SizedBox(width: 2),
                       Text(
                         '复制',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () async {
+                  try {
+                    final memoryService = getIt<MemoryService>();
+                    await memoryService.addFavorite(
+                      projectId: projectId,
+                      content: text,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('已收藏'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    }
+                  } catch (_) {}
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.star_outline,
+                        size: 14,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        '收藏',
                         style: TextStyle(
                           fontSize: 11,
                           color: Theme.of(context)

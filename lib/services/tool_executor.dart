@@ -5,6 +5,7 @@ import '../domain/models/message.dart';
 import '../domain/models/project.dart';
 import '../services/document_service.dart';
 import '../services/llm_client.dart';
+import '../services/memory_service.dart';
 import '../services/search_service.dart';
 
 class ToolExecutionResult {
@@ -40,6 +41,10 @@ class ToolExecutionResult {
         return '列出文档完成$elapsedStr';
       case 'summarize_to_document':
         return '整理完成$elapsedStr';
+      case 'search_memory':
+        return '记忆搜索完成$elapsedStr';
+      case 'add_to_favorites':
+        return '已收藏$elapsedStr';
       default:
         return '完成$elapsedStr';
     }
@@ -66,14 +71,17 @@ class ToolExecutor implements ToolExecutorBase {
   final SearchService _searchService;
   final DocumentService _documentService;
   final ProjectRepository _projectRepository;
+  final MemoryService _memoryService;
 
   ToolExecutor({
     required SearchService searchService,
     required DocumentService documentService,
     required ProjectRepository projectRepository,
+    required MemoryService memoryService,
   })  : _searchService = searchService,
         _documentService = documentService,
-        _projectRepository = projectRepository;
+        _projectRepository = projectRepository,
+        _memoryService = memoryService;
 
   @override
   Future<List<ToolExecutionResult>> execute(
@@ -142,6 +150,10 @@ class ToolExecutor implements ToolExecutorBase {
         return _listDocuments(project);
       case 'summarize_to_document':
         return _summarizeToDocumentSimple(project, args);
+      case 'search_memory':
+        return _searchMemory(project, args['query'] as String);
+      case 'add_to_favorites':
+        return _addToFavorites(project, args);
       default:
         return '未知工具: $name';
     }
@@ -293,5 +305,30 @@ class ToolExecutor implements ToolExecutorBase {
       success: true,
       documentChange: documentChange,
     );
+  }
+
+  Future<String> _searchMemory(Project project, String query) async {
+    if (query.isEmpty) return '搜索关键词为空';
+    final results = await _memoryService.search(project.id, query);
+    if (results.isEmpty) {
+      final globalResults = await _memoryService.searchGlobal(query);
+      if (globalResults.isEmpty) return '未找到相关记忆';
+      return '跨项目记忆：\n${globalResults.map((m) => '- [${m.type}] ${m.content}').join('\n')}';
+    }
+    return '相关记忆：\n${results.map((m) => '- [${m.type}] ${m.content}').join('\n')}';
+  }
+
+  Future<String> _addToFavorites(
+    Project project,
+    Map<String, dynamic> args,
+  ) async {
+    final content = args['content'] as String;
+    final keywords = args['keywords'] as String?;
+    await _memoryService.addFavorite(
+      projectId: project.id,
+      content: content,
+      keywords: keywords,
+    );
+    return '已收藏：$content';
   }
 }

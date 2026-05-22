@@ -1,6 +1,8 @@
 package com.zlj.voicechat_app
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -14,6 +16,7 @@ class NativeTtsService(private val context: Context) {
     private var channel: MethodChannel? = null
     private var speechRate = 0.5f
     private var pendingSpeak: String? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun setup(flutterEngine: FlutterEngine) {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zlj.voicechat/tts")
@@ -113,17 +116,17 @@ class NativeTtsService(private val context: Context) {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         Log.d("NativeTts", "onStart: $utteranceId")
-                        channel?.invokeMethod("onStart", null)
+                        mainHandler.post { channel?.invokeMethod("onStart", null) }
                     }
 
                     override fun onDone(utteranceId: String?) {
                         Log.d("NativeTts", "onDone: $utteranceId")
-                        channel?.invokeMethod("onComplete", null)
+                        mainHandler.post { channel?.invokeMethod("onComplete", null) }
                     }
 
                     override fun onError(utteranceId: String?) {
                         Log.d("NativeTts", "onError: $utteranceId")
-                        channel?.invokeMethod("onError", "Utterance error")
+                        mainHandler.post { channel?.invokeMethod("onError", "Utterance error") }
                     }
                 })
 
@@ -167,15 +170,15 @@ class NativeTtsService(private val context: Context) {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 Log.d("NativeTts", "onStart: $utteranceId")
-                channel?.invokeMethod("onStart", null)
+                mainHandler.post { channel?.invokeMethod("onStart", null) }
             }
             override fun onDone(utteranceId: String?) {
                 Log.d("NativeTts", "onDone: $utteranceId")
-                channel?.invokeMethod("onComplete", null)
+                mainHandler.post { channel?.invokeMethod("onComplete", null) }
             }
             override fun onError(utteranceId: String?) {
                 Log.d("NativeTts", "onError: $utteranceId")
-                channel?.invokeMethod("onError", "Utterance error")
+                mainHandler.post { channel?.invokeMethod("onError", "Utterance error") }
             }
         })
     }

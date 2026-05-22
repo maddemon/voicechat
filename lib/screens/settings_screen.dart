@@ -5,9 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/models/settings.dart';
+import '../injection.dart';
 import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
+import '../services/memory_service.dart';
+import 'favorites_screen.dart';
 import 'settings/about_card.dart';
 import 'settings/asr_config_card.dart';
 import 'settings/deepseek_config_card.dart';
@@ -146,6 +149,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 16.0),
               const AboutCard(),
+              const SizedBox(height: 16.0),
+              _buildMemoryManagementCard(),
             ],
           ),
         ),
@@ -335,6 +340,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setState(() => _maxRecordingDurationMs = value.toInt());
                 _scheduleAutoSave();
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMemoryManagementCard() {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.psychology, color: theme.colorScheme.primary),
+                const SizedBox(width: 8.0),
+                Text('记忆管理', style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 8.0),
+            Text(
+              '管理AI的长期记忆，查看收藏和衰减过期记忆',
+              style:
+                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
+            ),
+            const SizedBox(height: 12.0),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.star_outline, size: 18),
+                    label: const Text('收藏夹'),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const FavoritesScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
+                    label: const Text('衰减过期'),
+                    onPressed: () async {
+                      try {
+                        final memoryService = getIt<MemoryService>();
+                        await memoryService.decayStaleMemories();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('已衰减30天未访问的记忆'),
+                              duration: Duration(seconds: 1),
+                            ),
+                          );
+                        }
+                      } catch (_) {}
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
         ),

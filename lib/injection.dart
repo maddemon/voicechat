@@ -1,19 +1,23 @@
 import 'package:get_it/get_it.dart';
 import 'package:flutter/material.dart';
+import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:provider/provider.dart';
 
+import 'config/app_config.dart';
 import 'database/database.dart';
 import 'database/daos/project_dao.dart';
 import 'database/daos/message_dao.dart';
 import 'database/daos/chat_dao.dart';
 import 'database/daos/filter_rule_dao.dart';
 import 'database/daos/document_meta_dao.dart';
+import 'database/daos/memory_dao.dart';
 import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/nonsense_filter_repository.dart';
 import 'services/nonsense_filter_service.dart';
 import 'services/diff_service.dart';
 import 'services/document_service.dart';
+import 'services/memory_service.dart';
 import 'services/tool_executor.dart';
 import 'services/search_service.dart';
 import 'providers/settings_provider.dart';
@@ -42,6 +46,7 @@ Future<void> configureDependencies() async {
   getIt.registerSingleton<FilterRuleDao>(FilterRuleDao(getIt<AppDatabase>()));
   getIt.registerSingleton<DocumentMetaDao>(
       DocumentMetaDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<MemoryDao>(MemoryDao(getIt<AppDatabase>()));
 
   // ─── Repository 层 ────────────────────────────────────────
   getIt.registerSingleton<ProjectRepository>(
@@ -59,11 +64,30 @@ Future<void> configureDependencies() async {
       diffService: getIt<DiffService>(),
     ),
   );
+
+  // MemoryService 使用 lazy 回调获取 LLM 能力（运行时从 ChatRepository 获取）
+  getIt.registerSingleton<MemoryService>(
+    MemoryService(
+      memoryDao: getIt<MemoryDao>(),
+      llmCall: ({
+        required List<oai.ChatMessage> messages,
+        required String model,
+        double temperature = 0.7,
+      }) =>
+          getIt<ChatRepository>().callLlmSync(
+        messages: messages,
+        model: model,
+        temperature: temperature,
+      ),
+    ),
+  );
+
   getIt.registerSingleton<ToolExecutor>(
     ToolExecutor(
       searchService: SearchService(),
       documentService: getIt<DocumentService>(),
       projectRepository: getIt<ProjectRepository>(),
+      memoryService: getIt<MemoryService>(),
     ),
   );
 

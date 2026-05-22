@@ -37,8 +37,8 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
 
   Future<void> _loadDiff() async {
     try {
-      final snapshots =
-          await _documentService.listSnapshots(widget.projectId, widget.documentId);
+      final snapshots = await _documentService.listSnapshots(
+          widget.projectId, widget.documentId);
       if (snapshots.isEmpty) {
         if (!mounted) return;
         setState(() {
@@ -200,5 +200,4 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
       ),
     );
   }
-
 }

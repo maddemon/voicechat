@@ -102,6 +102,16 @@ mixin ChatStreamingMixin on ChangeNotifier {
     notify();
   }
 
+  String _takeFirstGrapheme(String text) {
+    if (text.isEmpty) return '';
+    final runes = text.runes;
+    if (runes.isEmpty) return '';
+    final firstRune = runes.first;
+    final char = String.fromCharCode(firstRune);
+    if (text.startsWith(char)) return char;
+    return text.substring(0, 1);
+  }
+
   void _startTypingAnimation() {
     if (_typingTimer?.isActive ?? false) return;
 
@@ -122,8 +132,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
         if (hasReasoning) {
           // 思考阶段：逐字输出 reasoning
           final bufferText = _reasoningBuffer.toString();
-          final char = bufferText.substring(0, 1);
-          final remaining = bufferText.substring(1);
+          final char = _takeFirstGrapheme(bufferText);
+          final remaining = bufferText.substring(char.length);
           currentStreamingReasoning += char;
           _reasoningBuffer
             ..clear()
@@ -134,8 +144,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
           // 因为 _isInThinkTag 可能在 </think> 出现时就被设为 false，
           // 但 _reasoningBuffer 可能还有剩余字符没显示完
           final bufferText = _tokenBuffer.toString();
-          final char = bufferText.substring(0, 1);
-          final remaining = bufferText.substring(1);
+          final char = _takeFirstGrapheme(bufferText);
+          final remaining = bufferText.substring(char.length);
           currentStreamingContent += char;
           _tokenBuffer
             ..clear()

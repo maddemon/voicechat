@@ -433,6 +433,36 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       ) as _i6.Future<String>);
 
   @override
+  _i6.Future<String> callLlmSync({
+    required List<_i7.ChatMessage>? messages,
+    required String? model,
+    double? temperature = 0.3,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #callLlmSync,
+          [],
+          {
+            #messages: messages,
+            #model: model,
+            #temperature: temperature,
+          },
+        ),
+        returnValue: _i6.Future<String>.value(_i10.dummyValue<String>(
+          this,
+          Invocation.method(
+            #callLlmSync,
+            [],
+            {
+              #messages: messages,
+              #model: model,
+              #temperature: temperature,
+            },
+          ),
+        )),
+      ) as _i6.Future<String>);
+
+  @override
   _i6.Stream<_i11.ChatStreamEvent> chatStreamWithTools({
     required _i8.Project? project,
     required List<_i2.ChatMessage>? history,

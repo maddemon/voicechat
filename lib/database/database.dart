@@ -12,7 +12,8 @@ import '../domain/models/scene_template.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Projects, Messages, Chats, FilterRules, DocumentMetas])
+@DriftDatabase(
+    tables: [Projects, Messages, Chats, FilterRules, DocumentMetas, Memories])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -23,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration {
@@ -120,6 +121,9 @@ class AppDatabase extends _$AppDatabase {
               'ALTER TABLE projects ADD COLUMN prompt_fields_json TEXT',
             );
           } catch (_) {}
+        }
+        if (from <= 9) {
+          await m.createTable(memories);
         }
       },
     );

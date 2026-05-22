@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:voicechat_app/config/app_config.dart';
 
+import '../database/database.dart';
 import '../domain/models/chat.dart';
+import '../domain/models/message.dart' as domain;
 import '../domain/models/project.dart';
 import '../domain/models/sound_alert_type.dart';
+import '../injection.dart';
 import '../services/barge_in_detection_service.dart';
 import '../services/input_content_merger.dart';
+import '../services/memory_service.dart';
 import '../services/new_topic_intent_service.dart';
 import '../services/nonsense_filter_service.dart';
 import '../services/sherpa_onnx_model_manager.dart';
@@ -61,6 +65,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   StreamSubscription? _asrResultSubscription;
   StreamSubscription? _llmSubscription;
   StreamSubscription? _bargeInConfirmationSubscription;
+  Timer? _memoryGenerationTimer;
 
   ConversationMode get mode => _mode;
   String get statusText => _statusText;
@@ -192,6 +197,9 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   }
 
   Future<void> exitConversationMode() async {
+    _memoryGenerationTimer?.cancel();
+    await _autoGenerateMemory();
+
     _mode = ConversationMode.idle;
     _statusText = '';
     _partialAsrText = '';
@@ -375,6 +383,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   void _onAsrResult(String asrText) {
     debugPrint('[Orchestrator] ASR 结果: "$asrText" mode=$_mode');
 
+    _memoryGenerationTimer?.cancel();
+
     final filterResult = _nonsenseFilter.filter(asrText);
     if (!filterResult.isValid) {
       debugPrint(
@@ -555,6 +565,11 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     }
 
     _startVadListening();
+
+    _memoryGenerationTimer?.cancel();
+    _memoryGenerationTimer = Timer(const Duration(seconds: 3), () {
+      _autoGenerateMemory();
+    });
   }
 
   Future<void> _saveAssistantMessage(String text) async {
@@ -669,8 +684,43 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   @override
   void dispose() {
+    _memoryGenerationTimer?.cancel();
     _cancelAllSubscriptions();
     _vadAsrService.dispose();
     super.dispose();
+  }
+
+  Future<void> _autoGenerateMemory() async {
+    try {
+      final memoryService = getIt<MemoryService>();
+      if (!memoryService.shouldGenerateMemory()) return;
+
+      final chatProvider = _chatProvider;
+      if (chatProvider == null) return;
+      final chat = chatProvider.currentChat;
+      if (chat == null) return;
+
+      final summary = chat.summary;
+      if (summary.isEmpty) return;
+
+      final messages = chatProvider.messages;
+      final recentCount = messages.length > 10 ? 10 : messages.length;
+      final recentMessages = messages
+          .skip(messages.length - recentCount)
+          .map((m) =>
+              '${m.role == domain.MessageRole.user ? '用户' : 'AI'}：${m.content}')
+          .join('\n');
+
+      await memoryService.generateMemory(
+        chatId: chat.id,
+        chatSummary: summary,
+        recentMessages: recentMessages,
+        projectId: chat.projectId,
+      );
+
+      memoryService.resetTurnCount();
+    } catch (e) {
+      debugPrint('自动记忆生成失败: $e');
+    }
   }
 }

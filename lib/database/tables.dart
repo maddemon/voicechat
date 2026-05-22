@@ -110,6 +110,34 @@ class DocumentMetas extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('MemoryRow')
+class Memories extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get projectId => text().named('project_id').nullable()();
+
+  TextColumn get type => text()();
+
+  TextColumn get content => text()();
+
+  TextColumn get keywords => text().nullable()();
+
+  TextColumn get source => text()();
+
+  TextColumn get sourceId => text().named('source_id').nullable()();
+
+  TextColumn get embeddingJson => text().named('embedding_json').nullable()();
+
+  RealColumn get importance => real().withDefault(const Constant(0.5))();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  DateTimeColumn get lastAccessedAt => dateTime().named('last_accessed_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 enum FilterRuleCategory {
   fillerWord,
   physiological,

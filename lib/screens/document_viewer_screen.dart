@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
 
 import '../injection.dart';
 import '../services/document_service.dart';
+import '../widgets/markdown_viewer.dart';
 
 class DocumentViewerScreen extends StatefulWidget {
   final String projectId;
@@ -21,12 +21,12 @@ class DocumentViewerScreen extends StatefulWidget {
 
 class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   final DocumentService _documentService = getIt<DocumentService>();
-  TextEditingController? _controller;
-  bool _isEdited = false;
-  bool _isPreviewMode = true;
   bool _isLoading = true;
   String? _error;
   String? _displayName;
+  String _content = '';
+
+  final _viewerKey = GlobalKey<MarkdownViewerState>();
 
   @override
   void initState() {
@@ -36,9 +36,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   }
 
   void _onDocumentChanged() {
-    if (mounted) {
-      _loadContent();
-    }
+    if (mounted) _loadContent();
   }
 
   Future<void> _loadContent() async {
@@ -49,15 +47,9 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           _documentService.getDisplayName(widget.documentId);
       final results = await Future.wait([contentFuture, displayNameFuture]);
       if (!mounted) return;
-      final content = results[0];
-      _displayName = results[1];
-      final controller = TextEditingController(text: content);
-      _controller = controller;
-      controller.addListener(() {
-        final edited = controller.text != content;
-        if (edited != _isEdited) setState(() => _isEdited = edited);
-      });
       setState(() {
+        _content = results[0];
+        _displayName = results[1];
         _isLoading = false;
         _error = null;
       });
@@ -71,37 +63,17 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   }
 
   @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  String get _displayTitle {
-    return _displayName ?? widget.documentId;
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final viewerState = _viewerKey.currentState;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: Text(_displayTitle),
+        title: Text(_displayName ?? widget.documentId),
         actions: [
-          if (!_isLoading)
-            IconButton(
-              icon: Icon(_isPreviewMode ? Icons.edit : Icons.visibility),
-              tooltip: _isPreviewMode ? '编辑' : '预览',
-              onPressed: () => setState(() => _isPreviewMode = !_isPreviewMode),
-            ),
-          if (_isEdited && !_isPreviewMode)
-            IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: _saveDocument,
-              tooltip: '保存',
-            ),
+          if (viewerState != null) ...viewerState.buildAppBarActions(),
         ],
       ),
       body: _buildBody(),
@@ -127,51 +99,28 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
         ),
       );
     }
-    final ctrl = _controller!;
-    return _isPreviewMode
-        ? Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Markdown(
-              data: ctrl.text,
-              selectable: true,
-            ),
-          )
-        : Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              controller: ctrl,
-              maxLines: null,
-              expands: true,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-              ),
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 14.0,
-              ),
-            ),
+    return MarkdownViewer(
+      key: _viewerKey,
+      data: _content,
+      editable: true,
+      onSaved: (newContent) async {
+        try {
+          await _documentService.updateDocument(
+            widget.projectId,
+            widget.documentId,
+            newContent,
           );
-  }
-
-  Future<void> _saveDocument() async {
-    final ctrl = _controller;
-    if (ctrl == null) return;
-    try {
-      await _documentService.updateDocument(
-        widget.projectId,
-        widget.documentId,
-        ctrl.text,
-      );
-      if (!mounted) return;
-      setState(() => _isEdited = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('文档已保存')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('保存失败: $e')),
-      );
-    }
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('文档已保存')),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('保存失败: $e')),
+          );
+        }
+      },
+    );
   }
 }

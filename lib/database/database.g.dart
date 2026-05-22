@@ -2066,6 +2066,562 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
   }
 }
 
+class $MemoriesTable extends Memories
+    with TableInfo<$MemoriesTable, MemoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _projectIdMeta =
+      const VerificationMeta('projectId');
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+      'project_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _contentMeta =
+      const VerificationMeta('content');
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+      'content', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _keywordsMeta =
+      const VerificationMeta('keywords');
+  @override
+  late final GeneratedColumn<String> keywords = GeneratedColumn<String>(
+      'keywords', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sourceIdMeta =
+      const VerificationMeta('sourceId');
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+      'source_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _embeddingJsonMeta =
+      const VerificationMeta('embeddingJson');
+  @override
+  late final GeneratedColumn<String> embeddingJson = GeneratedColumn<String>(
+      'embedding_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _importanceMeta =
+      const VerificationMeta('importance');
+  @override
+  late final GeneratedColumn<double> importance = GeneratedColumn<double>(
+      'importance', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0.5));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _lastAccessedAtMeta =
+      const VerificationMeta('lastAccessedAt');
+  @override
+  late final GeneratedColumn<DateTime> lastAccessedAt =
+      GeneratedColumn<DateTime>('last_accessed_at', aliasedName, false,
+          type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        projectId,
+        type,
+        content,
+        keywords,
+        source,
+        sourceId,
+        embeddingJson,
+        importance,
+        createdAt,
+        lastAccessedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memories';
+  @override
+  VerificationContext validateIntegrity(Insertable<MemoryRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(_projectIdMeta,
+          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(_contentMeta,
+          content.isAcceptableOrUnknown(data['content']!, _contentMeta));
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('keywords')) {
+      context.handle(_keywordsMeta,
+          keywords.isAcceptableOrUnknown(data['keywords']!, _keywordsMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(_sourceIdMeta,
+          sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta));
+    }
+    if (data.containsKey('embedding_json')) {
+      context.handle(
+          _embeddingJsonMeta,
+          embeddingJson.isAcceptableOrUnknown(
+              data['embedding_json']!, _embeddingJsonMeta));
+    }
+    if (data.containsKey('importance')) {
+      context.handle(
+          _importanceMeta,
+          importance.isAcceptableOrUnknown(
+              data['importance']!, _importanceMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('last_accessed_at')) {
+      context.handle(
+          _lastAccessedAtMeta,
+          lastAccessedAt.isAcceptableOrUnknown(
+              data['last_accessed_at']!, _lastAccessedAtMeta));
+    } else if (isInserting) {
+      context.missing(_lastAccessedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}project_id']),
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      content: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}content'])!,
+      keywords: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}keywords']),
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      sourceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source_id']),
+      embeddingJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}embedding_json']),
+      importance: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}importance'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      lastAccessedAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_accessed_at'])!,
+    );
+  }
+
+  @override
+  $MemoriesTable createAlias(String alias) {
+    return $MemoriesTable(attachedDatabase, alias);
+  }
+}
+
+class MemoryRow extends DataClass implements Insertable<MemoryRow> {
+  final String id;
+  final String? projectId;
+  final String type;
+  final String content;
+  final String? keywords;
+  final String source;
+  final String? sourceId;
+  final String? embeddingJson;
+  final double importance;
+  final DateTime createdAt;
+  final DateTime lastAccessedAt;
+  const MemoryRow(
+      {required this.id,
+      this.projectId,
+      required this.type,
+      required this.content,
+      this.keywords,
+      required this.source,
+      this.sourceId,
+      this.embeddingJson,
+      required this.importance,
+      required this.createdAt,
+      required this.lastAccessedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<String>(projectId);
+    }
+    map['type'] = Variable<String>(type);
+    map['content'] = Variable<String>(content);
+    if (!nullToAbsent || keywords != null) {
+      map['keywords'] = Variable<String>(keywords);
+    }
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || sourceId != null) {
+      map['source_id'] = Variable<String>(sourceId);
+    }
+    if (!nullToAbsent || embeddingJson != null) {
+      map['embedding_json'] = Variable<String>(embeddingJson);
+    }
+    map['importance'] = Variable<double>(importance);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['last_accessed_at'] = Variable<DateTime>(lastAccessedAt);
+    return map;
+  }
+
+  MemoriesCompanion toCompanion(bool nullToAbsent) {
+    return MemoriesCompanion(
+      id: Value(id),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+      type: Value(type),
+      content: Value(content),
+      keywords: keywords == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keywords),
+      source: Value(source),
+      sourceId: sourceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceId),
+      embeddingJson: embeddingJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(embeddingJson),
+      importance: Value(importance),
+      createdAt: Value(createdAt),
+      lastAccessedAt: Value(lastAccessedAt),
+    );
+  }
+
+  factory MemoryRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryRow(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String?>(json['projectId']),
+      type: serializer.fromJson<String>(json['type']),
+      content: serializer.fromJson<String>(json['content']),
+      keywords: serializer.fromJson<String?>(json['keywords']),
+      source: serializer.fromJson<String>(json['source']),
+      sourceId: serializer.fromJson<String?>(json['sourceId']),
+      embeddingJson: serializer.fromJson<String?>(json['embeddingJson']),
+      importance: serializer.fromJson<double>(json['importance']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      lastAccessedAt: serializer.fromJson<DateTime>(json['lastAccessedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String?>(projectId),
+      'type': serializer.toJson<String>(type),
+      'content': serializer.toJson<String>(content),
+      'keywords': serializer.toJson<String?>(keywords),
+      'source': serializer.toJson<String>(source),
+      'sourceId': serializer.toJson<String?>(sourceId),
+      'embeddingJson': serializer.toJson<String?>(embeddingJson),
+      'importance': serializer.toJson<double>(importance),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'lastAccessedAt': serializer.toJson<DateTime>(lastAccessedAt),
+    };
+  }
+
+  MemoryRow copyWith(
+          {String? id,
+          Value<String?> projectId = const Value.absent(),
+          String? type,
+          String? content,
+          Value<String?> keywords = const Value.absent(),
+          String? source,
+          Value<String?> sourceId = const Value.absent(),
+          Value<String?> embeddingJson = const Value.absent(),
+          double? importance,
+          DateTime? createdAt,
+          DateTime? lastAccessedAt}) =>
+      MemoryRow(
+        id: id ?? this.id,
+        projectId: projectId.present ? projectId.value : this.projectId,
+        type: type ?? this.type,
+        content: content ?? this.content,
+        keywords: keywords.present ? keywords.value : this.keywords,
+        source: source ?? this.source,
+        sourceId: sourceId.present ? sourceId.value : this.sourceId,
+        embeddingJson:
+            embeddingJson.present ? embeddingJson.value : this.embeddingJson,
+        importance: importance ?? this.importance,
+        createdAt: createdAt ?? this.createdAt,
+        lastAccessedAt: lastAccessedAt ?? this.lastAccessedAt,
+      );
+  MemoryRow copyWithCompanion(MemoriesCompanion data) {
+    return MemoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      type: data.type.present ? data.type.value : this.type,
+      content: data.content.present ? data.content.value : this.content,
+      keywords: data.keywords.present ? data.keywords.value : this.keywords,
+      source: data.source.present ? data.source.value : this.source,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      embeddingJson: data.embeddingJson.present
+          ? data.embeddingJson.value
+          : this.embeddingJson,
+      importance:
+          data.importance.present ? data.importance.value : this.importance,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      lastAccessedAt: data.lastAccessedAt.present
+          ? data.lastAccessedAt.value
+          : this.lastAccessedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryRow(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('type: $type, ')
+          ..write('content: $content, ')
+          ..write('keywords: $keywords, ')
+          ..write('source: $source, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('embeddingJson: $embeddingJson, ')
+          ..write('importance: $importance, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, projectId, type, content, keywords,
+      source, sourceId, embeddingJson, importance, createdAt, lastAccessedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryRow &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.type == this.type &&
+          other.content == this.content &&
+          other.keywords == this.keywords &&
+          other.source == this.source &&
+          other.sourceId == this.sourceId &&
+          other.embeddingJson == this.embeddingJson &&
+          other.importance == this.importance &&
+          other.createdAt == this.createdAt &&
+          other.lastAccessedAt == this.lastAccessedAt);
+}
+
+class MemoriesCompanion extends UpdateCompanion<MemoryRow> {
+  final Value<String> id;
+  final Value<String?> projectId;
+  final Value<String> type;
+  final Value<String> content;
+  final Value<String?> keywords;
+  final Value<String> source;
+  final Value<String?> sourceId;
+  final Value<String?> embeddingJson;
+  final Value<double> importance;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> lastAccessedAt;
+  final Value<int> rowid;
+  const MemoriesCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.content = const Value.absent(),
+    this.keywords = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.embeddingJson = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.lastAccessedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoriesCompanion.insert({
+    required String id,
+    this.projectId = const Value.absent(),
+    required String type,
+    required String content,
+    this.keywords = const Value.absent(),
+    required String source,
+    this.sourceId = const Value.absent(),
+    this.embeddingJson = const Value.absent(),
+    this.importance = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime lastAccessedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        type = Value(type),
+        content = Value(content),
+        source = Value(source),
+        createdAt = Value(createdAt),
+        lastAccessedAt = Value(lastAccessedAt);
+  static Insertable<MemoryRow> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? type,
+    Expression<String>? content,
+    Expression<String>? keywords,
+    Expression<String>? source,
+    Expression<String>? sourceId,
+    Expression<String>? embeddingJson,
+    Expression<double>? importance,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? lastAccessedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (type != null) 'type': type,
+      if (content != null) 'content': content,
+      if (keywords != null) 'keywords': keywords,
+      if (source != null) 'source': source,
+      if (sourceId != null) 'source_id': sourceId,
+      if (embeddingJson != null) 'embedding_json': embeddingJson,
+      if (importance != null) 'importance': importance,
+      if (createdAt != null) 'created_at': createdAt,
+      if (lastAccessedAt != null) 'last_accessed_at': lastAccessedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoriesCompanion copyWith(
+      {Value<String>? id,
+      Value<String?>? projectId,
+      Value<String>? type,
+      Value<String>? content,
+      Value<String?>? keywords,
+      Value<String>? source,
+      Value<String?>? sourceId,
+      Value<String?>? embeddingJson,
+      Value<double>? importance,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? lastAccessedAt,
+      Value<int>? rowid}) {
+    return MemoriesCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      type: type ?? this.type,
+      content: content ?? this.content,
+      keywords: keywords ?? this.keywords,
+      source: source ?? this.source,
+      sourceId: sourceId ?? this.sourceId,
+      embeddingJson: embeddingJson ?? this.embeddingJson,
+      importance: importance ?? this.importance,
+      createdAt: createdAt ?? this.createdAt,
+      lastAccessedAt: lastAccessedAt ?? this.lastAccessedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (keywords.present) {
+      map['keywords'] = Variable<String>(keywords.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (embeddingJson.present) {
+      map['embedding_json'] = Variable<String>(embeddingJson.value);
+    }
+    if (importance.present) {
+      map['importance'] = Variable<double>(importance.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (lastAccessedAt.present) {
+      map['last_accessed_at'] = Variable<DateTime>(lastAccessedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('type: $type, ')
+          ..write('content: $content, ')
+          ..write('keywords: $keywords, ')
+          ..write('source: $source, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('embeddingJson: $embeddingJson, ')
+          ..write('importance: $importance, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2074,12 +2630,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChatsTable chats = $ChatsTable(this);
   late final $FilterRulesTable filterRules = $FilterRulesTable(this);
   late final $DocumentMetasTable documentMetas = $DocumentMetasTable(this);
+  late final $MemoriesTable memories = $MemoriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [projects, messages, chats, filterRules, documentMetas];
+      [projects, messages, chats, filterRules, documentMetas, memories];
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
@@ -3113,6 +3670,264 @@ typedef $$DocumentMetasTableProcessedTableManager = ProcessedTableManager<
     ),
     DocumentMetaRow,
     PrefetchHooks Function()>;
+typedef $$MemoriesTableCreateCompanionBuilder = MemoriesCompanion Function({
+  required String id,
+  Value<String?> projectId,
+  required String type,
+  required String content,
+  Value<String?> keywords,
+  required String source,
+  Value<String?> sourceId,
+  Value<String?> embeddingJson,
+  Value<double> importance,
+  required DateTime createdAt,
+  required DateTime lastAccessedAt,
+  Value<int> rowid,
+});
+typedef $$MemoriesTableUpdateCompanionBuilder = MemoriesCompanion Function({
+  Value<String> id,
+  Value<String?> projectId,
+  Value<String> type,
+  Value<String> content,
+  Value<String?> keywords,
+  Value<String> source,
+  Value<String?> sourceId,
+  Value<String?> embeddingJson,
+  Value<double> importance,
+  Value<DateTime> createdAt,
+  Value<DateTime> lastAccessedAt,
+  Value<int> rowid,
+});
+
+class $$MemoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $MemoriesTable> {
+  $$MemoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get content => $composableBuilder(
+      column: $table.content, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get keywords => $composableBuilder(
+      column: $table.keywords, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+      column: $table.sourceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get embeddingJson => $composableBuilder(
+      column: $table.embeddingJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastAccessedAt => $composableBuilder(
+      column: $table.lastAccessedAt,
+      builder: (column) => ColumnFilters(column));
+}
+
+class $$MemoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemoriesTable> {
+  $$MemoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+      column: $table.projectId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get content => $composableBuilder(
+      column: $table.content, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get keywords => $composableBuilder(
+      column: $table.keywords, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+      column: $table.sourceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get embeddingJson => $composableBuilder(
+      column: $table.embeddingJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastAccessedAt => $composableBuilder(
+      column: $table.lastAccessedAt,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$MemoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemoriesTable> {
+  $$MemoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get keywords =>
+      $composableBuilder(column: $table.keywords, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get embeddingJson => $composableBuilder(
+      column: $table.embeddingJson, builder: (column) => column);
+
+  GeneratedColumn<double> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastAccessedAt => $composableBuilder(
+      column: $table.lastAccessedAt, builder: (column) => column);
+}
+
+class $$MemoriesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $MemoriesTable,
+    MemoryRow,
+    $$MemoriesTableFilterComposer,
+    $$MemoriesTableOrderingComposer,
+    $$MemoriesTableAnnotationComposer,
+    $$MemoriesTableCreateCompanionBuilder,
+    $$MemoriesTableUpdateCompanionBuilder,
+    (MemoryRow, BaseReferences<_$AppDatabase, $MemoriesTable, MemoryRow>),
+    MemoryRow,
+    PrefetchHooks Function()> {
+  $$MemoriesTableTableManager(_$AppDatabase db, $MemoriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String?> projectId = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<String> content = const Value.absent(),
+            Value<String?> keywords = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<String?> sourceId = const Value.absent(),
+            Value<String?> embeddingJson = const Value.absent(),
+            Value<double> importance = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> lastAccessedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MemoriesCompanion(
+            id: id,
+            projectId: projectId,
+            type: type,
+            content: content,
+            keywords: keywords,
+            source: source,
+            sourceId: sourceId,
+            embeddingJson: embeddingJson,
+            importance: importance,
+            createdAt: createdAt,
+            lastAccessedAt: lastAccessedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<String?> projectId = const Value.absent(),
+            required String type,
+            required String content,
+            Value<String?> keywords = const Value.absent(),
+            required String source,
+            Value<String?> sourceId = const Value.absent(),
+            Value<String?> embeddingJson = const Value.absent(),
+            Value<double> importance = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime lastAccessedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MemoriesCompanion.insert(
+            id: id,
+            projectId: projectId,
+            type: type,
+            content: content,
+            keywords: keywords,
+            source: source,
+            sourceId: sourceId,
+            embeddingJson: embeddingJson,
+            importance: importance,
+            createdAt: createdAt,
+            lastAccessedAt: lastAccessedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$MemoriesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $MemoriesTable,
+    MemoryRow,
+    $$MemoriesTableFilterComposer,
+    $$MemoriesTableOrderingComposer,
+    $$MemoriesTableAnnotationComposer,
+    $$MemoriesTableCreateCompanionBuilder,
+    $$MemoriesTableUpdateCompanionBuilder,
+    (MemoryRow, BaseReferences<_$AppDatabase, $MemoriesTable, MemoryRow>),
+    MemoryRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3127,4 +3942,6 @@ class $AppDatabaseManager {
       $$FilterRulesTableTableManager(_db, _db.filterRules);
   $$DocumentMetasTableTableManager get documentMetas =>
       $$DocumentMetasTableTableManager(_db, _db.documentMetas);
+  $$MemoriesTableTableManager get memories =>
+      $$MemoriesTableTableManager(_db, _db.memories);
 }

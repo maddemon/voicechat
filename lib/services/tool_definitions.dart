@@ -28,6 +28,10 @@ class ToolDefinitions {
             tools.add(summarizeToDocumentTool);
           case 'web_search':
             if (searchEnabled) tools.add(webSearchTool);
+          case 'search_memory':
+            tools.add(searchMemoryTool);
+          case 'add_to_favorites':
+            tools.add(addToFavoritesTool);
         }
       }
     } else {
@@ -38,6 +42,7 @@ class ToolDefinitions {
         createDocumentTool,
         summarizeToDocumentTool,
         listDocumentsTool,
+        searchMemoryTool,
       ]);
       if (project.documents.isNotEmpty) {
         tools.addAll([readDocumentTool, updateDocumentTool]);
@@ -144,6 +149,40 @@ class ToolDefinitions {
         },
       );
 
+  static oai.Tool get searchMemoryTool => oai.Tool.function(
+        name: 'search_memory',
+        description: '搜索长期记忆。当需要回忆之前对话中的重要信息、用户偏好或关键结论时调用此函数。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'query': {
+              'type': 'string',
+              'description': '搜索关键词',
+            },
+          },
+          'required': ['query'],
+        },
+      );
+
+  static oai.Tool get addToFavoritesTool => oai.Tool.function(
+        name: 'add_to_favorites',
+        description: '将重要内容加入收藏（收藏即记忆）。当用户说"收藏"、"记住这个"、"重要"时调用。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'content': {
+              'type': 'string',
+              'description': '要收藏的内容',
+            },
+            'keywords': {
+              'type': 'string',
+              'description': '关键词，逗号分隔',
+            },
+          },
+          'required': ['content'],
+        },
+      );
+
   static const Map<String, String> displayNames = {
     'web_search': '搜索',
     'read_document': '读取',
@@ -151,6 +190,8 @@ class ToolDefinitions {
     'update_document': '修改',
     'list_documents': '列出文档',
     'summarize_to_document': '整理',
+    'search_memory': '搜索记忆',
+    'add_to_favorites': '收藏',
   };
 
   static const Map<String, String> displayIcons = {
@@ -160,5 +201,7 @@ class ToolDefinitions {
     'update_document': '✍️',
     'list_documents': '📋',
     'summarize_to_document': '📝',
+    'search_memory': '🧠',
+    'add_to_favorites': '⭐',
   };
 }

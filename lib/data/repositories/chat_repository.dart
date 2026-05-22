@@ -1,5 +1,6 @@
 import 'package:openai_dart/openai_dart.dart' as oai;
 
+import '../../config/app_config.dart';
 import '../../database/daos/chat_dao.dart';
 import '../../database/daos/message_dao.dart';
 import '../../domain/models/chat.dart';
@@ -211,6 +212,21 @@ class ChatRepository {
 
   Future<String> generateProjectSummary(String projectId) async {
     return await _summaryMixin.generateProjectSummary(projectId);
+  }
+
+  Future<String> callLlmSync({
+    required List<oai.ChatMessage> messages,
+    required String model,
+    double temperature = 0.3,
+  }) async {
+    if (_llmClient == null) {
+      throw Exception('API Key 未设置');
+    }
+    return await _llmClient!.chatSync(
+      messages: messages,
+      model: model,
+      temperature: temperature,
+    );
   }
 
   // ─── Tool-Enabled Streaming ──────────────────────────────────────

@@ -11,6 +11,7 @@ import 'package:voicechat_app/database/database.dart';
 import 'package:voicechat_app/services/asr_service.dart';
 import 'package:voicechat_app/services/diff_service.dart';
 import 'package:voicechat_app/services/document_service.dart';
+import 'package:voicechat_app/services/memory_service.dart';
 import 'package:voicechat_app/services/search_service.dart';
 import 'package:voicechat_app/services/tool_executor.dart';
 import 'package:voicechat_app/utils/document_path_resolver.dart';
@@ -23,6 +24,7 @@ import 'chat_repository_test.mocks.dart';
   ChatDao,
   MessageDao,
   ProjectDao,
+  MemoryService,
 ])
 void main() {
   group('ChatRepository 测试', () {
@@ -48,6 +50,7 @@ void main() {
             diffService: DiffService(),
           ),
           projectRepository: ProjectRepository(dao: mockProjectDao),
+          memoryService: MockMemoryService(),
         ),
       );
     });
