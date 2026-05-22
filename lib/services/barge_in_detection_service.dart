@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 
 class BargeInDetectionService {
   static const int _confirmationWindowMs = 200;
-  static const double _defaultEnergyThreshold = 0.02;
-  static const double _defaultSpeechRatioThreshold = 0.5;
+  static const double _defaultEnergyThreshold = 0.001;
+  static const double _defaultSpeechRatioThreshold = 0.2;
 
   final double energyThreshold;
   final double speechRatioThreshold;

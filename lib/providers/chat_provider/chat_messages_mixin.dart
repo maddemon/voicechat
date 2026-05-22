@@ -213,7 +213,12 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
             final docChanges = List<DocumentChange>.from(documentChanges);
             clearDocumentChanges();
             final qOptions = questionOptionsFromStatuses();
-            final tSteps = List<ThinkingStep>.from(thinkingSteps);
+            final tSteps = thinkingSteps.map((s) {
+              if (s is ReasoningStep && s.isStreaming) {
+                return ReasoningStep(text: s.text, isStreaming: false);
+              }
+              return s;
+            }).toList();
             final assistantMessage = await repository.saveAssistantMessage(
               chatId: chatId,
               content: fullContent,

@@ -21,7 +21,28 @@ class TtsTextFilter {
     }
     result = result.replaceAll(RegExp(r'<huma[^>]*>'), '');
     result = result.replaceAll(RegExp(r'</huma>'), '');
+    result = _removeCodeBlocks(result);
+    result = _removeInlineCode(result);
+    result = _removeTables(result);
     return result.trim();
+  }
+
+  static String _removeCodeBlocks(String text) {
+    return text.replaceAll(RegExp(r'```[\s\S]*?```'), '');
+  }
+
+  static String _removeInlineCode(String text) {
+    return text.replaceAll(RegExp(r'`[^`]+`'), '');
+  }
+
+  static String _removeTables(String text) {
+    var result = text;
+    result = result.replaceAll(
+      RegExp(r'(\|[^\n]+\|\n)+'),
+      '',
+    );
+    result = result.replaceAll(RegExp(r'\|[^\n]+\|'), '');
+    return result;
   }
 
   static String _removeTagAndContent(String text, String open, String close) {

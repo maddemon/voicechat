@@ -7,12 +7,14 @@ class TtsProvider extends ChangeNotifier {
   final TtsService _tts = TtsService();
   TtsState _state = TtsState.idle;
   double _speed = 0.5;
+  String _currentText = '';
 
   VoidCallback? onCompleteCallback;
 
   TtsState get state => _state;
   bool get isSpeaking => _state == TtsState.speaking;
   double get speed => _speed;
+  String get currentText => _currentText;
 
   TtsProvider() {
     _tts.onStart = () {
@@ -46,6 +48,7 @@ class TtsProvider extends ChangeNotifier {
 
   Future<void> speak(String text) async {
     if (text.isEmpty) return;
+    _currentText = text;
     await _tts.setSpeed(_speed);
     await _tts.speak(text);
   }

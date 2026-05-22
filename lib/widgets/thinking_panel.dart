@@ -45,8 +45,9 @@ class ThinkingPanel extends StatelessWidget {
   }
 
   int get _completedSteps => steps
-      .whereType<ToolCallStep>()
-      .where((s) => s.status.phase == ToolCallPhase.done)
+      .where((s) =>
+          (s is ToolCallStep && s.status.phase == ToolCallPhase.done) ||
+          (s is ReasoningStep && !s.isStreaming))
       .length;
 
   bool get _isWorking => isStreaming && _hasContent;
@@ -66,7 +67,7 @@ class ThinkingPanel extends StatelessWidget {
       return '正在思考...';
     }
     if (_completedSteps > 0) {
-      return '已思考（$_completedSteps 个步骤）';
+      return '已思考';
     }
     return '思考过程';
   }

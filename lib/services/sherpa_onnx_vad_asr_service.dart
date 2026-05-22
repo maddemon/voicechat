@@ -36,9 +36,12 @@ class SherpaOnnxVadAsrService {
       StreamController.broadcast();
   final StreamController<String> _asrResultController =
       StreamController.broadcast();
+  final StreamController<Float32List> _audioChunkController =
+      StreamController.broadcast();
 
   Stream<VadEvent> get vadEventStream => _vadEventController.stream;
   Stream<String> get asrResultStream => _asrResultController.stream;
+  Stream<Float32List> get audioChunkStream => _audioChunkController.stream;
   bool get isInitialized => _isInitialized;
   bool get isListening => _isListening;
   bool get aecEnabled => _aecRecorder.aecEnabled;
@@ -186,6 +189,10 @@ class SherpaOnnxVadAsrService {
 
   void _feedVadWindow(Float32List window) {
     _vad!.acceptWaveform(window);
+
+    if (!_audioChunkController.isClosed) {
+      _audioChunkController.add(window);
+    }
 
     if (_vad!.isDetected() && !_isSpeechDetected) {
       _isSpeechDetected = true;
@@ -434,6 +441,7 @@ class SherpaOnnxVadAsrService {
     _maxRecordingTimer?.cancel();
     _vadEventController.close();
     _asrResultController.close();
+    _audioChunkController.close();
     _aecRecorder.dispose();
     _vad?.free();
     _recognizer?.free();
