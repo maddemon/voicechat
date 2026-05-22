@@ -331,7 +331,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                                         final projectProvider =
                                             context.read<ProjectProvider>();
                                         context.go(
-                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}&displayName=${Uri.encodeComponent(dc.displayName)}&summary=${Uri.encodeComponent(dc.diffSummary)}&added=${dc.added}&removed=${dc.removed}',
+                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}&displayName=${Uri.encodeComponent(dc.displayName)}',
                                         );
                                       },
                                       child: const Text('查看修改'),

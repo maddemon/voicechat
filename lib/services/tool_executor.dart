@@ -87,6 +87,12 @@ class ToolExecutor implements ToolExecutorBase {
         if (tc.name == 'update_document') {
           final result = await _updateDocument(project, tc, args);
           results.add(result);
+        } else if (tc.name == 'create_document') {
+          final result = await _createDocument(project, tc, args);
+          results.add(result);
+        } else if (tc.name == 'summarize_to_document') {
+          final result = await _summarizeToDocument(project, tc, args);
+          results.add(result);
         } else {
           final result = await _executeSingle(project, tc.name, args);
           results.add(ToolExecutionResult(
@@ -131,11 +137,11 @@ class ToolExecutor implements ToolExecutorBase {
         if (query.isEmpty) return '搜索关键词为空';
         return _searchService.searchAsText(query);
       case 'create_document':
-        return _createDocument(project, args);
+        return _createDocumentSimple(project, args);
       case 'list_documents':
         return _listDocuments(project);
       case 'summarize_to_document':
-        return _summarizeToDocument(project, args);
+        return _summarizeToDocumentSimple(project, args);
       default:
         return '未知工具: $name';
     }
@@ -157,7 +163,7 @@ class ToolExecutor implements ToolExecutorBase {
     }
   }
 
-  Future<String> _createDocument(
+  Future<String> _createDocumentSimple(
     Project project,
     Map<String, dynamic> args,
   ) async {
@@ -167,6 +173,34 @@ class ToolExecutor implements ToolExecutorBase {
         await _documentService.createDocument(project.id, filename, content);
     await _projectRepository.addDocument(project.id, docId);
     return '文档 $filename 已创建';
+  }
+
+  Future<ToolExecutionResult> _createDocument(
+    Project project,
+    CompletedToolCall toolCall,
+    Map<String, dynamic> args,
+  ) async {
+    final filename = args['filename'] as String;
+    final content = args['content'] as String;
+    final docId =
+        await _documentService.createDocument(project.id, filename, content);
+    await _projectRepository.addDocument(project.id, docId);
+
+    final documentChange = DocumentChange(
+      documentId: docId,
+      displayName: filename,
+      added: content.split('\n').length,
+      removed: 0,
+      diffSummary: '新建文档',
+    );
+
+    return ToolExecutionResult(
+      toolCallId: toolCall.id,
+      toolName: toolCall.name,
+      result: '文档 $filename 已创建',
+      success: true,
+      documentChange: documentChange,
+    );
   }
 
   Future<ToolExecutionResult> _updateDocument(
@@ -221,7 +255,7 @@ class ToolExecutor implements ToolExecutorBase {
     return '当前项目文档列表：\n${metas.map((m) => '- ${m.displayName ?? m.id}').join('\n')}';
   }
 
-  Future<String> _summarizeToDocument(
+  Future<String> _summarizeToDocumentSimple(
     Project project,
     Map<String, dynamic> args,
   ) async {
@@ -231,5 +265,33 @@ class ToolExecutor implements ToolExecutorBase {
         await _documentService.createDocument(project.id, filename, content);
     await _projectRepository.addDocument(project.id, docId);
     return '已整理为文档：$filename';
+  }
+
+  Future<ToolExecutionResult> _summarizeToDocument(
+    Project project,
+    CompletedToolCall toolCall,
+    Map<String, dynamic> args,
+  ) async {
+    final filename = args['filename'] as String;
+    final content = args['content'] as String;
+    final docId =
+        await _documentService.createDocument(project.id, filename, content);
+    await _projectRepository.addDocument(project.id, docId);
+
+    final documentChange = DocumentChange(
+      documentId: docId,
+      displayName: filename,
+      added: content.split('\n').length,
+      removed: 0,
+      diffSummary: '整理为文档',
+    );
+
+    return ToolExecutionResult(
+      toolCallId: toolCall.id,
+      toolName: toolCall.name,
+      result: '已整理为文档：$filename',
+      success: true,
+      documentChange: documentChange,
+    );
   }
 }

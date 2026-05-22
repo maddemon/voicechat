@@ -96,20 +96,11 @@ class VoiceChatApp extends StatelessWidget {
               final projectId = state.uri.queryParameters['projectId'] ?? '';
               final displayName =
                   state.uri.queryParameters['displayName'] ?? '';
-              final summary = state.uri.queryParameters['summary'] ?? '';
-              final added =
-                  int.tryParse(state.uri.queryParameters['added'] ?? '0') ?? 0;
-              final removed =
-                  int.tryParse(state.uri.queryParameters['removed'] ?? '0') ??
-                      0;
               return NoTransitionPage(
                 child: DiffViewerScreen(
                   projectId: projectId,
                   documentId: documentId,
                   displayName: displayName,
-                  summary: summary,
-                  added: added,
-                  removed: removed,
                 ),
               );
             },
