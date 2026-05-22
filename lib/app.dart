@@ -221,13 +221,24 @@ class _AppShellState extends State<_AppShell> {
     }
   }
 
+  static const _swipeDisabledRoutes = {
+    '/settings',
+    '/document-viewer',
+    '/diff-viewer',
+    '/projects/new',
+  };
+
   @override
   Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).matchedLocation;
+    final swipeEnabled = !_swipeDisabledRoutes.contains(location);
+
     return DualSidebarScaffold(
       key: dualSidebarKey,
       leftSidebar: const AppSidebar(),
       rightSidebar: const SizedBox.shrink(),
       enableRightSidebar: false,
+      swipeEnabled: swipeEnabled,
       floatingActionButton: widget.floatingActionButton,
       body: PopScope(
         canPop: false,

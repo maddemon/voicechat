@@ -12,6 +12,7 @@ class DualSidebarScaffold extends StatefulWidget {
   final Duration reverseDuration;
   final Widget? floatingActionButton;
   final bool enableRightSidebar;
+  final bool swipeEnabled;
 
   const DualSidebarScaffold({
     super.key,
@@ -24,6 +25,7 @@ class DualSidebarScaffold extends StatefulWidget {
     this.reverseDuration = const Duration(milliseconds: 150),
     this.floatingActionButton,
     this.enableRightSidebar = true,
+    this.swipeEnabled = true,
   });
 
   @override
@@ -32,7 +34,7 @@ class DualSidebarScaffold extends StatefulWidget {
 
 class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     with TickerProviderStateMixin {
-  static const double _dragSensitivity = 2.5;
+  static const double _dragSensitivity = 1.0;
   static const double _commitThreshold = 0.3;
 
   late AnimationController _leftController;
@@ -121,6 +123,14 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
   }
 
   void _onHorizontalDragStart(DragStartDetails details) {
+    final isLeftClosed = _leftController.value <= 0;
+    final isRightClosed = _rightController.value <= 0;
+
+    if (isLeftClosed && isRightClosed && !widget.swipeEnabled) {
+      _isDragging = false;
+      return;
+    }
+
     _isDragging = true;
     _dragStartX = details.globalPosition.dx;
     _leftDragStartValue = _leftController.value;
@@ -195,8 +205,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     // Z-order (bottom to top):
     //   LeftSidebar → RightSidebar → Body → ScrimOverlay → FAB → GestureDetector
     // The scrim is ABOVE the body but uses Positioned(left/right) to avoid
@@ -256,10 +264,8 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
         ),
 
         // Layer 3: Main body
-        // Uses Transform.translate to avoid layout recalculation
-        // on every animation frame.
-        // Positioned.fill keeps the widget tree stable; only the
-        // paint transform changes during animation.
+        // Transform.translate only changes offset per frame — no widget rebuild.
+        // Shadow is handled by Layer 3b below.
         Positioned.fill(
           child: AnimatedBuilder(
             animation: Listenable.merge([_leftController, _rightController]),
@@ -267,27 +273,41 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
               final bodyOffset =
                   _leftController.value * widget.leftSidebarWidth -
                       _rightController.value * widget.rightSidebarWidth;
-              final hasShadow =
-                  _leftController.value > 0 || _rightController.value > 0;
               return Transform.translate(
                 offset: Offset(bodyOffset, 0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
-                    boxShadow: hasShadow
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 16.0,
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: widget.body,
-                ),
+                child: widget.body,
               );
             },
           ),
+        ),
+
+        // Layer 3b: Body shadow (separate layer to avoid rebuilding body)
+        AnimatedBuilder(
+          animation: Listenable.merge([_leftController, _rightController]),
+          builder: (context, _) {
+            final total = _leftController.value + _rightController.value;
+            if (total <= 0) return const SizedBox.shrink();
+            final leftOffset = _leftController.value * widget.leftSidebarWidth;
+            final rightOffset =
+                _rightController.value * widget.rightSidebarWidth;
+            return Positioned(
+              left: leftOffset,
+              right: rightOffset,
+              top: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 16.0,
+                    ),
+                  ],
+                ),
+                child: const SizedBox.expand(),
+              ),
+            );
+          },
         ),
 
         // Layer 4: Scrim overlay (above body, positioned to avoid sidebar)
