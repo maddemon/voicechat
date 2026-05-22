@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:voicechat_app/config/app_config.dart';
 
 import '../database/database.dart';
+import '../data/repositories/chat_repository.dart';
 import '../domain/models/chat.dart';
 import '../domain/models/message.dart' as domain;
 import '../domain/models/project.dart';
@@ -12,12 +14,13 @@ import '../injection.dart';
 import '../services/barge_in_detection_service.dart';
 import '../services/input_content_merger.dart';
 import '../services/memory_service.dart';
-import '../services/new_topic_intent_service.dart';
 import '../services/nonsense_filter_service.dart';
+import '../services/voice_command_parser.dart';
 import '../services/sherpa_onnx_model_manager.dart';
 import '../services/sherpa_onnx_vad_asr_service.dart';
 import '../utils/tts_text_filter.dart';
 import 'chat_provider.dart' show ChatProvider, ChatState;
+import 'project_provider.dart';
 import 'settings_provider.dart';
 import 'sound_alert_provider.dart';
 import 'tts_provider.dart';
@@ -37,7 +40,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   final NonsenseFilterService _nonsenseFilter = NonsenseFilterService();
   final BargeInDetectionService _bargeInDetection = BargeInDetectionService();
   final InputContentMerger _inputMerger = InputContentMerger();
-  final NewTopicIntentService _newTopicIntent = NewTopicIntentService();
 
   SherpaOnnxVadAsrService get vadAsrService => _vadAsrService;
 
@@ -66,6 +68,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   StreamSubscription? _llmSubscription;
   StreamSubscription? _bargeInConfirmationSubscription;
   Timer? _memoryGenerationTimer;
+  String? _pendingSwitchProjectText;
 
   ConversationMode get mode => _mode;
   String get statusText => _statusText;
@@ -204,6 +207,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _statusText = '';
     _partialAsrText = '';
     _isBargeIn = false;
+    _pendingSwitchProjectText = null;
     _cancelAllSubscriptions();
     notifyListeners();
 
@@ -410,8 +414,14 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _partialAsrText = '';
     notifyListeners();
 
-    if (_newTopicIntent.isNewTopicIntent(textToSend)) {
-      _handleNewTopicIntent();
+    if (_pendingSwitchProjectText != null) {
+      _resolveProjectSwitch(textToSend);
+      return;
+    }
+
+    final commandResult = VoiceCommandParser.parse(textToSend);
+    if (commandResult != null) {
+      _executeVoiceCommand(commandResult);
       return;
     }
 
@@ -570,6 +580,184 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _memoryGenerationTimer = Timer(const Duration(seconds: 3), () {
       _autoGenerateMemory();
     });
+  }
+
+  Future<void> _executeVoiceCommand(VoiceCommandResult result) async {
+    switch (result.command) {
+      case VoiceCommand.newTopic:
+        await _handleNewTopicIntent();
+      case VoiceCommand.adjustSpeed:
+        final delta =
+            result.speedDirection == SpeedDirection.faster ? 0.1 : -0.1;
+        final newSpeed = await _ttsProvider!.adjustSpeed(delta);
+        _ttsProvider
+            ?.speak('语速已调整为${newSpeed.toStringAsFixed(1)}倍')
+            .catchError((_) {});
+        _resetToListening();
+      case VoiceCommand.stopSpeaking:
+        _ttsProvider?.stop();
+        _resetToListening();
+      case VoiceCommand.resumeSpeaking:
+        await _handleResumeSpeaking();
+      case VoiceCommand.switchProject:
+        await _handleSwitchProject(result.projectName);
+    }
+  }
+
+  void _resetToListening() {
+    _mode = ConversationMode.listening;
+    _statusText = '对话模式：监听中...';
+    _isBargeIn = false;
+    _partialAsrText = '';
+    notifyListeners();
+    _startVadListening();
+  }
+
+  Future<void> _handleResumeSpeaking() async {
+    if (_chatProvider == null) {
+      _resetToListening();
+      return;
+    }
+    final messages = _chatProvider!.messages;
+    domain.ChatMessage? lastAssistant;
+    for (var i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role == domain.MessageRole.assistant) {
+        lastAssistant = messages[i];
+        break;
+      }
+    }
+    if (lastAssistant == null || lastAssistant.content.isEmpty) {
+      _ttsProvider?.speak('没有可播放的内容').catchError((_) {});
+      _resetToListening();
+      return;
+    }
+    final ttsText = TtsTextFilter.filterForTts(lastAssistant.content);
+    if (ttsText.isEmpty) {
+      _resetToListening();
+      return;
+    }
+    _mode = ConversationMode.speaking;
+    _statusText = '对话模式：AI 回复中...';
+    notifyListeners();
+    await _vadAsrService.updateVadThresholdAsync(_vadThresholdDuringTts);
+    _ttsProvider!.speak(ttsText).catchError((e) {
+      debugPrint('TTS resume 失败: $e');
+      onTtsPlaybackComplete();
+    });
+    _startVadListening();
+  }
+
+  Future<void> _handleSwitchProject(String? projectName) async {
+    final projectProvider = getIt<ProjectProvider>();
+    final projects = projectProvider.projects;
+
+    if (projects.isEmpty) {
+      _ttsProvider?.speak('没有可用的主题').catchError((_) {});
+      _resetToListening();
+      return;
+    }
+
+    if (projectName == null || projectName.isEmpty) {
+      final names = projects.map((p) => p.name).join('、');
+      _ttsProvider?.speak('你想切换到哪个主题？当前有：$names').catchError((_) {});
+      _pendingSwitchProjectText = '';
+      _resetToListening();
+      return;
+    }
+
+    await _matchProjectByLlm(projects, projectName, projectProvider);
+    _pendingSwitchProjectText = null;
+    _resetToListening();
+  }
+
+  Future<void> _resolveProjectSwitch(String text) async {
+    _pendingSwitchProjectText = null;
+    final projectProvider = getIt<ProjectProvider>();
+    final projects = projectProvider.projects;
+    await _matchProjectByLlm(projects, text, projectProvider);
+    _pendingSwitchProjectText = null;
+    _resetToListening();
+  }
+
+  Future<void> _matchProjectByLlm(
+    List<Project> projects,
+    String query,
+    ProjectProvider projectProvider,
+  ) async {
+    final currentProject = projectProvider.currentProject;
+    final indexedNames = <String>[];
+    for (var i = 0; i < projects.length; i++) {
+      indexedNames.add('$i: "${projects[i].name}"');
+    }
+    final projectListText = indexedNames.join('\n');
+
+    try {
+      final chatRepo = getIt<ChatRepository>();
+      final response = await chatRepo.callLlmSync(
+        messages: [
+          oai.ChatMessage.system(
+            '你是一个主题匹配助手。用户想切换到某个主题，请返回最匹配的编号。只返回数字，不要其他内容。',
+          ),
+          oai.ChatMessage.user(
+            '用户说："$query"\n\n'
+            '可用主题：\n$projectListText\n\n'
+            '当前主题是："${currentProject.name}"。\n'
+            '请返回最匹配的主题编号（仅数字），都不匹配返回 -1。',
+          ),
+        ],
+        model: AppConfig.defaultModel,
+        temperature: 0.0,
+      );
+
+      final match = RegExp(r'-?\d+').firstMatch(response.trim());
+      if (match == null) {
+        _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
+        return;
+      }
+
+      final index = int.tryParse(match.group(0)!);
+      if (index == null || index < 0 || index >= projects.length) {
+        _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
+        return;
+      }
+
+      final target = projects[index];
+      projectProvider.setCurrentProject(target);
+      _ttsProvider?.speak('已切换到${target.name}').catchError((_) {});
+    } catch (e) {
+      debugPrint('[Orchestrator] LLM项目匹配失败: $e');
+      _fuzzyMatchProject(projects, query, projectProvider);
+    }
+  }
+
+  void _fuzzyMatchProject(
+    List<Project> projects,
+    String query,
+    ProjectProvider projectProvider,
+  ) {
+    var bestIndex = -1;
+    var bestScore = 999;
+
+    for (var i = 0; i < projects.length; i++) {
+      final name = projects[i].name;
+      if (name.contains(query) || query.contains(name)) {
+        bestIndex = i;
+        break;
+      }
+      final dist = VoiceCommandParser.levenshteinDistance(name, query);
+
+      if (dist < bestScore) {
+        bestScore = dist;
+        bestIndex = i;
+      }
+    }
+
+    if (bestIndex >= 0 && bestScore <= 3) {
+      projectProvider.setCurrentProject(projects[bestIndex]);
+      _ttsProvider?.speak('已切换到${projects[bestIndex].name}').catchError((_) {});
+    } else {
+      _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
+    }
   }
 
   Future<void> _saveAssistantMessage(String text) async {

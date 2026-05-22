@@ -12,6 +12,7 @@ class TtsProvider extends ChangeNotifier {
 
   TtsState get state => _state;
   bool get isSpeaking => _state == TtsState.speaking;
+  double get speed => _speed;
 
   TtsProvider() {
     _tts.onStart = () {
@@ -28,6 +29,14 @@ class TtsProvider extends ChangeNotifier {
       _state = TtsState.idle;
       notifyListeners();
     };
+  }
+
+  Future<double> adjustSpeed(double delta) async {
+    final newSpeed = (_speed + delta).clamp(0.5, 2.0);
+    if ((newSpeed - _speed).abs() < 0.01) return _speed;
+    _speed = newSpeed;
+    await _tts.setSpeed(_speed);
+    return _speed;
   }
 
   Future<void> setSpeed(double speed) async {
