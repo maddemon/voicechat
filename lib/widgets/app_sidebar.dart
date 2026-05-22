@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../app_scaffold.dart';
+import '../database/database.dart';
 import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
@@ -19,9 +20,10 @@ class AppSidebar extends StatefulWidget {
 
 class _AppSidebarState extends State<AppSidebar> {
   List<Chat> _allChats = [];
-  List<String> _allDocuments = [];
+  List<DocumentMetaRow> _allDocumentMetas = [];
 
-  int get _selectedSegment => dualSidebarKey.currentState?.selectedSidebarSegment ?? 0;
+  int get _selectedSegment =>
+      dualSidebarKey.currentState?.selectedSidebarSegment ?? 0;
 
   void _setSelectedSegment(int value) {
     if (dualSidebarKey.currentState != null) {
@@ -63,9 +65,9 @@ class _AppSidebarState extends State<AppSidebar> {
 
   Future<void> _loadDocuments(String projectId) async {
     final documentService = GetIt.instance<DocumentService>();
-    final docs = await documentService.listDocuments(projectId);
+    final metas = await documentService.listDocumentMetas(projectId);
     if (mounted) {
-      setState(() => _allDocuments = docs);
+      setState(() => _allDocumentMetas = metas);
     }
   }
 
@@ -99,12 +101,6 @@ class _AppSidebarState extends State<AppSidebar> {
       sorted[key] = grouped[key]!;
     }
     return sorted;
-  }
-
-  String _displayDocName(String filename) {
-    return filename.endsWith('.md')
-        ? filename.substring(0, filename.length - 3)
-        : filename;
   }
 
   void _switchToChat(Chat chat) async {
@@ -188,12 +184,11 @@ class _AppSidebarState extends State<AppSidebar> {
     }
   }
 
-  Future<void> _renameDocument(String oldFilename) async {
-    final displayName = _displayDocName(oldFilename);
+  Future<void> _renameDocument(String docId, String currentDisplayName) async {
     final newName = await showDialog<String>(
       context: context,
       builder: (ctx) {
-        final controller = TextEditingController(text: displayName);
+        final controller = TextEditingController(text: currentDisplayName);
         return AlertDialog(
           title: const Text('修改文档名称'),
           content: TextField(
@@ -202,7 +197,6 @@ class _AppSidebarState extends State<AppSidebar> {
             decoration: const InputDecoration(
               labelText: '名称',
               border: OutlineInputBorder(),
-              hintText: '不需要 .md 后缀',
             ),
           ),
           actions: [
@@ -222,13 +216,15 @@ class _AppSidebarState extends State<AppSidebar> {
         );
       },
     );
-    if (newName != null && newName.isNotEmpty && newName != displayName) {
+    if (newName != null &&
+        newName.isNotEmpty &&
+        newName != currentDisplayName) {
       try {
         final projectProvider = context.read<ProjectProvider>();
         final documentService = GetIt.instance<DocumentService>();
         await documentService.renameDocument(
           projectProvider.currentProject.id,
-          oldFilename,
+          docId,
           newName,
         );
         if (mounted) {
@@ -244,12 +240,12 @@ class _AppSidebarState extends State<AppSidebar> {
     }
   }
 
-  Future<void> _deleteDocument(String filename) async {
+  Future<void> _deleteDocument(String docId, String displayName) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('删除文档'),
-        content: Text('确定要删除"${_displayDocName(filename)}"吗？此操作不可恢复。'),
+        content: Text('确定要删除"$displayName"吗？此操作不可恢复。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -271,7 +267,7 @@ class _AppSidebarState extends State<AppSidebar> {
         final documentService = GetIt.instance<DocumentService>();
         await documentService.deleteDocument(
           projectProvider.currentProject.id,
-          filename,
+          docId,
         );
         if (mounted) {
           _loadDocuments(projectProvider.currentProject.id);
@@ -317,7 +313,8 @@ class _AppSidebarState extends State<AppSidebar> {
     );
   }
 
-  void _showDocumentMenu(String filename) {
+  void _showDocumentMenu(DocumentMetaRow meta) {
+    final displayName = meta.displayName ?? meta.id;
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -329,7 +326,7 @@ class _AppSidebarState extends State<AppSidebar> {
               title: const Text('修改名称'),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _renameDocument(filename);
+                _renameDocument(meta.id, displayName);
               },
             ),
             ListTile(
@@ -337,7 +334,7 @@ class _AppSidebarState extends State<AppSidebar> {
               title: const Text('历史版本'),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _showDocumentHistory(filename);
+                _showDocumentHistory(meta.id, displayName);
               },
             ),
             ListTile(
@@ -347,7 +344,7 @@ class _AppSidebarState extends State<AppSidebar> {
                   style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _deleteDocument(filename);
+                _deleteDocument(meta.id, displayName);
               },
             ),
           ],
@@ -356,12 +353,13 @@ class _AppSidebarState extends State<AppSidebar> {
     );
   }
 
-  void _showDocumentHistory(String filename) {
+  void _showDocumentHistory(String docId, String displayName) {
     showDialog(
       context: context,
       builder: (ctx) => _DocumentHistoryDialog(
         projectId: context.read<ProjectProvider>().currentProject.id,
-        filename: filename,
+        docId: docId,
+        displayName: displayName,
       ),
     );
   }
@@ -566,7 +564,7 @@ class _AppSidebarState extends State<AppSidebar> {
   }
 
   Widget _buildDocumentList(ColorScheme colorScheme) {
-    if (_allDocuments.isEmpty) {
+    if (_allDocumentMetas.isEmpty) {
       return Center(
         child: Text(
           '暂无文档',
@@ -580,17 +578,18 @@ class _AppSidebarState extends State<AppSidebar> {
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      children: _allDocuments.map((doc) {
-        return _buildDocumentItem(doc, colorScheme);
+      children: _allDocumentMetas.map((meta) {
+        return _buildDocumentItem(meta, colorScheme);
       }).toList(),
     );
   }
 
-  Widget _buildDocumentItem(String filename, ColorScheme colorScheme) {
+  Widget _buildDocumentItem(DocumentMetaRow meta, ColorScheme colorScheme) {
+    final displayName = meta.displayName ?? meta.id;
     return ListTile(
       leading: const Icon(Icons.description, size: 18),
       title: Text(
-        _displayDocName(filename),
+        displayName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -598,21 +597,23 @@ class _AppSidebarState extends State<AppSidebar> {
         dualSidebarKey.currentState?.closeAll();
         final projectProvider = context.read<ProjectProvider>();
         context.go(
-          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&filename=${Uri.encodeComponent(filename)}',
+          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(meta.id)}',
         );
       },
-      onLongPress: () => _showDocumentMenu(filename),
+      onLongPress: () => _showDocumentMenu(meta),
     );
   }
 }
 
 class _DocumentHistoryDialog extends StatelessWidget {
   final String projectId;
-  final String filename;
+  final String docId;
+  final String displayName;
 
   const _DocumentHistoryDialog({
     required this.projectId,
-    required this.filename,
+    required this.docId,
+    required this.displayName,
   });
 
   @override
@@ -621,7 +622,7 @@ class _DocumentHistoryDialog extends StatelessWidget {
 
     return Dialog(
       child: FutureBuilder<List<String>>(
-        future: documentService.listSnapshots(projectId, filename),
+        future: documentService.listSnapshots(projectId, docId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const SizedBox(
@@ -638,7 +639,7 @@ class _DocumentHistoryDialog extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    '$filename - 历史版本',
+                    '$displayName - 历史版本',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),

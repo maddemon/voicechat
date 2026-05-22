@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import '../data/repositories/project_repository.dart';
 import '../domain/models/message.dart';
@@ -143,13 +142,19 @@ class ToolExecutor implements ToolExecutorBase {
   }
 
   Future<String> _readDocument(Project project, String filename) async {
-    final match = project.documents.where(
-      (path) => path.endsWith(filename) || path.contains('/$filename'),
+    final metas = await _documentService.listDocumentMetas(project.id);
+    final match = metas.where(
+      (m) =>
+          (m.displayName != null && m.displayName == filename) ||
+          m.filename == filename ||
+          m.id == filename,
     );
     if (match.isEmpty) return '未找到文档: $filename';
-    final file = File(match.first);
-    if (!await file.exists()) return '文档文件不存在: $filename';
-    return await file.readAsString();
+    try {
+      return await _documentService.readDocument(project.id, match.first.id);
+    } catch (e) {
+      return '读取文档失败: $e';
+    }
   }
 
   Future<String> _createDocument(
@@ -158,9 +163,9 @@ class ToolExecutor implements ToolExecutorBase {
   ) async {
     final filename = args['filename'] as String;
     final content = args['content'] as String;
-    final docPath =
+    final docId =
         await _documentService.createDocument(project.id, filename, content);
-    await _projectRepository.addDocument(project.id, docPath);
+    await _projectRepository.addDocument(project.id, docId);
     return '文档 $filename 已创建';
   }
 
@@ -171,11 +176,31 @@ class ToolExecutor implements ToolExecutorBase {
   ) async {
     final filename = args['filename'] as String;
     final content = args['content'] as String;
+
+    final metas = await _documentService.listDocumentMetas(project.id);
+    final match = metas.where(
+      (m) =>
+          (m.displayName != null && m.displayName == filename) ||
+          m.filename == filename ||
+          m.id == filename,
+    );
+    if (match.isEmpty) {
+      return ToolExecutionResult(
+        toolCallId: toolCall.id,
+        toolName: toolCall.name,
+        result: '未找到文档: $filename',
+        success: false,
+      );
+    }
+
+    final docId = match.first.id;
+    final displayName = match.first.displayName ?? docId;
     final diffResult =
-        await _documentService.updateDocument(project.id, filename, content);
+        await _documentService.updateDocument(project.id, docId, content);
 
     final documentChange = DocumentChange(
-      filename: filename,
+      documentId: docId,
+      displayName: displayName,
       added: diffResult.added,
       removed: diffResult.removed,
       diffSummary: diffResult.summary,
@@ -191,9 +216,9 @@ class ToolExecutor implements ToolExecutorBase {
   }
 
   Future<String> _listDocuments(Project project) async {
-    final docs = await _documentService.listDocuments(project.id);
-    if (docs.isEmpty) return '当前项目没有文档';
-    return '当前项目文档列表：\n${docs.map((d) => '- $d').join('\n')}';
+    final metas = await _documentService.listDocumentMetas(project.id);
+    if (metas.isEmpty) return '当前项目没有文档';
+    return '当前项目文档列表：\n${metas.map((m) => '- ${m.displayName ?? m.id}').join('\n')}';
   }
 
   Future<String> _summarizeToDocument(
@@ -202,9 +227,9 @@ class ToolExecutor implements ToolExecutorBase {
   ) async {
     final filename = args['filename'] as String;
     final content = args['content'] as String;
-    final docPath =
+    final docId =
         await _documentService.createDocument(project.id, filename, content);
-    await _projectRepository.addDocument(project.id, docPath);
+    await _projectRepository.addDocument(project.id, docId);
     return '已整理为文档：$filename';
   }
 }

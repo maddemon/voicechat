@@ -117,7 +117,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       ) as _i6.Future<List<_i3.Chat>>);
 
   @override
-  List<_i7.ChatMessage> buildContext({
+  _i6.Future<List<_i7.ChatMessage>> buildContext({
     required _i8.Project? project,
     required List<_i2.ChatMessage>? history,
     required String? currentUserMessage,
@@ -138,8 +138,9 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #focusDocument: focusDocument,
           },
         ),
-        returnValue: <_i7.ChatMessage>[],
-      ) as List<_i7.ChatMessage>);
+        returnValue:
+            _i6.Future<List<_i7.ChatMessage>>.value(<_i7.ChatMessage>[]),
+      ) as _i6.Future<List<_i7.ChatMessage>>);
 
   @override
   _i6.Stream<String> chatStream({

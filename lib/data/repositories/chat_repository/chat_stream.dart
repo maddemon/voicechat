@@ -1,11 +1,13 @@
 import 'dart:developer' as dev;
 
+import 'package:get_it/get_it.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:voicechat_app/config/app_config.dart';
 
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
 import '../../../domain/models/settings.dart';
+import '../../../services/document_service.dart';
 import '../../../services/llm_client.dart';
 import '../../../services/search_service.dart';
 import '../../../services/tool_definitions.dart';
@@ -66,21 +68,31 @@ class ChatStreamMixin {
     );
   }
 
-  List<oai.ChatMessage> buildContext({
+  Future<List<oai.ChatMessage>> buildContext({
     required Project project,
     required List<ChatMessage> history,
     required String currentUserMessage,
     String? chatSummary,
     String? projectSummary,
     String? focusDocument,
-  }) {
+  }) async {
+    List<String> docDisplayNames = [];
+    if (project.documents.isNotEmpty) {
+      try {
+        final documentService = GetIt.instance<DocumentService>();
+        final metas = await documentService.listDocumentMetas(project.id);
+        docDisplayNames = metas.map((m) => m.displayName ?? m.id).toList();
+      } catch (_) {
+        docDisplayNames = project.documents;
+      }
+    }
     return buildApiContextMessages(
       systemPrompt: project.systemPrompt,
       history: history,
       currentUserMessage: currentUserMessage,
       chatSummary: chatSummary,
       projectSummary: projectSummary,
-      documents: project.documents,
+      documents: docDisplayNames,
       searchEnabled: _searchService.hasApiKey,
       focusDocument: focusDocument,
     );
@@ -98,7 +110,7 @@ class ChatStreamMixin {
     if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
     }
-    final context = buildContext(
+    final context = await buildContext(
       project: project,
       history: history,
       currentUserMessage: userMessage,
@@ -144,7 +156,7 @@ class ChatStreamMixin {
 
     final model =
         defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
-    var currentMessages = buildContext(
+    var currentMessages = await buildContext(
       project: project,
       history: history,
       currentUserMessage: userMessage,

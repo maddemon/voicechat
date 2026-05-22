@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 import '../domain/models/project.dart';
 import '../data/repositories/project_repository.dart';
-import '../utils/document_path_resolver.dart';
+import '../services/document_service.dart';
 
 class ProjectProvider extends ChangeNotifier {
   final ProjectRepository _repository;
-  final DocumentPathResolver _pathResolver = DocumentPathResolver();
 
   static const String _defaultProjectName = '默认';
 
@@ -16,8 +16,6 @@ class ProjectProvider extends ChangeNotifier {
     systemPrompt: '',
   );
   bool _isLoading = false;
-
-  DocumentPathResolver get pathResolver => _pathResolver;
 
   ProjectProvider({required ProjectRepository repository})
       : _repository = repository;
@@ -134,13 +132,14 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> addDocument(String projectId, String sourcePath) async {
-    final relativePath =
-        await _pathResolver.copyFileToProject(projectId, sourcePath);
-    await _repository.addDocument(projectId, relativePath);
+    final documentService = GetIt.instance<DocumentService>();
+    final docId =
+        await documentService.copyFileToProject(projectId, sourcePath);
+    await _repository.addDocument(projectId, docId);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
-      final updatedDocs = [...project.documents, relativePath];
+      final updatedDocs = [...project.documents, docId];
       _projects[index] = project.copyWith(documents: updatedDocs);
       if (_currentProject.id == projectId) {
         _currentProject = _projects[index];
@@ -149,14 +148,14 @@ class ProjectProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> removeDocument(String projectId, String relativePath) async {
-    await _pathResolver.deleteDocumentFile(relativePath);
-    await _repository.removeDocument(projectId, relativePath);
+  Future<void> removeDocument(String projectId, String docId) async {
+    final documentService = GetIt.instance<DocumentService>();
+    await documentService.deleteDocument(projectId, docId);
+    await _repository.removeDocument(projectId, docId);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
       final project = _projects[index];
-      final updatedDocs =
-          project.documents.where((d) => d != relativePath).toList();
+      final updatedDocs = project.documents.where((d) => d != docId).toList();
       _projects[index] = project.copyWith(documents: updatedDocs);
       if (_currentProject.id == projectId) {
         _currentProject = _projects[index];

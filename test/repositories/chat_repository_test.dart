@@ -4,8 +4,10 @@ import 'package:mockito/mockito.dart';
 import 'package:voicechat_app/data/repositories/chat_repository.dart';
 import 'package:voicechat_app/data/repositories/project_repository.dart';
 import 'package:voicechat_app/database/daos/chat_dao.dart';
+import 'package:voicechat_app/database/daos/document_meta_dao.dart';
 import 'package:voicechat_app/database/daos/message_dao.dart';
 import 'package:voicechat_app/database/daos/project_dao.dart';
+import 'package:voicechat_app/database/database.dart';
 import 'package:voicechat_app/services/asr_service.dart';
 import 'package:voicechat_app/services/diff_service.dart';
 import 'package:voicechat_app/services/document_service.dart';
@@ -42,6 +44,7 @@ void main() {
           searchService: SearchService(),
           documentService: DocumentService(
             pathResolver: DocumentPathResolver(),
+            metaDao: DocumentMetaDao(AppDatabase()),
             diffService: DiffService(),
           ),
           projectRepository: ProjectRepository(dao: mockProjectDao),

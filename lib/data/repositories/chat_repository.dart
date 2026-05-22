@@ -81,7 +81,7 @@ class ChatRepository {
     return _crudMixin.getRecentChats(limit);
   }
 
-  List<oai.ChatMessage> buildContext({
+  Future<List<oai.ChatMessage>> buildContext({
     required Project project,
     required List<ChatMessage> history,
     required String currentUserMessage,

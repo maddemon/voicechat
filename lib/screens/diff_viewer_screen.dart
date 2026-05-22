@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 
 class DiffViewerScreen extends StatelessWidget {
   final String projectId;
-  final String filename;
+  final String documentId;
+  final String displayName;
   final String summary;
   final int added;
   final int removed;
@@ -11,7 +12,8 @@ class DiffViewerScreen extends StatelessWidget {
   const DiffViewerScreen({
     super.key,
     required this.projectId,
-    required this.filename,
+    required this.documentId,
+    required this.displayName,
     required this.summary,
     required this.added,
     required this.removed,
@@ -19,10 +21,6 @@ class DiffViewerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = filename.endsWith('.md')
-        ? filename.substring(0, filename.length - 3)
-        : filename;
-
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(

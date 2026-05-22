@@ -7,12 +7,12 @@ import '../services/document_service.dart';
 
 class DocumentViewerScreen extends StatefulWidget {
   final String projectId;
-  final String filename;
+  final String documentId;
 
   const DocumentViewerScreen({
     super.key,
     required this.projectId,
-    required this.filename,
+    required this.documentId,
   });
 
   @override
@@ -26,7 +26,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   bool _isPreviewMode = true;
   bool _isLoading = true;
   String? _error;
-  String? _loadedFilename;
+  String? _displayName;
 
   @override
   void initState() {
@@ -43,12 +43,14 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
 
   Future<void> _loadContent() async {
     try {
-      final content = await _documentService.readDocument(
-        widget.projectId,
-        widget.filename,
-      );
+      final contentFuture =
+          _documentService.readDocument(widget.projectId, widget.documentId);
+      final displayNameFuture =
+          _documentService.getDisplayName(widget.documentId);
+      final results = await Future.wait([contentFuture, displayNameFuture]);
       if (!mounted) return;
-      _loadedFilename = widget.filename;
+      final content = results[0];
+      _displayName = results[1];
       final controller = TextEditingController(text: content);
       _controller = controller;
       controller.addListener(() {
@@ -74,9 +76,8 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     super.dispose();
   }
 
-  String get _displayName {
-    final name = _loadedFilename ?? widget.filename;
-    return name.endsWith('.md') ? name.substring(0, name.length - 3) : name;
+  String get _displayTitle {
+    return _displayName ?? widget.documentId;
   }
 
   @override
@@ -87,7 +88,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/chat'),
         ),
-        title: Text(_displayName),
+        title: Text(_displayTitle),
         actions: [
           if (!_isLoading)
             IconButton(
@@ -158,7 +159,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     try {
       await _documentService.updateDocument(
         widget.projectId,
-        widget.filename,
+        widget.documentId,
         ctrl.text,
       );
       if (!mounted) return;

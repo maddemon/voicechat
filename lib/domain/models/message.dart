@@ -4,30 +4,36 @@ import 'package:uuid/uuid.dart';
 enum MessageRole { user, assistant }
 
 class DocumentChange {
-  final String filename;
+  final String documentId;
+  final String displayName;
   final int added;
   final int removed;
   final String diffSummary;
 
   const DocumentChange({
-    required this.filename,
+    required this.documentId,
+    required this.displayName,
     required this.added,
     required this.removed,
     required this.diffSummary,
   });
 
   @override
-  String toString() => '📄 $filename [+$added -$removed]';
+  String toString() => '📄 $displayName [+$added -$removed]';
 
   Map<String, dynamic> toJson() => {
-        'filename': filename,
+        'documentId': documentId,
+        'displayName': displayName,
         'added': added,
         'removed': removed,
         'diffSummary': diffSummary,
       };
 
   factory DocumentChange.fromJson(Map<String, dynamic> json) => DocumentChange(
-        filename: json['filename'] as String,
+        documentId:
+            json['documentId'] as String? ?? json['filename'] as String? ?? '',
+        displayName:
+            json['displayName'] as String? ?? json['filename'] as String? ?? '',
         added: json['added'] as int,
         removed: json['removed'] as int,
         diffSummary: json['diffSummary'] as String,
@@ -114,10 +120,7 @@ List<Map<String, String>> buildContextMessages({
     });
   }
   if (documents != null && documents.isNotEmpty) {
-    final docNames = documents.map((path) {
-      final parts = path.replaceAll('\\', '/').split('/');
-      return parts.last;
-    }).join(', ');
+    final docNames = documents.join(', ');
     messages.add({
       'role': 'system',
       'content': '你有以下参考文档可供查阅：$docNames。'
@@ -168,10 +171,7 @@ List<oai.ChatMessage> buildApiContextMessages({
     ));
   }
   if (documents != null && documents.isNotEmpty) {
-    final docNames = documents.map((path) {
-      final parts = path.replaceAll('\\', '/').split('/');
-      return parts.last;
-    }).join(', ');
+    final docNames = documents.join(', ');
     messages.add(oai.ChatMessage.system(
       '你有以下参考文档可供查阅：$docNames。'
       '需要详细内容时，请使用 read_document 工具读取文档全文。',

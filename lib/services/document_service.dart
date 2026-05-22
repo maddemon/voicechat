@@ -1,17 +1,23 @@
 import 'dart:io';
 
+import 'package:uuid/uuid.dart';
+
+import '../database/database.dart';
+import '../database/daos/document_meta_dao.dart';
 import '../utils/document_path_resolver.dart';
 import 'diff_service.dart';
 
 typedef DocumentChangedCallback = void Function();
 
 class DocumentSearchResult {
-  final String filename;
+  final String documentId;
+  final String displayName;
   final String matchedLine;
   final int matchPosition;
 
   const DocumentSearchResult({
-    required this.filename,
+    required this.documentId,
+    required this.displayName,
     required this.matchedLine,
     required this.matchPosition,
   });
@@ -20,43 +26,56 @@ class DocumentSearchResult {
 class DocumentService {
   final DocumentPathResolver _pathResolver;
   final DiffService _diffService;
+  final DocumentMetaDao _metaDao;
   DocumentChangedCallback? onDocumentChanged;
 
   DocumentService({
     required DocumentPathResolver pathResolver,
+    required DocumentMetaDao metaDao,
     DiffService? diffService,
   })  : _pathResolver = pathResolver,
+        _metaDao = metaDao,
         _diffService = diffService ?? DiffService();
 
   Future<String> createDocument(
     String projectId,
-    String filename,
+    String displayName,
     String content,
   ) async {
+    final docId = const Uuid().v4();
+    final physicalFilename = '$docId.md';
     final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final sanitized = _sanitizeFilename(filename);
-    final file = File('${docDir.path}/$sanitized');
+    final file = File('${docDir.path}/$physicalFilename');
     if (await file.exists()) {
-      throw Exception('文档已存在: $sanitized');
+      throw Exception('文档ID冲突: $docId');
     }
     await file.writeAsString(content);
+    await _metaDao.createWithId(
+      id: docId,
+      projectId: projectId,
+      filename: physicalFilename,
+      displayName: displayName,
+    );
     onDocumentChanged?.call();
-    return 'projects/$projectId/documents/$sanitized';
+    return docId;
   }
 
   Future<DiffResult> updateDocument(
     String projectId,
-    String filename,
+    String docId,
     String content,
   ) async {
+    final meta = await _metaDao.getById(docId);
+    if (meta == null) {
+      throw Exception('文档不存在: $docId');
+    }
     final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final sanitized = _sanitizeFilename(filename);
-    final file = File('${docDir.path}/$sanitized');
+    final file = File('${docDir.path}/${meta.filename}');
 
     String oldContent = '';
     if (await file.exists()) {
       oldContent = await file.readAsString();
-      await _saveSnapshot(projectId, sanitized, oldContent);
+      await _saveSnapshot(projectId, meta.filename, oldContent);
     }
 
     final diffResult = _diffService.computeDiff(oldContent, content);
@@ -65,56 +84,47 @@ class DocumentService {
     return diffResult;
   }
 
-  Future<String> readDocument(String projectId, String filename) async {
+  Future<String> readDocument(String projectId, String docId) async {
+    final meta = await _metaDao.getById(docId);
+    if (meta == null) {
+      throw Exception('文档不存在: $docId');
+    }
     final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final sanitized = _sanitizeFilename(filename);
-    final file = File('${docDir.path}/$sanitized');
+    final file = File('${docDir.path}/${meta.filename}');
     if (!await file.exists()) {
-      throw Exception('文档不存在: $sanitized');
+      throw Exception('文档文件不存在: ${meta.filename}');
     }
     return await file.readAsString();
   }
 
-  Future<List<String>> listDocuments(String projectId) async {
-    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final files = <String>[];
-    await for (final entity in docDir.list()) {
-      if (entity is File && entity.path.endsWith('.md')) {
-        files.add(entity.uri.pathSegments.last);
-      }
-    }
-    return files..sort();
+  Future<String> getDisplayName(String docId) async {
+    final meta = await _metaDao.getById(docId);
+    return meta?.displayName ?? docId;
   }
 
-  Future<void> deleteDocument(String projectId, String filename) async {
-    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final sanitized = _sanitizeFilename(filename);
-    final file = File('${docDir.path}/$sanitized');
-    if (await file.exists()) {
-      await file.delete();
+  Future<List<DocumentMetaRow>> listDocumentMetas(String projectId) async {
+    return await _metaDao.getByProjectId(projectId);
+  }
+
+  Future<void> deleteDocument(String projectId, String docId) async {
+    final meta = await _metaDao.getById(docId);
+    if (meta != null) {
+      final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
+      final file = File('${docDir.path}/${meta.filename}');
+      if (await file.exists()) {
+        await file.delete();
+      }
+      await _metaDao.delete(docId);
     }
     onDocumentChanged?.call();
   }
 
   Future<void> renameDocument(
     String projectId,
-    String oldFilename,
-    String newFilename,
+    String docId,
+    String newDisplayName,
   ) async {
-    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
-    final old = File('${docDir.path}/${_sanitizeFilename(oldFilename)}');
-    final newName = _sanitizeFilename(newFilename);
-    final newFile = File('${docDir.path}/$newName');
-    if (!await old.exists()) {
-      throw Exception('文档不存在: $oldFilename');
-    }
-    if (await newFile.exists()) {
-      throw Exception('文档已存在: $newFilename');
-    }
-    final content = await old.readAsString();
-    await _saveSnapshot(projectId, newName, content);
-    await newFile.writeAsString(content);
-    await old.delete();
+    await _metaDao.updateDisplayName(docId, newDisplayName);
     onDocumentChanged?.call();
   }
 
@@ -125,9 +135,18 @@ class DocumentService {
     final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
     if (!await docDir.exists()) return [];
 
+    final metas = await _metaDao.getByProjectId(projectId);
+    final metaById = <String, DocumentMetaRow>{};
+    for (final m in metas) {
+      metaById[m.filename] = m;
+    }
+
     final results = <DocumentSearchResult>[];
     await for (final entity in docDir.list()) {
       if (entity is File && entity.path.endsWith('.md')) {
+        final physicalName = entity.uri.pathSegments.last;
+        final meta = metaById[physicalName];
+        if (meta == null) continue;
         try {
           final content = await entity.readAsString();
           final matchIndex = content.indexOf(keyword);
@@ -141,7 +160,8 @@ class DocumentService {
                 )
                 .trim();
             results.add(DocumentSearchResult(
-              filename: entity.uri.pathSegments.last,
+              documentId: meta.id,
+              displayName: meta.displayName ?? meta.id,
               matchedLine: line,
               matchPosition: matchIndex,
             ));
@@ -154,29 +174,35 @@ class DocumentService {
 
   Future<String> getSnapshot(
     String projectId,
-    String filename,
+    String docId,
     String timestamp,
   ) async {
+    final meta = await _metaDao.getById(docId);
+    if (meta == null) {
+      throw Exception('文档不存在: $docId');
+    }
     final versionsDir = await _getVersionsDir(projectId);
-    final snapshotFile = File(
-        '${versionsDir.path}/${_sanitizeFilename(filename)}_$timestamp.md');
+    final snapshotFile =
+        File('${versionsDir.path}/${meta.filename}_$timestamp.md');
     if (!await snapshotFile.exists()) {
       throw Exception('快照不存在: $timestamp');
     }
     return await snapshotFile.readAsString();
   }
 
-  Future<List<String>> listSnapshots(String projectId, String filename) async {
+  Future<List<String>> listSnapshots(String projectId, String docId) async {
+    final meta = await _metaDao.getById(docId);
+    if (meta == null) return [];
     final versionsDir = await _getVersionsDir(projectId);
     if (!await versionsDir.exists()) return [];
-    final sanitized = _sanitizeFilename(filename);
+    final physicalName = meta.filename;
     final snapshots = <String>[];
     await for (final entity in versionsDir.list()) {
       if (entity is File) {
         final name = entity.uri.pathSegments.last;
-        if (name.startsWith('${sanitized}_') && name.endsWith('.md')) {
+        if (name.startsWith('${physicalName}_') && name.endsWith('.md')) {
           final ts = name.substring(
-            sanitized.length + 1,
+            physicalName.length + 1,
             name.length - 3,
           );
           snapshots.add(ts);
@@ -186,14 +212,42 @@ class DocumentService {
     return snapshots..sort();
   }
 
+  Future<String> copyFileToProject(
+    String projectId,
+    String sourcePath,
+  ) async {
+    final docId = const Uuid().v4();
+    final physicalFilename = '$docId.md';
+    final docDir = await _pathResolver.getProjectDocumentsDir(projectId);
+    final sourceFile = File(sourcePath);
+    final originalName = sourceFile.uri.pathSegments.last;
+    final displayName = originalName.endsWith('.md')
+        ? originalName.substring(0, originalName.length - 3)
+        : originalName;
+
+    final destFile = File('${docDir.path}/$physicalFilename');
+    await sourceFile.copy(destFile.path);
+
+    await _metaDao.createWithId(
+      id: docId,
+      projectId: projectId,
+      filename: physicalFilename,
+      displayName: displayName,
+    );
+
+    onDocumentChanged?.call();
+    return docId;
+  }
+
   Future<void> _saveSnapshot(
     String projectId,
-    String filename,
+    String physicalFilename,
     String content,
   ) async {
     final versionsDir = await _getVersionsDir(projectId);
     final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-    final snapshotFile = File('${versionsDir.path}/${filename}_$timestamp.md');
+    final snapshotFile =
+        File('${versionsDir.path}/${physicalFilename}_$timestamp.md');
     await snapshotFile.writeAsString(content);
   }
 
@@ -204,17 +258,5 @@ class DocumentService {
       await versionsDir.create(recursive: true);
     }
     return versionsDir;
-  }
-
-  String _sanitizeFilename(String name) {
-    var sanitized = name.replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
-    sanitized = sanitized.trim();
-    if (sanitized.isEmpty) {
-      sanitized = 'untitled';
-    }
-    if (!sanitized.endsWith('.md')) {
-      sanitized = '$sanitized.md';
-    }
-    return sanitized;
   }
 }

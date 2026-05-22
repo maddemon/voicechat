@@ -1599,6 +1599,12 @@ class $DocumentMetasTable extends DocumentMetas
   late final GeneratedColumn<String> filename = GeneratedColumn<String>(
       'filename', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _displayNameMeta =
+      const VerificationMeta('displayName');
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+      'display_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _summaryMeta =
       const VerificationMeta('summary');
   @override
@@ -1619,7 +1625,7 @@ class $DocumentMetasTable extends DocumentMetas
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, projectId, filename, summary, lastModified, createdAt];
+      [id, projectId, filename, displayName, summary, lastModified, createdAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1646,6 +1652,12 @@ class $DocumentMetasTable extends DocumentMetas
           filename.isAcceptableOrUnknown(data['filename']!, _filenameMeta));
     } else if (isInserting) {
       context.missing(_filenameMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+          _displayNameMeta,
+          displayName.isAcceptableOrUnknown(
+              data['display_name']!, _displayNameMeta));
     }
     if (data.containsKey('summary')) {
       context.handle(_summaryMeta,
@@ -1680,6 +1692,8 @@ class $DocumentMetasTable extends DocumentMetas
           .read(DriftSqlType.string, data['${effectivePrefix}project_id'])!,
       filename: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}filename'])!,
+      displayName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}display_name']),
       summary: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}summary']),
       lastModified: attachedDatabase.typeMapping.read(
@@ -1699,6 +1713,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
   final String id;
   final String projectId;
   final String filename;
+  final String? displayName;
   final String? summary;
   final DateTime lastModified;
   final DateTime createdAt;
@@ -1706,6 +1721,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
       {required this.id,
       required this.projectId,
       required this.filename,
+      this.displayName,
       this.summary,
       required this.lastModified,
       required this.createdAt});
@@ -1715,6 +1731,9 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
     map['id'] = Variable<String>(id);
     map['project_id'] = Variable<String>(projectId);
     map['filename'] = Variable<String>(filename);
+    if (!nullToAbsent || displayName != null) {
+      map['display_name'] = Variable<String>(displayName);
+    }
     if (!nullToAbsent || summary != null) {
       map['summary'] = Variable<String>(summary);
     }
@@ -1728,6 +1747,9 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
       id: Value(id),
       projectId: Value(projectId),
       filename: Value(filename),
+      displayName: displayName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(displayName),
       summary: summary == null && nullToAbsent
           ? const Value.absent()
           : Value(summary),
@@ -1743,6 +1765,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
       id: serializer.fromJson<String>(json['id']),
       projectId: serializer.fromJson<String>(json['projectId']),
       filename: serializer.fromJson<String>(json['filename']),
+      displayName: serializer.fromJson<String?>(json['displayName']),
       summary: serializer.fromJson<String?>(json['summary']),
       lastModified: serializer.fromJson<DateTime>(json['lastModified']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -1755,6 +1778,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
       'id': serializer.toJson<String>(id),
       'projectId': serializer.toJson<String>(projectId),
       'filename': serializer.toJson<String>(filename),
+      'displayName': serializer.toJson<String?>(displayName),
       'summary': serializer.toJson<String?>(summary),
       'lastModified': serializer.toJson<DateTime>(lastModified),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -1765,6 +1789,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
           {String? id,
           String? projectId,
           String? filename,
+          Value<String?> displayName = const Value.absent(),
           Value<String?> summary = const Value.absent(),
           DateTime? lastModified,
           DateTime? createdAt}) =>
@@ -1772,6 +1797,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
         id: id ?? this.id,
         projectId: projectId ?? this.projectId,
         filename: filename ?? this.filename,
+        displayName: displayName.present ? displayName.value : this.displayName,
         summary: summary.present ? summary.value : this.summary,
         lastModified: lastModified ?? this.lastModified,
         createdAt: createdAt ?? this.createdAt,
@@ -1781,6 +1807,8 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
       id: data.id.present ? data.id.value : this.id,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       filename: data.filename.present ? data.filename.value : this.filename,
+      displayName:
+          data.displayName.present ? data.displayName.value : this.displayName,
       summary: data.summary.present ? data.summary.value : this.summary,
       lastModified: data.lastModified.present
           ? data.lastModified.value
@@ -1795,6 +1823,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('filename: $filename, ')
+          ..write('displayName: $displayName, ')
           ..write('summary: $summary, ')
           ..write('lastModified: $lastModified, ')
           ..write('createdAt: $createdAt')
@@ -1803,8 +1832,8 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, projectId, filename, summary, lastModified, createdAt);
+  int get hashCode => Object.hash(
+      id, projectId, filename, displayName, summary, lastModified, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1812,6 +1841,7 @@ class DocumentMetaRow extends DataClass implements Insertable<DocumentMetaRow> {
           other.id == this.id &&
           other.projectId == this.projectId &&
           other.filename == this.filename &&
+          other.displayName == this.displayName &&
           other.summary == this.summary &&
           other.lastModified == this.lastModified &&
           other.createdAt == this.createdAt);
@@ -1821,6 +1851,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
   final Value<String> id;
   final Value<String> projectId;
   final Value<String> filename;
+  final Value<String?> displayName;
   final Value<String?> summary;
   final Value<DateTime> lastModified;
   final Value<DateTime> createdAt;
@@ -1829,6 +1860,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
     this.id = const Value.absent(),
     this.projectId = const Value.absent(),
     this.filename = const Value.absent(),
+    this.displayName = const Value.absent(),
     this.summary = const Value.absent(),
     this.lastModified = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1838,6 +1870,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
     required String id,
     required String projectId,
     required String filename,
+    this.displayName = const Value.absent(),
     this.summary = const Value.absent(),
     required DateTime lastModified,
     required DateTime createdAt,
@@ -1851,6 +1884,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
     Expression<String>? id,
     Expression<String>? projectId,
     Expression<String>? filename,
+    Expression<String>? displayName,
     Expression<String>? summary,
     Expression<DateTime>? lastModified,
     Expression<DateTime>? createdAt,
@@ -1860,6 +1894,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
       if (id != null) 'id': id,
       if (projectId != null) 'project_id': projectId,
       if (filename != null) 'filename': filename,
+      if (displayName != null) 'display_name': displayName,
       if (summary != null) 'summary': summary,
       if (lastModified != null) 'last_modified': lastModified,
       if (createdAt != null) 'created_at': createdAt,
@@ -1871,6 +1906,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
       {Value<String>? id,
       Value<String>? projectId,
       Value<String>? filename,
+      Value<String?>? displayName,
       Value<String?>? summary,
       Value<DateTime>? lastModified,
       Value<DateTime>? createdAt,
@@ -1879,6 +1915,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
       id: id ?? this.id,
       projectId: projectId ?? this.projectId,
       filename: filename ?? this.filename,
+      displayName: displayName ?? this.displayName,
       summary: summary ?? this.summary,
       lastModified: lastModified ?? this.lastModified,
       createdAt: createdAt ?? this.createdAt,
@@ -1897,6 +1934,9 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
     }
     if (filename.present) {
       map['filename'] = Variable<String>(filename.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
     }
     if (summary.present) {
       map['summary'] = Variable<String>(summary.value);
@@ -1919,6 +1959,7 @@ class DocumentMetasCompanion extends UpdateCompanion<DocumentMetaRow> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('filename: $filename, ')
+          ..write('displayName: $displayName, ')
           ..write('summary: $summary, ')
           ..write('lastModified: $lastModified, ')
           ..write('createdAt: $createdAt, ')
@@ -2742,6 +2783,7 @@ typedef $$DocumentMetasTableCreateCompanionBuilder = DocumentMetasCompanion
   required String id,
   required String projectId,
   required String filename,
+  Value<String?> displayName,
   Value<String?> summary,
   required DateTime lastModified,
   required DateTime createdAt,
@@ -2752,6 +2794,7 @@ typedef $$DocumentMetasTableUpdateCompanionBuilder = DocumentMetasCompanion
   Value<String> id,
   Value<String> projectId,
   Value<String> filename,
+  Value<String?> displayName,
   Value<String?> summary,
   Value<DateTime> lastModified,
   Value<DateTime> createdAt,
@@ -2775,6 +2818,9 @@ class $$DocumentMetasTableFilterComposer
 
   ColumnFilters<String> get filename => $composableBuilder(
       column: $table.filename, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get summary => $composableBuilder(
       column: $table.summary, builder: (column) => ColumnFilters(column));
@@ -2804,6 +2850,9 @@ class $$DocumentMetasTableOrderingComposer
   ColumnOrderings<String> get filename => $composableBuilder(
       column: $table.filename, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get summary => $composableBuilder(
       column: $table.summary, builder: (column) => ColumnOrderings(column));
 
@@ -2832,6 +2881,9 @@ class $$DocumentMetasTableAnnotationComposer
 
   GeneratedColumn<String> get filename =>
       $composableBuilder(column: $table.filename, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => column);
 
   GeneratedColumn<String> get summary =>
       $composableBuilder(column: $table.summary, builder: (column) => column);
@@ -2872,6 +2924,7 @@ class $$DocumentMetasTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String> projectId = const Value.absent(),
             Value<String> filename = const Value.absent(),
+            Value<String?> displayName = const Value.absent(),
             Value<String?> summary = const Value.absent(),
             Value<DateTime> lastModified = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
@@ -2881,6 +2934,7 @@ class $$DocumentMetasTableTableManager extends RootTableManager<
             id: id,
             projectId: projectId,
             filename: filename,
+            displayName: displayName,
             summary: summary,
             lastModified: lastModified,
             createdAt: createdAt,
@@ -2890,6 +2944,7 @@ class $$DocumentMetasTableTableManager extends RootTableManager<
             required String id,
             required String projectId,
             required String filename,
+            Value<String?> displayName = const Value.absent(),
             Value<String?> summary = const Value.absent(),
             required DateTime lastModified,
             required DateTime createdAt,
@@ -2899,6 +2954,7 @@ class $$DocumentMetasTableTableManager extends RootTableManager<
             id: id,
             projectId: projectId,
             filename: filename,
+            displayName: displayName,
             summary: summary,
             lastModified: lastModified,
             createdAt: createdAt,

@@ -304,7 +304,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        dc.filename,
+                                        dc.displayName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context)
@@ -321,7 +321,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                                         final projectProvider =
                                             context.read<ProjectProvider>();
                                         context.go(
-                                          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&filename=${Uri.encodeComponent(dc.filename)}',
+                                          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}',
                                         );
                                       },
                                       child: const Text('查看文档'),
@@ -331,7 +331,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                                         final projectProvider =
                                             context.read<ProjectProvider>();
                                         context.go(
-                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&filename=${Uri.encodeComponent(dc.filename)}&summary=${Uri.encodeComponent(dc.diffSummary)}&added=${dc.added}&removed=${dc.removed}',
+                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}&displayName=${Uri.encodeComponent(dc.displayName)}&summary=${Uri.encodeComponent(dc.diffSummary)}&added=${dc.added}&removed=${dc.removed}',
                                         );
                                       },
                                       child: const Text('查看修改'),

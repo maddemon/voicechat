@@ -79,12 +79,12 @@ class VoiceChatApp extends StatelessWidget {
           GoRoute(
             path: '/document-viewer',
             pageBuilder: (context, state) {
-              final filename = state.uri.queryParameters['filename'] ?? '';
+              final documentId = state.uri.queryParameters['documentId'] ?? '';
               final projectId = state.uri.queryParameters['projectId'] ?? '';
               return NoTransitionPage(
                 child: DocumentViewerScreen(
                   projectId: projectId,
-                  filename: filename,
+                  documentId: documentId,
                 ),
               );
             },
@@ -92,17 +92,21 @@ class VoiceChatApp extends StatelessWidget {
           GoRoute(
             path: '/diff-viewer',
             pageBuilder: (context, state) {
-              final filename = state.uri.queryParameters['filename'] ?? '';
+              final documentId = state.uri.queryParameters['documentId'] ?? '';
               final projectId = state.uri.queryParameters['projectId'] ?? '';
+              final displayName =
+                  state.uri.queryParameters['displayName'] ?? '';
               final summary = state.uri.queryParameters['summary'] ?? '';
               final added =
                   int.tryParse(state.uri.queryParameters['added'] ?? '0') ?? 0;
               final removed =
-                  int.tryParse(state.uri.queryParameters['removed'] ?? '0') ?? 0;
+                  int.tryParse(state.uri.queryParameters['removed'] ?? '0') ??
+                      0;
               return NoTransitionPage(
                 child: DiffViewerScreen(
                   projectId: projectId,
-                  filename: filename,
+                  documentId: documentId,
+                  displayName: displayName,
                   summary: summary,
                   added: added,
                   removed: removed,

@@ -89,6 +89,8 @@ class DocumentMetas extends Table {
 
   TextColumn get filename => text()();
 
+  TextColumn get displayName => text().named('display_name').nullable()();
+
   TextColumn get summary => text().nullable()();
 
   DateTimeColumn get lastModified => dateTime().named('last_modified')();

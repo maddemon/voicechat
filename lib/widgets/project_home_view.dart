@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +50,7 @@ class ProjectHomeView extends StatelessWidget {
           ),
           DocumentListSection(
             project: currentProject,
-            onView: (doc) => _viewDocumentContent(context, doc),
+            onView: (docId) => _viewDocumentContent(context, docId),
           ),
         ],
       ),
@@ -76,11 +75,10 @@ class ProjectHomeView extends StatelessWidget {
     );
   }
 
-  void _viewDocumentContent(BuildContext context, String docPath) {
+  void _viewDocumentContent(BuildContext context, String docId) {
     final projectProvider = context.read<ProjectProvider>();
-    final filename = docPath.split(Platform.pathSeparator).last;
     context.go(
-      '/document-viewer?projectId=${projectProvider.currentProject.id}&filename=${Uri.encodeComponent(filename)}',
+      '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(docId)}',
     );
   }
 }

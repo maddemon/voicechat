@@ -283,15 +283,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildDocResultCard(DocumentSearchResult result, ThemeData theme) {
     final keyword = _searchController.text;
-    final displayName = result.filename.endsWith('.md')
-        ? result.filename.substring(0, result.filename.length - 3)
-        : result.filename;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: const Icon(Icons.description),
         title: Text(
-          displayName,
+          result.displayName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -300,8 +297,10 @@ class _SearchScreenState extends State<SearchScreen> {
           child: _buildSnippet(result.matchedLine, keyword),
         ),
         onTap: () {
-          // 打开文档：后续提取 DocumentViewerScreen 后使用
-          // context.go('/document-viewer?filename=${result.filename}');
+          final projectProvider = context.read<ProjectProvider>();
+          context.go(
+            '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(result.documentId)}',
+          );
         },
       ),
     );

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
@@ -70,10 +69,10 @@ class DocumentListSection extends StatelessWidget {
             ),
           )
         else
-          ...project.documents.map((doc) => ListTile(
+          ...project.documents.map((docId) => ListTile(
                 leading: const Icon(Icons.description),
-                title: Text(doc.split(Platform.pathSeparator).last),
-                onTap: () => onView(doc),
+                title: Text(docId),
+                onTap: () => onView(docId),
               )),
       ],
     );

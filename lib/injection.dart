@@ -55,6 +55,7 @@ Future<void> configureDependencies() async {
   getIt.registerSingleton<DocumentService>(
     DocumentService(
       pathResolver: getIt<DocumentPathResolver>(),
+      metaDao: getIt<DocumentMetaDao>(),
       diffService: getIt<DiffService>(),
     ),
   );

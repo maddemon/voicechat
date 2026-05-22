@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration {
@@ -98,6 +98,13 @@ class AppDatabase extends _$AppDatabase {
           try {
             await customStatement(
               'ALTER TABLE messages ADD COLUMN document_changes_json TEXT',
+            );
+          } catch (_) {}
+        }
+        if (from <= 7) {
+          try {
+            await customStatement(
+              'ALTER TABLE document_metas ADD COLUMN display_name TEXT',
             );
           } catch (_) {}
         }
