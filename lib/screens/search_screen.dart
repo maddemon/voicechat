@@ -298,7 +298,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         onTap: () {
           final projectProvider = context.read<ProjectProvider>();
-          context.go(
+          context.push(
             '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(result.documentId)}',
           );
         },

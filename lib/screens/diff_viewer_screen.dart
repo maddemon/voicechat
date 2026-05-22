@@ -28,8 +28,6 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
   bool _isLoading = true;
   String? _error;
   List<DiffLine> _diffLines = [];
-  int _added = 0;
-  int _removed = 0;
 
   @override
   void initState() {
@@ -46,8 +44,6 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
         setState(() {
           _isLoading = false;
           _diffLines = [];
-          _added = 0;
-          _removed = 0;
         });
         return;
       }
@@ -67,8 +63,6 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
       if (!mounted) return;
       setState(() {
         _diffLines = result.lines;
-        _added = result.added;
-        _removed = result.removed;
         _isLoading = false;
         _error = null;
       });
@@ -90,23 +84,9 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/chat'),
+          onPressed: () => context.pop(),
         ),
         title: Text('修改: ${widget.displayName}'),
-        actions: [
-          if (!_isLoading && (_added > 0 || _removed > 0))
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildStatChip('+$_added', Colors.green, isDark),
-                  const SizedBox(width: 6),
-                  _buildStatChip('-$_removed', Colors.red, isDark),
-                ],
-              ),
-            ),
-        ],
       ),
       body: _buildBody(theme, isDark),
     );
@@ -221,17 +201,4 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
     );
   }
 
-  Widget _buildStatChip(String label, Color color, bool isDark) {
-    return Chip(
-      label: Text(label),
-      backgroundColor: color.withValues(alpha: isDark ? 0.2 : 0.1),
-      labelStyle: TextStyle(
-        color: isDark ? color.withValues(alpha: 0.9) : color,
-        fontWeight: FontWeight.bold,
-        fontSize: 13,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
 }

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
@@ -11,6 +10,7 @@ import '../../domain/models/tool_call_status.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
+import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/project_home_view.dart';
 import '../../widgets/reasoning_panel.dart';
@@ -293,55 +293,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
                         _AssistantMessageActions(text: displayText),
                       if (documentChanges.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: documentChanges.map((dc) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4.0),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        dc.displayName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    TextButton(
-                                      onPressed: () {
-                                        final projectProvider =
-                                            context.read<ProjectProvider>();
-                                        context.go(
-                                          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}',
-                                        );
-                                      },
-                                      child: const Text('查看文档'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () {
-                                        final projectProvider =
-                                            context.read<ProjectProvider>();
-                                        context.go(
-                                          '/diff-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(dc.documentId)}&displayName=${Uri.encodeComponent(dc.displayName)}',
-                                        );
-                                      },
-                                      child: const Text('查看修改'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
+                        DocumentChangesPanel(documentChanges: documentChanges),
                     ],
                   ),
                 );
