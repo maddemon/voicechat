@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
@@ -6,6 +10,8 @@ import '../config/app_config.dart';
 import '../database/daos/memory_dao.dart';
 import '../database/database.dart';
 import '../domain/models/memory.dart';
+import '../injection.dart';
+import '../services/embedding_service.dart';
 
 typedef LlmCall = Future<String> Function({
   required List<oai.ChatMessage> messages,
@@ -18,14 +24,20 @@ class MemoryService {
   final LlmCall _llmCall;
 
   static const int _memoryGenerationInterval = 5;
+  static const int _maxEmbeddingTextLength = 2048;
 
   int _turnCountSinceLastGeneration = 0;
+  List<(String id, List<double> vec)>? _embeddingCache;
 
   MemoryService({
     required MemoryDao memoryDao,
     required LlmCall llmCall,
   })  : _dao = memoryDao,
         _llmCall = llmCall;
+
+  void clearEmbeddingCache() {
+    _embeddingCache = null;
+  }
 
   Future<void> generateMemory({
     required String chatId,
@@ -55,7 +67,6 @@ class MemoryService {
       if (lines.isEmpty) return;
 
       final memories = <MemoriesCompanion>[];
-      final now = DateTime.now();
 
       for (final line in lines) {
         final parts = line.split('|');
@@ -131,10 +142,129 @@ class MemoryService {
       );
     }).toList();
     await _dao.createBatch(companions);
+
+    try {
+      final embeddingService = getIt<EmbeddingService>();
+      if (embeddingService.isConfigured) {
+        for (final m in memories) {
+          unawaited(_embedAndSave(m.id, m.content, embeddingService));
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _embedAndSave(
+    String memoryId,
+    String content,
+    EmbeddingService embeddingService,
+  ) async {
+    try {
+      final text = content.length > _maxEmbeddingTextLength
+          ? content.substring(0, _maxEmbeddingTextLength)
+          : content;
+      final vec = await embeddingService.embed(text);
+      final json = jsonEncode({
+        'm': embeddingService.model,
+        'v': vec,
+      });
+      await _dao.updateEmbeddingJson(memoryId, json);
+      _embeddingCache?.add((memoryId, vec));
+    } catch (e) {
+      debugPrint('MemoryService._embedAndSave error: $e');
+    }
   }
 
   Future<List<MemoryRow>> search(String? projectId, String query,
       {int limit = 5}) async {
+    try {
+      final embeddingService = getIt<EmbeddingService>();
+      if (embeddingService.isConfigured) {
+        return await _vectorSearch(
+          projectId,
+          query,
+          embeddingService,
+          limit: limit,
+        );
+      }
+    } catch (_) {}
+
+    return await _keywordSearch(projectId, query, limit: limit);
+  }
+
+  Future<List<MemoryRow>> _vectorSearch(
+    String? projectId,
+    String query,
+    EmbeddingService embeddingService, {
+    int limit = 5,
+  }) async {
+    try {
+      final queryText = query.length > _maxEmbeddingTextLength
+          ? query.substring(0, _maxEmbeddingTextLength)
+          : query;
+      final queryVec = await embeddingService.embed(queryText);
+
+      _embeddingCache ??= await _loadEmbeddingCache(
+        embeddingService.model,
+        embeddingService.dimension,
+      );
+
+      final scored = <(double score, String id)>[];
+      for (final entry in _embeddingCache!) {
+        final score = EmbeddingService.dotProduct(queryVec, entry.$2);
+        scored.add((score, entry.$1));
+      }
+      scored.sort((a, b) => b.$1.compareTo(a.$1));
+
+      final topIds = scored.take(limit).map((e) => e.$2).toSet();
+      if (topIds.isEmpty) return [];
+
+      final results = <MemoryRow>[];
+      for (final id in topIds) {
+        final row = await _dao.getById(id);
+        if (row != null) {
+          if (projectId == null || row.projectId == projectId) {
+            results.add(row);
+          }
+        }
+      }
+
+      for (final r in results) {
+        await _dao.updateLastAccessedAt(r.id);
+      }
+      return results;
+    } catch (e) {
+      debugPrint('MemoryService._vectorSearch error: $e, fallback to keyword');
+      return await _keywordSearch(projectId, query, limit: limit);
+    }
+  }
+
+  Future<List<(String id, List<double> vec)>> _loadEmbeddingCache(
+    String currentModel,
+    int? expectedDimension,
+  ) async {
+    final rows = await _dao.getAllWithEmbedding();
+    final cache = <(String id, List<double> vec)>[];
+    for (final row in rows) {
+      if (row.embeddingJson == null) continue;
+      try {
+        final data = jsonDecode(row.embeddingJson!) as Map<String, dynamic>;
+        final m = data['m'] as String?;
+        final v = (data['v'] as List).cast<double>();
+        if (m != currentModel) continue;
+        if (expectedDimension != null && v.length != expectedDimension) {
+          continue;
+        }
+        cache.add((row.id, v));
+      } catch (_) {}
+    }
+    return cache;
+  }
+
+  Future<List<MemoryRow>> _keywordSearch(
+    String? projectId,
+    String query, {
+    int limit = 5,
+  }) async {
     if (projectId != null) {
       final results =
           await _dao.search(query, projectId: projectId, limit: limit);
@@ -182,7 +312,7 @@ class MemoryService {
       lastAccessedAt: memory.lastAccessedAt,
     ));
 
-    return MemoryRow(
+    final row = MemoryRow(
       id: memory.id,
       projectId: memory.projectId,
       type: memory.type.name,
@@ -195,6 +325,15 @@ class MemoryService {
       createdAt: now,
       lastAccessedAt: now,
     );
+
+    try {
+      final embeddingService = getIt<EmbeddingService>();
+      if (embeddingService.isConfigured) {
+        unawaited(_embedAndSave(memory.id, content, embeddingService));
+      }
+    } catch (_) {}
+
+    return row;
   }
 
   Future<void> forgetBySource(String source, String sourceId) async {
@@ -232,5 +371,42 @@ class MemoryService {
 
   void resetTurnCount() {
     _turnCountSinceLastGeneration = 0;
+  }
+
+  Stream<(int done, int total)> rebuildAllEmbeddings() async* {
+    final embeddingService = getIt<EmbeddingService>();
+    if (!embeddingService.isConfigured) return;
+
+    final memories = await _dao.selectWithoutEmbedding();
+    final total = memories.length;
+    var done = 0;
+    const pageSize = 20;
+
+    for (var i = 0; i < memories.length; i += pageSize) {
+      final batch = memories.sublist(i, min(i + pageSize, memories.length));
+      try {
+        final texts = batch.map((m) {
+          final text = m.content.length > _maxEmbeddingTextLength
+              ? m.content.substring(0, _maxEmbeddingTextLength)
+              : m.content;
+          return text;
+        }).toList();
+        final vecs = await embeddingService.embedBatch(texts);
+        for (var j = 0; j < batch.length && j < vecs.length; j++) {
+          final json = jsonEncode({
+            'm': embeddingService.model,
+            'v': vecs[j],
+          });
+          await _dao.updateEmbeddingJson(batch[j].id, json);
+        }
+        done += batch.length;
+      } catch (e) {
+        debugPrint('MemoryService.rebuildAllEmbeddings batch error: $e');
+        done += batch.length;
+      }
+      yield (done, total);
+    }
+
+    clearEmbeddingCache();
   }
 }

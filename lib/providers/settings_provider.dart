@@ -8,6 +8,7 @@ import '../utils/constants.dart';
 class SettingsProvider extends ChangeNotifier {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   AppSettings _settings = AppSettings();
+  VoidCallback? onEmbeddingConfigChanged;
 
   AppSettings get settings => _settings;
   String get apiKey => _settings.deepseekApiKey;
@@ -94,6 +95,23 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> updateContextInjectionEnabled(bool enabled) async {
     _settings = _settings.copyWith(contextInjectionEnabled: enabled);
     await _persistSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateEmbeddingConfig({
+    required String baseUrl,
+    required String apiKey,
+    required String model,
+    required String endpoint,
+  }) async {
+    _settings = _settings.copyWith(
+      embeddingBaseUrl: baseUrl,
+      embeddingApiKey: apiKey,
+      embeddingModel: model,
+      embeddingEndpoint: endpoint,
+    );
+    await _persistSettings();
+    onEmbeddingConfigChanged?.call();
     notifyListeners();
   }
 

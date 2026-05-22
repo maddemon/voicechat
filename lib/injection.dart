@@ -18,6 +18,7 @@ import 'services/nonsense_filter_service.dart';
 import 'services/diff_service.dart';
 import 'services/document_service.dart';
 import 'services/memory_service.dart';
+import 'services/embedding_service.dart';
 import 'services/tool_executor.dart';
 import 'services/search_service.dart';
 import 'providers/settings_provider.dart';
@@ -53,6 +54,11 @@ Future<void> configureDependencies() async {
     ProjectRepository(dao: getIt<ProjectDao>()),
   );
 
+  // ─── SettingsProvider（需要异步初始化，提前注册供 EmbeddingService 使用）────
+  final settingsProvider = SettingsProvider();
+  await settingsProvider.loadSettings();
+  getIt.registerSingleton<SettingsProvider>(settingsProvider);
+
   // ─── Service 层 (依赖 Repository) ────────────────────────────
   getIt.registerSingleton<NonsenseFilterService>(NonsenseFilterService());
   getIt.registerSingleton<DiffService>(DiffService());
@@ -81,6 +87,16 @@ Future<void> configureDependencies() async {
       ),
     ),
   );
+
+  getIt.registerLazySingleton<EmbeddingService>(() {
+    final settings = getIt<SettingsProvider>().settings;
+    return EmbeddingService(
+      baseUrl: settings.embeddingBaseUrl,
+      apiKey: settings.embeddingApiKey,
+      model: settings.embeddingModel,
+      endpoint: settings.embeddingEndpoint,
+    );
+  });
 
   getIt.registerSingleton<ToolExecutor>(
     ToolExecutor(
@@ -138,19 +154,22 @@ Future<void> configureDependencies() async {
     () => SoundAlertProvider(soundAlertService: SoundAlertService()),
   );
 
-  // ─── SettingsProvider（需要异步初始化）────────────────────
-  final settingsProvider = SettingsProvider();
-  await settingsProvider.loadSettings();
-  getIt.registerSingleton<SettingsProvider>(settingsProvider);
-
   // ─── NavigationStackProvider（全局路由历史管理）─────────────
   getIt.registerLazySingleton<NavigationStackProvider>(
     () => NavigationStackProvider(),
   );
+
+  // ─── SettingsProvider 回调（配置变更时重建 EmbeddingService）────
+  settingsProvider.onEmbeddingConfigChanged = rebuildEmbeddingService;
 }
 
 void disposeDependencies() {
   getIt<AppDatabase>().dispose();
+}
+
+void rebuildEmbeddingService() {
+  getIt.resetLazySingleton<EmbeddingService>();
+  getIt<MemoryService>().clearEmbeddingCache();
 }
 
 // ─── 辅助 Widget：自动注入 Provider ─────────────────────────

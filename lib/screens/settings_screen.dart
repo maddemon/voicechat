@@ -14,6 +14,7 @@ import 'favorites_screen.dart';
 import 'settings/about_card.dart';
 import 'settings/asr_config_card.dart';
 import 'settings/deepseek_config_card.dart';
+import 'settings/embedding_config_card.dart';
 import 'settings/search_config_card.dart';
 import 'settings/tts_config_card.dart';
 
@@ -33,7 +34,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double _audioDetectionThreshold = 0.5;
   int _maxRecordingDurationMs = 60000;
   final _searchApiKeyController = TextEditingController();
+  final _embeddingApiKeyController = TextEditingController();
+  final _embeddingBaseUrlController = TextEditingController();
+  final _embeddingModelController = TextEditingController();
   late SearchEngine _searchEngine;
+  late EmbeddingProvider _embeddingProvider;
   Timer? _saveDebounce;
 
   @override
@@ -48,6 +53,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _maxRecordingDurationMs = settings.maxRecordingDurationMs;
     _searchApiKeyController.text = settings.searchApiKey;
     _searchEngine = settings.searchEngine;
+    _embeddingApiKeyController.text = settings.embeddingApiKey;
+    _embeddingBaseUrlController.text = settings.embeddingBaseUrl;
+    _embeddingModelController.text = settings.embeddingModel;
+    _embeddingProvider = _inferEmbeddingProvider(settings.embeddingBaseUrl);
   }
 
   @override
@@ -55,6 +64,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _saveDebounce?.cancel();
     _apiKeyController.dispose();
     _searchApiKeyController.dispose();
+    _embeddingApiKeyController.dispose();
+    _embeddingBaseUrlController.dispose();
+    _embeddingModelController.dispose();
     super.dispose();
   }
 
@@ -81,6 +93,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           interruptDelayMs: _interruptDelayMs,
           audioDetectionThreshold: _audioDetectionThreshold,
           maxRecordingDurationMs: _maxRecordingDurationMs,
+          embeddingBaseUrl: _embeddingBaseUrlController.text.trim(),
+          embeddingApiKey: _embeddingApiKeyController.text.trim(),
+          embeddingModel: _embeddingModelController.text.trim(),
+          embeddingEndpoint: _embeddingProvider.defaultEndpoint,
         ),
       );
       chatProvider.updateSearchConfig(
@@ -139,6 +155,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 apiKeyController: _searchApiKeyController,
                 onSearchEngineChanged: (value) =>
                     setState(() => _searchEngine = value),
+                onScheduleSave: _scheduleAutoSave,
+              ),
+              const SizedBox(height: 16.0),
+              EmbeddingConfigCard(
+                provider: _embeddingProvider,
+                apiKeyController: _embeddingApiKeyController,
+                baseUrlController: _embeddingBaseUrlController,
+                modelController: _embeddingModelController,
+                onProviderChanged: (value) {
+                  setState(() {
+                    _embeddingProvider = value;
+                    _embeddingBaseUrlController.text = value.defaultBaseUrl;
+                    _embeddingModelController.text = value.defaultModel;
+                  });
+                },
                 onScheduleSave: _scheduleAutoSave,
               ),
               const SizedBox(height: 16.0),
@@ -412,5 +443,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  static EmbeddingProvider _inferEmbeddingProvider(String baseUrl) {
+    for (final p in EmbeddingProvider.values) {
+      if (baseUrl.contains(p.defaultBaseUrl.replaceAll('https://', ''))) {
+        return p;
+      }
+    }
+    return EmbeddingProvider.openai;
   }
 }

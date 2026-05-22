@@ -146,4 +146,22 @@ class MemoryDao {
           ..limit(limit))
         .get();
   }
+
+  Future<List<MemoryRow>> selectWithoutEmbedding() async {
+    return await (_db.select(_db.memories)
+          ..where((t) => t.embeddingJson.isNull()))
+        .get();
+  }
+
+  Future<List<MemoryRow>> getAllWithEmbedding() async {
+    return await (_db.select(_db.memories)
+          ..where((t) => t.embeddingJson.isNotNull()))
+        .get();
+  }
+
+  Future<void> updateEmbeddingJson(String id, String json) async {
+    await (_db.update(_db.memories)..where((t) => t.id.equals(id))).write(
+      MemoriesCompanion(embeddingJson: Value(json)),
+    );
+  }
 }

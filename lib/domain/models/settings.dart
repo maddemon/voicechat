@@ -15,6 +15,38 @@ enum AsrEngine {
   sherpaOnnx,
 }
 
+enum EmbeddingProvider {
+  openai,
+  deepseek,
+  siliconflow,
+  zhipu,
+  tongyi;
+
+  String get defaultBaseUrl => switch (this) {
+        EmbeddingProvider.openai => 'https://api.openai.com',
+        EmbeddingProvider.deepseek => 'https://api.deepseek.com',
+        EmbeddingProvider.siliconflow => 'https://api.siliconflow.cn',
+        EmbeddingProvider.zhipu => 'https://open.bigmodel.cn',
+        EmbeddingProvider.tongyi => 'https://dashscope.aliyuncs.com',
+      };
+
+  String get defaultEndpoint => switch (this) {
+        EmbeddingProvider.openai => '/v1/embeddings',
+        EmbeddingProvider.deepseek => '/v1/embeddings',
+        EmbeddingProvider.siliconflow => '/v1/embeddings',
+        EmbeddingProvider.zhipu => '/api/paas/v4/embeddings',
+        EmbeddingProvider.tongyi => '/v1/embeddings',
+      };
+
+  String get defaultModel => switch (this) {
+        EmbeddingProvider.openai => 'text-embedding-3-small',
+        EmbeddingProvider.deepseek => 'deepseek-embedding',
+        EmbeddingProvider.siliconflow => 'BAAI/bge-large-zh-v1.5',
+        EmbeddingProvider.zhipu => 'embedding-3',
+        EmbeddingProvider.tongyi => 'text-embedding-v3',
+      };
+}
+
 class AppSettings {
   final String deepseekApiKey;
   final String model;
@@ -37,6 +69,10 @@ class AppSettings {
   final int maxRecordingDurationMs;
   final bool soundAlertEnabled;
   final bool contextInjectionEnabled;
+  final String embeddingBaseUrl;
+  final String embeddingApiKey;
+  final String embeddingModel;
+  final String embeddingEndpoint;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -60,6 +96,10 @@ class AppSettings {
     this.maxRecordingDurationMs = 60000,
     this.soundAlertEnabled = true,
     this.contextInjectionEnabled = true,
+    this.embeddingBaseUrl = '',
+    this.embeddingApiKey = '',
+    this.embeddingModel = '',
+    this.embeddingEndpoint = '/v1/embeddings',
   });
 
   AppSettings copyWith({
@@ -84,6 +124,10 @@ class AppSettings {
     int? maxRecordingDurationMs,
     bool? soundAlertEnabled,
     bool? contextInjectionEnabled,
+    String? embeddingBaseUrl,
+    String? embeddingApiKey,
+    String? embeddingModel,
+    String? embeddingEndpoint,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -111,6 +155,10 @@ class AppSettings {
       soundAlertEnabled: soundAlertEnabled ?? this.soundAlertEnabled,
       contextInjectionEnabled:
           contextInjectionEnabled ?? this.contextInjectionEnabled,
+      embeddingBaseUrl: embeddingBaseUrl ?? this.embeddingBaseUrl,
+      embeddingApiKey: embeddingApiKey ?? this.embeddingApiKey,
+      embeddingModel: embeddingModel ?? this.embeddingModel,
+      embeddingEndpoint: embeddingEndpoint ?? this.embeddingEndpoint,
     );
   }
 
@@ -137,6 +185,10 @@ class AppSettings {
       'maxRecordingDurationMs': maxRecordingDurationMs.toString(),
       'soundAlertEnabled': soundAlertEnabled.toString(),
       'contextInjectionEnabled': contextInjectionEnabled.toString(),
+      'embeddingBaseUrl': embeddingBaseUrl,
+      'embeddingApiKey': embeddingApiKey,
+      'embeddingModel': embeddingModel,
+      'embeddingEndpoint': embeddingEndpoint,
     };
   }
 
@@ -175,6 +227,10 @@ class AppSettings {
           int.tryParse(map['maxRecordingDurationMs'] ?? '') ?? 60000,
       soundAlertEnabled: map['soundAlertEnabled'] != 'false',
       contextInjectionEnabled: map['contextInjectionEnabled'] != 'false',
+      embeddingBaseUrl: map['embeddingBaseUrl'] ?? '',
+      embeddingApiKey: map['embeddingApiKey'] ?? '',
+      embeddingModel: map['embeddingModel'] ?? '',
+      embeddingEndpoint: map['embeddingEndpoint'] ?? '/v1/embeddings',
     );
   }
 }
