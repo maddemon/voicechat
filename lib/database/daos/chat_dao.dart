@@ -89,6 +89,25 @@ class ChatDao {
     return rows.map(_toDomain).toList();
   }
 
+  Future<List<({String title, String summary})>> getSummariesByProject(
+    String projectId, {
+    int limit = 5,
+  }) async {
+    final rows = await (_db.select(_db.chats)
+          ..where((t) => t.projectId.equals(projectId) & t.summary.isNotNull())
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)
+          ])
+          ..limit(limit))
+        .get();
+
+    return rows
+        .map((r) => (title: r.title, summary: r.summary ?? ''))
+        .where((r) => r.summary.isNotEmpty)
+        .toList();
+  }
+
   Future<void> updateTitle(String id, String title) async {
     await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
       ChatsCompanion(

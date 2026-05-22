@@ -124,6 +124,9 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
     String? chatSummary,
     String? projectSummary,
     String? focusDocument,
+    String? documentIndex,
+    String? memoryContext,
+    String? otherChatSummaries,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -136,6 +139,9 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #chatSummary: chatSummary,
             #projectSummary: projectSummary,
             #focusDocument: focusDocument,
+            #documentIndex: documentIndex,
+            #memoryContext: memoryContext,
+            #otherChatSummaries: otherChatSummaries,
           },
         ),
         returnValue:
@@ -472,6 +478,8 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
     bool? deepThinkingEnabled = false,
     String? defaultModel,
     String? focusDocument,
+    bool? contextInjectionEnabled = true,
+    String? currentChatId,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -486,6 +494,8 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #deepThinkingEnabled: deepThinkingEnabled,
             #defaultModel: defaultModel,
             #focusDocument: focusDocument,
+            #contextInjectionEnabled: contextInjectionEnabled,
+            #currentChatId: currentChatId,
           },
         ),
         returnValue: _i6.Stream<_i11.ChatStreamEvent>.empty(),

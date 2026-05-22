@@ -36,6 +36,7 @@ class AppSettings {
   final double audioDetectionThreshold;
   final int maxRecordingDurationMs;
   final bool soundAlertEnabled;
+  final bool contextInjectionEnabled;
 
   AppSettings({
     this.deepseekApiKey = '',
@@ -58,6 +59,7 @@ class AppSettings {
     this.audioDetectionThreshold = 0.5,
     this.maxRecordingDurationMs = 60000,
     this.soundAlertEnabled = true,
+    this.contextInjectionEnabled = true,
   });
 
   AppSettings copyWith({
@@ -81,6 +83,7 @@ class AppSettings {
     double? audioDetectionThreshold,
     int? maxRecordingDurationMs,
     bool? soundAlertEnabled,
+    bool? contextInjectionEnabled,
   }) {
     return AppSettings(
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
@@ -106,6 +109,8 @@ class AppSettings {
       maxRecordingDurationMs:
           maxRecordingDurationMs ?? this.maxRecordingDurationMs,
       soundAlertEnabled: soundAlertEnabled ?? this.soundAlertEnabled,
+      contextInjectionEnabled:
+          contextInjectionEnabled ?? this.contextInjectionEnabled,
     );
   }
 
@@ -131,6 +136,7 @@ class AppSettings {
       'audioDetectionThreshold': audioDetectionThreshold.toString(),
       'maxRecordingDurationMs': maxRecordingDurationMs.toString(),
       'soundAlertEnabled': soundAlertEnabled.toString(),
+      'contextInjectionEnabled': contextInjectionEnabled.toString(),
     };
   }
 
@@ -168,6 +174,7 @@ class AppSettings {
       maxRecordingDurationMs:
           int.tryParse(map['maxRecordingDurationMs'] ?? '') ?? 60000,
       soundAlertEnabled: map['soundAlertEnabled'] != 'false',
+      contextInjectionEnabled: map['contextInjectionEnabled'] != 'false',
     );
   }
 }

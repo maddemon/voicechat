@@ -102,6 +102,9 @@ List<Map<String, String>> buildContextMessages({
   List<String>? documents,
   bool searchEnabled = false,
   String? focusDocument,
+  String? documentIndex,
+  String? memoryContext,
+  String? otherChatSummaries,
 }) {
   final messages = <Map<String, String>>[];
   if (systemPrompt.isNotEmpty) {
@@ -112,6 +115,15 @@ List<Map<String, String>> buildContextMessages({
   }
   if (chatSummary != null && chatSummary.isNotEmpty) {
     messages.add({'role': 'system', 'content': '【本次对话背景】$chatSummary'});
+  }
+  if (documentIndex != null && documentIndex.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【项目文档】\n$documentIndex'});
+  }
+  if (memoryContext != null && memoryContext.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【相关记忆】\n$memoryContext'});
+  }
+  if (otherChatSummaries != null && otherChatSummaries.isNotEmpty) {
+    messages.add({'role': 'system', 'content': '【其他对话】\n$otherChatSummaries'});
   }
   if (focusDocument != null && focusDocument.isNotEmpty) {
     messages.add({
@@ -154,6 +166,9 @@ List<oai.ChatMessage> buildApiContextMessages({
   List<String>? documents,
   bool searchEnabled = false,
   String? focusDocument,
+  String? documentIndex,
+  String? memoryContext,
+  String? otherChatSummaries,
 }) {
   final messages = <oai.ChatMessage>[];
   if (systemPrompt.isNotEmpty) {
@@ -164,6 +179,15 @@ List<oai.ChatMessage> buildApiContextMessages({
   }
   if (chatSummary != null && chatSummary.isNotEmpty) {
     messages.add(oai.ChatMessage.system('【本次对话背景】$chatSummary'));
+  }
+  if (documentIndex != null && documentIndex.isNotEmpty) {
+    messages.add(oai.ChatMessage.system('【项目文档】\n$documentIndex'));
+  }
+  if (memoryContext != null && memoryContext.isNotEmpty) {
+    messages.add(oai.ChatMessage.system('【相关记忆】\n$memoryContext'));
+  }
+  if (otherChatSummaries != null && otherChatSummaries.isNotEmpty) {
+    messages.add(oai.ChatMessage.system('【其他对话】\n$otherChatSummaries'));
   }
   if (focusDocument != null && focusDocument.isNotEmpty) {
     messages.add(oai.ChatMessage.system(

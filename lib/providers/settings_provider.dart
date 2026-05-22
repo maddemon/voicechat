@@ -91,6 +91,12 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateContextInjectionEnabled(bool enabled) async {
+    _settings = _settings.copyWith(contextInjectionEnabled: enabled);
+    await _persistSettings();
+    notifyListeners();
+  }
+
   Future<void> updateSettings(AppSettings newSettings) async {
     _settings = newSettings;
     await _persistSettings();

@@ -3,15 +3,19 @@ import 'dart:developer' as dev;
 import 'package:get_it/get_it.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:voicechat_app/config/app_config.dart';
+import 'package:voicechat_app/config/model_registry.dart';
 
+import '../../../database/daos/chat_dao.dart';
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
 import '../../../domain/models/settings.dart';
 import '../../../services/document_service.dart';
 import '../../../services/llm_client.dart';
+import '../../../services/memory_service.dart';
 import '../../../services/search_service.dart';
 import '../../../services/tool_definitions.dart';
 import '../../../services/tool_executor.dart';
+import '../../../utils/context_budget.dart';
 
 sealed class ChatStreamEvent {}
 
@@ -75,6 +79,9 @@ class ChatStreamMixin {
     String? chatSummary,
     String? projectSummary,
     String? focusDocument,
+    String? documentIndex,
+    String? memoryContext,
+    String? otherChatSummaries,
   }) async {
     List<String> docDisplayNames = [];
     if (project.documents.isNotEmpty) {
@@ -95,6 +102,9 @@ class ChatStreamMixin {
       documents: docDisplayNames,
       searchEnabled: _searchService.hasApiKey,
       focusDocument: focusDocument,
+      documentIndex: documentIndex,
+      memoryContext: memoryContext,
+      otherChatSummaries: otherChatSummaries,
     );
   }
 
@@ -149,6 +159,8 @@ class ChatStreamMixin {
     bool deepThinkingEnabled = false,
     String? defaultModel,
     String? focusDocument,
+    bool contextInjectionEnabled = true,
+    String? currentChatId,
   }) async* {
     if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
@@ -156,6 +168,62 @@ class ChatStreamMixin {
 
     final model =
         defaultModel?.isNotEmpty == true ? defaultModel! : project.model;
+
+    String? documentIndex;
+    String? memoryContext;
+    String? otherChatSummaries;
+
+    if (contextInjectionEnabled) {
+      try {
+        documentIndex = await GetIt.instance<DocumentService>()
+            .buildDocumentIndex(project.id);
+      } catch (_) {}
+
+      try {
+        final memoryService = GetIt.instance<MemoryService>();
+        final projectMemories =
+            await memoryService.search(project.id, userMessage);
+        final globalMemories = await memoryService.searchGlobal(userMessage);
+        final allContents = <String>[];
+        for (final m in globalMemories) {
+          allContents.add(m.content);
+        }
+        for (final m in projectMemories) {
+          allContents.add(m.content);
+        }
+        if (allContents.isNotEmpty) {
+          memoryContext = allContents.toSet().toList().join('\n');
+        }
+      } catch (_) {}
+
+      try {
+        final summaries =
+            await GetIt.instance<ChatDao>().getSummariesByProject(project.id);
+        if (summaries.isNotEmpty) {
+          final filtered = currentChatId != null ? summaries : summaries;
+          otherChatSummaries =
+              filtered.map((s) => '${s.title}: ${s.summary}').join('\n');
+        }
+      } catch (_) {}
+
+      if (documentIndex != null ||
+          memoryContext != null ||
+          otherChatSummaries != null) {
+        final budget = ContextBudget(
+          modelInfo: ModelRegistry.get(model),
+        );
+        final result = budget.allocate(
+          documentIndex: documentIndex ?? '',
+          memoryContext: memoryContext ?? '',
+          otherChatSummaries: otherChatSummaries ?? '',
+          historyTokens: history.length * 50,
+        );
+        documentIndex = result.documentIndex;
+        memoryContext = result.memoryContext;
+        otherChatSummaries = result.otherChatSummaries;
+      }
+    }
+
     var currentMessages = await buildContext(
       project: project,
       history: history,
@@ -163,6 +231,9 @@ class ChatStreamMixin {
       chatSummary: chatSummary,
       projectSummary: projectSummary,
       focusDocument: focusDocument,
+      documentIndex: documentIndex,
+      memoryContext: memoryContext,
+      otherChatSummaries: otherChatSummaries,
     );
 
     final searchEnabled = _searchService.hasApiKey;

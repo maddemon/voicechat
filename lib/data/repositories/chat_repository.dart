@@ -89,6 +89,9 @@ class ChatRepository {
     String? chatSummary,
     String? projectSummary,
     String? focusDocument,
+    String? documentIndex,
+    String? memoryContext,
+    String? otherChatSummaries,
   }) {
     return _streamMixin.buildContext(
       project: project,
@@ -97,6 +100,9 @@ class ChatRepository {
       chatSummary: chatSummary,
       projectSummary: projectSummary,
       focusDocument: focusDocument,
+      documentIndex: documentIndex,
+      memoryContext: memoryContext,
+      otherChatSummaries: otherChatSummaries,
     );
   }
 
@@ -240,6 +246,8 @@ class ChatRepository {
     bool deepThinkingEnabled = false,
     String? defaultModel,
     String? focusDocument,
+    bool contextInjectionEnabled = true,
+    String? currentChatId,
   }) {
     return _streamMixin.chatStreamWithTools(
       project: project,
@@ -250,6 +258,8 @@ class ChatRepository {
       deepThinkingEnabled: deepThinkingEnabled,
       defaultModel: defaultModel,
       focusDocument: focusDocument,
+      contextInjectionEnabled: contextInjectionEnabled,
+      currentChatId: currentChatId,
     );
   }
 }

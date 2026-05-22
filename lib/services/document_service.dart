@@ -106,6 +106,22 @@ class DocumentService {
     return await _metaDao.getByProjectId(projectId);
   }
 
+  Future<String> buildDocumentIndex(String projectId) async {
+    final metas = await _metaDao.getByProjectId(projectId);
+    if (metas.isEmpty) return '';
+    final lines = <String>[];
+    for (final meta in metas) {
+      final name = meta.displayName ?? meta.id;
+      final summary = meta.summary;
+      if (summary != null && summary.isNotEmpty) {
+        lines.add('$name: $summary');
+      } else {
+        lines.add(name);
+      }
+    }
+    return lines.join('\n');
+  }
+
   Future<void> deleteDocument(String projectId, String docId) async {
     final meta = await _metaDao.getById(docId);
     if (meta != null) {

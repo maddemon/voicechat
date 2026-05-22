@@ -212,6 +212,21 @@ class MockChatDao extends _i1.Mock implements _i9.ChatDao {
       ) as _i7.Future<List<_i2.Chat>>);
 
   @override
+  _i7.Future<List<({String summary, String title})>> getSummariesByProject(
+    String? projectId, {
+    int? limit = 5,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getSummariesByProject,
+          [projectId],
+          {#limit: limit},
+        ),
+        returnValue: _i7.Future<List<({String summary, String title})>>.value(
+            <({String summary, String title})>[]),
+      ) as _i7.Future<List<({String summary, String title})>>);
+
+  @override
   _i7.Future<void> updateTitle(
     String? id,
     String? title,

@@ -164,6 +164,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         deepThinkingEnabled: deepThinkingEnabled,
         defaultModel: settings?.model,
         focusDocument: focusDocument,
+        contextInjectionEnabled: settings?.contextInjectionEnabled ?? true,
+        currentChatId: currentChat?.id,
       );
 
       streamSubscription = stream.listen(
