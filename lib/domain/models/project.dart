@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import 'scene_template.dart';
+
 class Project {
   static const String defaultId = 'default';
 
@@ -10,6 +12,8 @@ class Project {
   final String model;
   final double temperature;
   final List<String> documents;
+  final SceneType sceneType;
+  final Map<String, String> promptFields;
   final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -22,6 +26,8 @@ class Project {
     this.model = 'deepseek-v4-flash',
     this.temperature = 0.7,
     this.documents = const [],
+    this.sceneType = SceneType.casual,
+    this.promptFields = const {},
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -36,6 +42,8 @@ class Project {
     String? model,
     double? temperature,
     List<String>? documents,
+    SceneType? sceneType,
+    Map<String, String>? promptFields,
   }) {
     return Project(
       id: id,
@@ -45,6 +53,8 @@ class Project {
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       documents: documents ?? this.documents,
+      sceneType: sceneType ?? this.sceneType,
+      promptFields: promptFields ?? this.promptFields,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );
@@ -56,11 +66,15 @@ class CreateProjectInput {
   final String? systemPrompt;
   final String? model;
   final double? temperature;
+  final SceneType sceneType;
+  final Map<String, String> promptFields;
 
   CreateProjectInput({
     required this.name,
     this.systemPrompt,
     this.model,
     this.temperature,
+    this.sceneType = SceneType.casual,
+    this.promptFields = const {},
   });
 }

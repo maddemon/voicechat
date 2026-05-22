@@ -1,5 +1,6 @@
 import '../../database/daos/project_dao.dart';
 import '../../domain/models/project.dart';
+import '../../domain/models/scene_template.dart';
 
 class ProjectRepository {
   final ProjectDao _dao;
@@ -22,10 +23,22 @@ class ProjectRepository {
     return _dao.getById(id);
   }
 
-  Future<void> update(String id,
-      {String? name, String? systemPrompt, List<String>? documents}) async {
-    await _dao.update(id,
-        name: name, systemPrompt: systemPrompt, documents: documents);
+  Future<void> update(
+    String id, {
+    String? name,
+    String? systemPrompt,
+    List<String>? documents,
+    SceneType? sceneType,
+    Map<String, String>? promptFields,
+  }) async {
+    await _dao.update(
+      id,
+      name: name,
+      systemPrompt: systemPrompt,
+      documents: documents,
+      sceneType: sceneType,
+      promptFields: promptFields,
+    );
   }
 
   Future<void> delete(String id) async {

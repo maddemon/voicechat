@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import '../domain/models/project.dart';
+import '../domain/models/scene_template.dart';
 import '../data/repositories/project_repository.dart';
 import '../services/document_service.dart';
 
@@ -115,14 +116,25 @@ class ProjectProvider extends ChangeNotifier {
     String? name,
     String? systemPrompt,
     List<String>? documents,
+    SceneType? sceneType,
+    Map<String, String>? promptFields,
   }) async {
-    await _repository.update(id, name: name, systemPrompt: systemPrompt);
+    await _repository.update(
+      id,
+      name: name,
+      systemPrompt: systemPrompt,
+      documents: documents,
+      sceneType: sceneType,
+      promptFields: promptFields,
+    );
     final index = _projects.indexWhere((p) => p.id == id);
     if (index != -1) {
       _projects[index] = _projects[index].copyWith(
         name: name,
         systemPrompt: systemPrompt,
         documents: documents,
+        sceneType: sceneType,
+        promptFields: promptFields,
       );
       if (_currentProject.id == id) {
         _currentProject = _projects[index];

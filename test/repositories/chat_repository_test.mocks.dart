@@ -13,6 +13,7 @@ import 'package:voicechat_app/database/daos/project_dao.dart' as _i10;
 import 'package:voicechat_app/domain/models/chat.dart' as _i2;
 import 'package:voicechat_app/domain/models/message.dart' as _i3;
 import 'package:voicechat_app/domain/models/project.dart' as _i4;
+import 'package:voicechat_app/domain/models/scene_template.dart' as _i11;
 import 'package:voicechat_app/services/asr_service.dart' as _i5;
 
 // ignore_for_file: type=lint
@@ -417,6 +418,8 @@ class MockProjectDao extends _i1.Mock implements _i10.ProjectDao {
     String? model,
     double? temperature,
     List<String>? documents,
+    _i11.SceneType? sceneType,
+    Map<String, String>? promptFields,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -429,6 +432,8 @@ class MockProjectDao extends _i1.Mock implements _i10.ProjectDao {
             #model: model,
             #temperature: temperature,
             #documents: documents,
+            #sceneType: sceneType,
+            #promptFields: promptFields,
           },
         ),
         returnValue: _i6.Future<void>.value(),

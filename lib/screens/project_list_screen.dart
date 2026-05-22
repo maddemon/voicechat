@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../app_scaffold.dart';
+import '../config/scene_templates.dart';
 import '../domain/models/project.dart';
 import '../providers/project_provider.dart';
 import '../providers/chat_provider.dart';
@@ -27,7 +28,7 @@ class ProjectListScreen extends StatelessWidget {
               }
             },
           ),
-          title: const Text('主题'),
+          title: Text('主题', style: Theme.of(context).textTheme.titleSmall),
         ),
         Expanded(
           child: Consumer<ProjectProvider>(
@@ -110,11 +111,9 @@ class _ProjectCard extends StatelessWidget {
           backgroundColor: isCurrent
               ? Theme.of(context).colorScheme.primary
               : Theme.of(context).colorScheme.secondaryContainer,
-          child: Icon(
-            Icons.chat,
-            color: isCurrent
-                ? Theme.of(context).colorScheme.onPrimary
-                : Theme.of(context).colorScheme.onSecondaryContainer,
+          child: Text(
+            sceneTemplates[project.sceneType]?.icon ?? '💬',
+            style: const TextStyle(fontSize: 20.0),
           ),
         ),
         title: Text(
@@ -123,13 +122,11 @@ class _ProjectCard extends StatelessWidget {
             fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
           ),
         ),
-        subtitle: project.systemPrompt.isNotEmpty
-            ? Text(
-                project.systemPrompt,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              )
-            : null,
+        subtitle: Text(
+          sceneTemplates[project.sceneType]?.label ?? '探索',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         trailing: PopupMenuButton<String>(
           onSelected: (value) {
             switch (value) {

@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../domain/models/scene_template.dart';
+
 @DataClassName('ProjectRow')
 class Projects extends Table {
   TextColumn get id => text()();
@@ -15,6 +17,13 @@ class Projects extends Table {
   RealColumn get temperature => real()();
 
   TextColumn get documentsJson => text().named('documents_json').nullable()();
+
+  TextColumn get sceneType => textEnum<SceneType>()
+      .named('scene_type')
+      .withDefault(const Constant('casual'))();
+
+  TextColumn get promptFieldsJson =>
+      text().named('prompt_fields_json').nullable()();
 
   DateTimeColumn get updatedAt => dateTime().named('updated_at')();
 

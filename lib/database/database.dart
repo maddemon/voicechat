@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'tables.dart';
+import '../domain/models/scene_template.dart';
 
 part 'database.g.dart';
 
@@ -22,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration {
@@ -105,6 +106,18 @@ class AppDatabase extends _$AppDatabase {
           try {
             await customStatement(
               'ALTER TABLE document_metas ADD COLUMN display_name TEXT',
+            );
+          } catch (_) {}
+        }
+        if (from <= 8) {
+          try {
+            await customStatement(
+              'ALTER TABLE projects ADD COLUMN scene_type TEXT NOT NULL DEFAULT \'casual\'',
+            );
+          } catch (_) {}
+          try {
+            await customStatement(
+              'ALTER TABLE projects ADD COLUMN prompt_fields_json TEXT',
             );
           } catch (_) {}
         }

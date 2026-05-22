@@ -1,5 +1,6 @@
 import 'package:openai_dart/openai_dart.dart' as oai;
 
+import '../config/scene_templates.dart';
 import '../domain/models/project.dart';
 
 class ToolDefinitions {
@@ -9,20 +10,38 @@ class ToolDefinitions {
     Project project, {
     required bool searchEnabled,
   }) {
+    final preset = sceneTemplates[project.sceneType];
     final tools = <oai.Tool>[];
 
-    if (searchEnabled) {
-      tools.add(webSearchTool);
-    }
-
-    tools.addAll([
-      createDocumentTool,
-      summarizeToDocumentTool,
-      listDocumentsTool,
-    ]);
-
-    if (project.documents.isNotEmpty) {
-      tools.addAll([readDocumentTool, updateDocumentTool]);
+    if (preset != null) {
+      for (final toolName in preset.enabledTools) {
+        switch (toolName) {
+          case 'read_document':
+            tools.add(readDocumentTool);
+          case 'create_document':
+            tools.add(createDocumentTool);
+          case 'update_document':
+            tools.add(updateDocumentTool);
+          case 'list_documents':
+            tools.add(listDocumentsTool);
+          case 'summarize_to_document':
+            tools.add(summarizeToDocumentTool);
+          case 'web_search':
+            if (searchEnabled) tools.add(webSearchTool);
+        }
+      }
+    } else {
+      if (searchEnabled) {
+        tools.add(webSearchTool);
+      }
+      tools.addAll([
+        createDocumentTool,
+        summarizeToDocumentTool,
+        listDocumentsTool,
+      ]);
+      if (project.documents.isNotEmpty) {
+        tools.addAll([readDocumentTool, updateDocumentTool]);
+      }
     }
 
     return tools;

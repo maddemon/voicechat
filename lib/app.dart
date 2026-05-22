@@ -6,12 +6,12 @@ import 'screens/chat_list_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/diff_viewer_screen.dart';
 import 'screens/document_viewer_screen.dart';
+import 'screens/create_project_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/dual_sidebar_scaffold.dart';
-import 'utils/dialogs.dart';
 import 'providers/voice_chat_orchestrator.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'providers/chat_provider.dart';
@@ -39,7 +39,7 @@ class VoiceChatApp extends StatelessWidget {
           Widget? fab;
           if (state.matchedLocation == '/projects') {
             fab = FloatingActionButton(
-              onPressed: () => showCreateProjectDialog(context),
+              onPressed: () => context.go('/projects/new'),
               child: const Icon(Icons.add),
             );
           }
@@ -62,6 +62,12 @@ class VoiceChatApp extends StatelessWidget {
             path: '/projects',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: ProjectListScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/projects/new',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: CreateProjectScreen(),
             ),
           ),
           GoRoute(

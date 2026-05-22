@@ -6,7 +6,6 @@ import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
-import '../utils/dialogs.dart';
 
 class WelcomeView extends StatelessWidget {
   final VoidCallback onNewChat;
@@ -58,7 +57,7 @@ class WelcomeView extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.add),
                 tooltip: '新建主题',
-                onPressed: () => showCreateProjectDialog(context),
+                onPressed: () => context.go('/projects/new'),
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../../domain/models/project.dart';
+import '../../domain/models/scene_template.dart';
 
 class ProjectDao {
   final AppDatabase _db;
@@ -13,33 +14,45 @@ class ProjectDao {
 
   Future<Project> create(CreateProjectInput input) async {
     final now = DateTime.now();
-    final row = ProjectRow(
-      id: const Uuid().v4(),
+    final id = const Uuid().v4();
+    final sceneType = input.sceneType;
+    final promptFieldsJson =
+        input.promptFields.isNotEmpty ? jsonEncode(input.promptFields) : null;
+
+    await _db.into(_db.projects).insert(
+          ProjectsCompanion.insert(
+            id: id,
+            name: input.name,
+            systemPrompt: input.systemPrompt ?? '',
+            model: input.model ?? 'deepseek-v4-flash',
+            temperature: input.temperature ?? 0.7,
+            sceneType: Value(sceneType),
+            promptFieldsJson: promptFieldsJson != null
+                ? Value(promptFieldsJson)
+                : const Value.absent(),
+            updatedAt: now,
+            createdAt: now,
+          ),
+        );
+
+    return Project(
+      id: id,
       name: input.name,
       systemPrompt: input.systemPrompt ?? '',
       model: input.model ?? 'deepseek-v4-flash',
       temperature: input.temperature ?? 0.7,
-      documentsJson: null,
-      updatedAt: now,
+      sceneType: sceneType,
+      promptFields: input.promptFields,
       createdAt: now,
+      updatedAt: now,
     );
-
-    await _db.into(_db.projects).insert(
-          ProjectsCompanion.insert(
-            id: row.id,
-            name: row.name,
-            systemPrompt: row.systemPrompt,
-            model: row.model,
-            temperature: row.temperature,
-            updatedAt: row.updatedAt,
-            createdAt: row.createdAt,
-          ),
-        );
-
-    return _toDomain(row);
   }
 
   Future<Project> createWithId(Project project) async {
+    final promptFieldsJson = project.promptFields.isNotEmpty
+        ? jsonEncode(project.promptFields)
+        : null;
+
     await _db.into(_db.projects).insert(
           ProjectsCompanion.insert(
             id: project.id,
@@ -47,6 +60,10 @@ class ProjectDao {
             systemPrompt: project.systemPrompt,
             model: project.model,
             temperature: project.temperature,
+            sceneType: Value(project.sceneType),
+            promptFieldsJson: promptFieldsJson != null
+                ? Value(promptFieldsJson)
+                : const Value.absent(),
             updatedAt: project.updatedAt,
             createdAt: project.createdAt,
           ),
@@ -74,6 +91,8 @@ class ProjectDao {
     String? model,
     double? temperature,
     List<String>? documents,
+    SceneType? sceneType,
+    Map<String, String>? promptFields,
   }) async {
     final now = DateTime.now();
     await (_db.update(_db.projects)..where((t) => t.id.equals(id))).write(
@@ -87,6 +106,10 @@ class ProjectDao {
             temperature != null ? Value(temperature) : const Value.absent(),
         documentsJson: documents != null
             ? Value(jsonEncode(documents))
+            : const Value.absent(),
+        sceneType: sceneType != null ? Value(sceneType) : const Value.absent(),
+        promptFieldsJson: promptFields != null
+            ? Value(promptFields.isNotEmpty ? jsonEncode(promptFields) : null)
             : const Value.absent(),
         updatedAt: Value(now),
       ),
@@ -122,6 +145,14 @@ class ProjectDao {
       }
     }
 
+    Map<String, String> promptFields = {};
+    if (row.promptFieldsJson != null && row.promptFieldsJson!.isNotEmpty) {
+      final parsed = jsonDecode(row.promptFieldsJson!);
+      if (parsed is Map) {
+        promptFields = Map<String, String>.from(parsed);
+      }
+    }
+
     return Project(
       id: row.id,
       name: row.name,
@@ -130,6 +161,8 @@ class ProjectDao {
       model: row.model,
       temperature: row.temperature,
       documents: documents,
+      sceneType: row.sceneType,
+      promptFields: promptFields,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );

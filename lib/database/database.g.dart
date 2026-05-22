@@ -48,6 +48,19 @@ class $ProjectsTable extends Projects
   late final GeneratedColumn<String> documentsJson = GeneratedColumn<String>(
       'documents_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  late final GeneratedColumnWithTypeConverter<SceneType, String> sceneType =
+      GeneratedColumn<String>('scene_type', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant('casual'))
+          .withConverter<SceneType>($ProjectsTable.$convertersceneType);
+  static const VerificationMeta _promptFieldsJsonMeta =
+      const VerificationMeta('promptFieldsJson');
+  @override
+  late final GeneratedColumn<String> promptFieldsJson = GeneratedColumn<String>(
+      'prompt_fields_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -69,6 +82,8 @@ class $ProjectsTable extends Projects
         model,
         temperature,
         documentsJson,
+        sceneType,
+        promptFieldsJson,
         updatedAt,
         createdAt
       ];
@@ -125,6 +140,12 @@ class $ProjectsTable extends Projects
           documentsJson.isAcceptableOrUnknown(
               data['documents_json']!, _documentsJsonMeta));
     }
+    if (data.containsKey('prompt_fields_json')) {
+      context.handle(
+          _promptFieldsJsonMeta,
+          promptFieldsJson.isAcceptableOrUnknown(
+              data['prompt_fields_json']!, _promptFieldsJsonMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -160,6 +181,11 @@ class $ProjectsTable extends Projects
           .read(DriftSqlType.double, data['${effectivePrefix}temperature'])!,
       documentsJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}documents_json']),
+      sceneType: $ProjectsTable.$convertersceneType.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}scene_type'])!),
+      promptFieldsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}prompt_fields_json']),
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       createdAt: attachedDatabase.typeMapping
@@ -171,6 +197,9 @@ class $ProjectsTable extends Projects
   $ProjectsTable createAlias(String alias) {
     return $ProjectsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<SceneType, String, String> $convertersceneType =
+      const EnumNameConverter<SceneType>(SceneType.values);
 }
 
 class ProjectRow extends DataClass implements Insertable<ProjectRow> {
@@ -181,6 +210,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
   final String model;
   final double temperature;
   final String? documentsJson;
+  final SceneType sceneType;
+  final String? promptFieldsJson;
   final DateTime updatedAt;
   final DateTime createdAt;
   const ProjectRow(
@@ -191,6 +222,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       required this.model,
       required this.temperature,
       this.documentsJson,
+      required this.sceneType,
+      this.promptFieldsJson,
       required this.updatedAt,
       required this.createdAt});
   @override
@@ -206,6 +239,13 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
     map['temperature'] = Variable<double>(temperature);
     if (!nullToAbsent || documentsJson != null) {
       map['documents_json'] = Variable<String>(documentsJson);
+    }
+    {
+      map['scene_type'] =
+          Variable<String>($ProjectsTable.$convertersceneType.toSql(sceneType));
+    }
+    if (!nullToAbsent || promptFieldsJson != null) {
+      map['prompt_fields_json'] = Variable<String>(promptFieldsJson);
     }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -225,6 +265,10 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       documentsJson: documentsJson == null && nullToAbsent
           ? const Value.absent()
           : Value(documentsJson),
+      sceneType: Value(sceneType),
+      promptFieldsJson: promptFieldsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(promptFieldsJson),
       updatedAt: Value(updatedAt),
       createdAt: Value(createdAt),
     );
@@ -241,6 +285,9 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       model: serializer.fromJson<String>(json['model']),
       temperature: serializer.fromJson<double>(json['temperature']),
       documentsJson: serializer.fromJson<String?>(json['documentsJson']),
+      sceneType: $ProjectsTable.$convertersceneType
+          .fromJson(serializer.fromJson<String>(json['sceneType'])),
+      promptFieldsJson: serializer.fromJson<String?>(json['promptFieldsJson']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -256,6 +303,9 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       'model': serializer.toJson<String>(model),
       'temperature': serializer.toJson<double>(temperature),
       'documentsJson': serializer.toJson<String?>(documentsJson),
+      'sceneType': serializer
+          .toJson<String>($ProjectsTable.$convertersceneType.toJson(sceneType)),
+      'promptFieldsJson': serializer.toJson<String?>(promptFieldsJson),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -269,6 +319,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           String? model,
           double? temperature,
           Value<String?> documentsJson = const Value.absent(),
+          SceneType? sceneType,
+          Value<String?> promptFieldsJson = const Value.absent(),
           DateTime? updatedAt,
           DateTime? createdAt}) =>
       ProjectRow(
@@ -280,6 +332,10 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
         temperature: temperature ?? this.temperature,
         documentsJson:
             documentsJson.present ? documentsJson.value : this.documentsJson,
+        sceneType: sceneType ?? this.sceneType,
+        promptFieldsJson: promptFieldsJson.present
+            ? promptFieldsJson.value
+            : this.promptFieldsJson,
         updatedAt: updatedAt ?? this.updatedAt,
         createdAt: createdAt ?? this.createdAt,
       );
@@ -297,6 +353,10 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
       documentsJson: data.documentsJson.present
           ? data.documentsJson.value
           : this.documentsJson,
+      sceneType: data.sceneType.present ? data.sceneType.value : this.sceneType,
+      promptFieldsJson: data.promptFieldsJson.present
+          ? data.promptFieldsJson.value
+          : this.promptFieldsJson,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -312,6 +372,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           ..write('model: $model, ')
           ..write('temperature: $temperature, ')
           ..write('documentsJson: $documentsJson, ')
+          ..write('sceneType: $sceneType, ')
+          ..write('promptFieldsJson: $promptFieldsJson, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -319,8 +381,18 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, systemPrompt, summary, model,
-      temperature, documentsJson, updatedAt, createdAt);
+  int get hashCode => Object.hash(
+      id,
+      name,
+      systemPrompt,
+      summary,
+      model,
+      temperature,
+      documentsJson,
+      sceneType,
+      promptFieldsJson,
+      updatedAt,
+      createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -332,6 +404,8 @@ class ProjectRow extends DataClass implements Insertable<ProjectRow> {
           other.model == this.model &&
           other.temperature == this.temperature &&
           other.documentsJson == this.documentsJson &&
+          other.sceneType == this.sceneType &&
+          other.promptFieldsJson == this.promptFieldsJson &&
           other.updatedAt == this.updatedAt &&
           other.createdAt == this.createdAt);
 }
@@ -344,6 +418,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
   final Value<String> model;
   final Value<double> temperature;
   final Value<String?> documentsJson;
+  final Value<SceneType> sceneType;
+  final Value<String?> promptFieldsJson;
   final Value<DateTime> updatedAt;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -355,6 +431,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     this.model = const Value.absent(),
     this.temperature = const Value.absent(),
     this.documentsJson = const Value.absent(),
+    this.sceneType = const Value.absent(),
+    this.promptFieldsJson = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -367,6 +445,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     required String model,
     required double temperature,
     this.documentsJson = const Value.absent(),
+    this.sceneType = const Value.absent(),
+    this.promptFieldsJson = const Value.absent(),
     required DateTime updatedAt,
     required DateTime createdAt,
     this.rowid = const Value.absent(),
@@ -385,6 +465,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     Expression<String>? model,
     Expression<double>? temperature,
     Expression<String>? documentsJson,
+    Expression<String>? sceneType,
+    Expression<String>? promptFieldsJson,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -397,6 +479,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       if (model != null) 'model': model,
       if (temperature != null) 'temperature': temperature,
       if (documentsJson != null) 'documents_json': documentsJson,
+      if (sceneType != null) 'scene_type': sceneType,
+      if (promptFieldsJson != null) 'prompt_fields_json': promptFieldsJson,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -411,6 +495,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       Value<String>? model,
       Value<double>? temperature,
       Value<String?>? documentsJson,
+      Value<SceneType>? sceneType,
+      Value<String?>? promptFieldsJson,
       Value<DateTime>? updatedAt,
       Value<DateTime>? createdAt,
       Value<int>? rowid}) {
@@ -422,6 +508,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       documentsJson: documentsJson ?? this.documentsJson,
+      sceneType: sceneType ?? this.sceneType,
+      promptFieldsJson: promptFieldsJson ?? this.promptFieldsJson,
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -452,6 +540,13 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
     if (documentsJson.present) {
       map['documents_json'] = Variable<String>(documentsJson.value);
     }
+    if (sceneType.present) {
+      map['scene_type'] = Variable<String>(
+          $ProjectsTable.$convertersceneType.toSql(sceneType.value));
+    }
+    if (promptFieldsJson.present) {
+      map['prompt_fields_json'] = Variable<String>(promptFieldsJson.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -474,6 +569,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRow> {
           ..write('model: $model, ')
           ..write('temperature: $temperature, ')
           ..write('documentsJson: $documentsJson, ')
+          ..write('sceneType: $sceneType, ')
+          ..write('promptFieldsJson: $promptFieldsJson, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -1993,6 +2090,8 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   required String model,
   required double temperature,
   Value<String?> documentsJson,
+  Value<SceneType> sceneType,
+  Value<String?> promptFieldsJson,
   required DateTime updatedAt,
   required DateTime createdAt,
   Value<int> rowid,
@@ -2005,6 +2104,8 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<String> model,
   Value<double> temperature,
   Value<String?> documentsJson,
+  Value<SceneType> sceneType,
+  Value<String?> promptFieldsJson,
   Value<DateTime> updatedAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -2039,6 +2140,15 @@ class $$ProjectsTableFilterComposer
 
   ColumnFilters<String> get documentsJson => $composableBuilder(
       column: $table.documentsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<SceneType, SceneType, String> get sceneType =>
+      $composableBuilder(
+          column: $table.sceneType,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get promptFieldsJson => $composableBuilder(
+      column: $table.promptFieldsJson,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -2079,6 +2189,13 @@ class $$ProjectsTableOrderingComposer
       column: $table.documentsJson,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get sceneType => $composableBuilder(
+      column: $table.sceneType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get promptFieldsJson => $composableBuilder(
+      column: $table.promptFieldsJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -2115,6 +2232,12 @@ class $$ProjectsTableAnnotationComposer
 
   GeneratedColumn<String> get documentsJson => $composableBuilder(
       column: $table.documentsJson, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SceneType, String> get sceneType =>
+      $composableBuilder(column: $table.sceneType, builder: (column) => column);
+
+  GeneratedColumn<String> get promptFieldsJson => $composableBuilder(
+      column: $table.promptFieldsJson, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2153,6 +2276,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             Value<String> model = const Value.absent(),
             Value<double> temperature = const Value.absent(),
             Value<String?> documentsJson = const Value.absent(),
+            Value<SceneType> sceneType = const Value.absent(),
+            Value<String?> promptFieldsJson = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -2165,6 +2290,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             model: model,
             temperature: temperature,
             documentsJson: documentsJson,
+            sceneType: sceneType,
+            promptFieldsJson: promptFieldsJson,
             updatedAt: updatedAt,
             createdAt: createdAt,
             rowid: rowid,
@@ -2177,6 +2304,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             required String model,
             required double temperature,
             Value<String?> documentsJson = const Value.absent(),
+            Value<SceneType> sceneType = const Value.absent(),
+            Value<String?> promptFieldsJson = const Value.absent(),
             required DateTime updatedAt,
             required DateTime createdAt,
             Value<int> rowid = const Value.absent(),
@@ -2189,6 +2318,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             model: model,
             temperature: temperature,
             documentsJson: documentsJson,
+            sceneType: sceneType,
+            promptFieldsJson: promptFieldsJson,
             updatedAt: updatedAt,
             createdAt: createdAt,
             rowid: rowid,
