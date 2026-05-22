@@ -1,7 +1,8 @@
 # P2：记忆系统
 
 > 依赖：无 | 前置：现有 Chat/Message 表 + chatSummary 机制
-> 数据库迁移：v7 → v8 | 预估新增文件：6 | 预估修改文件：6
+> 数据库迁移：v9 → v10 | 预估新增文件：6 | 预估修改文件：6
+> ⚠️ 基于 P1 完成后的代码基线（schemaVersion=9，Projects 表已有 scene_type 字段）
 
 ---
 
@@ -11,11 +12,12 @@
 - **步骤必须按序执行**：Step 1→2→3→4→5→6→7→8→9→10
 - **Step 7-8-9 可并行**：UI/触发/噪声控制互不依赖
 - **关键现有代码**：
-  - `lib/database/database.dart` — schemaVersion 为 P1 完成后的版本
-  - `lib/data/repositories/chat_repository/chat_stream.dart` — _executeToolCall() 当前处理 read_document / web_search / create_document / update_document / list_documents / summarize_to_document
+  - `lib/database/database.dart` — schemaVersion 为 P1 完成后的版本（v9）
+  - `lib/services/tool_definitions.dart` — ToolDefinitions.getEnabledTools() 决定启用哪些工具
+  - `lib/services/tool_executor.dart` — ToolExecutor.execute() 处理工具执行，当前支持 web_search / read_document / create_document / update_document / list_documents / summarize_to_document
   - `lib/data/repositories/chat_repository/chat_summary.dart` — 已有摘要生成逻辑，记忆生成可复用其 LLM 调用模式
-  - `lib/providers/voice_chat_orchestrator.dart` — _onLlmStreamComplete() 是 debounce 实现位置
-- **前置产出**：ChatStreamMixin 构造函数已有 DocumentService, DiffService（P0），_executeToolCall() 已有文档工具分支（P0）
+  - `lib/providers/voice_chat_orchestrator.dart` — 需确认 LLM 流完成后的回调位置
+- **前置产出**：P0 重构后工具执行在 ToolExecutor 中（非 ChatStreamMixin._executeToolCall），P1 已在 ToolDefinitions 中实现场景感知工具启用
 
 ---
 
@@ -49,7 +51,7 @@ class Memories extends Table {
 }
 ```
 
-**迁移**：schema version +1，创建 Memories 表。
+**迁移**：schema version +1（v9→v10），创建 Memories 表。
 
 ### Step 2：MemoryDao
 
@@ -112,15 +114,18 @@ class Memory {
 
 ### Step 5：search_memory Tool
 
-**文件**：`lib/data/repositories/chat_repository/chat_stream.dart`（修改）
+**文件**：`lib/services/tool_definitions.dart`（修改）— 新增 searchMemoryTool 工具定义
 
-新增 search_memory 工具定义和执行分支。
+**文件**：`lib/services/tool_executor.dart`（修改）— 新增 search_memory 执行分支
+
+⚠️ **架构变更**：工具定义在 `ToolDefinitions`，工具执行在 `ToolExecutor`（非 ChatStreamMixin._executeToolCall）。
 
 ### Step 6：add_to_favorites Tool
 
-**文件**：`lib/data/repositories/chat_repository/chat_stream.dart`（修改）
+**文件**：`lib/services/tool_definitions.dart`（修改）— 新增 addToFavoritesTool 工具定义
 
-新增 add_to_favorites 工具定义和执行分支。
+**文件**：`lib/services/tool_executor.dart`（修改）— 新增 add_to_favorites 执行分支
+
 - 调用 MemoryService.addFavorite()
 - 存入 Memories 表（type: insight, source: user_favorite）
 
@@ -134,6 +139,8 @@ class Memory {
 ### Step 8：自动记忆生成触发
 
 **文件**：`lib/providers/voice_chat_orchestrator.dart`（修改）
+
+⚠️ **注意**：需确认当前 VoiceChatOrchestrator 中 LLM 流完成后的回调方法名。原设计假设有 `_onLlmStreamComplete()`，实际方法名可能不同。
 
 **触发策略**（防并发）：
 - debounce 方案：对话结束后 3 秒无新输入才触发
@@ -192,7 +199,7 @@ getIt.registerSingleton<MemoryService>(MemoryService(
 
 **MemoryService 不直接持有 LlmService**：
 
-LlmService 不是 getIt 单例，由 ChatStreamMixin 内部创建，且 apiKey 运行时可能变更。如果 MemoryService 直接持有 LlmService，apiKey 变更后会调用失败。
+⚠️ **架构变更**：P0 重构后 LLM 调用通过 `LlmClient`，`LlmClient` 也不是 getIt 单例（在 ChatStreamMixin 中按需 setLlmClient）。MemoryService 保持原方案的回调设计，但回调实现需适配当前 `LlmClient` 的创建方式。
 
 **方案**：MemoryService 通过回调获取 LLM 能力：
 
@@ -219,7 +226,9 @@ Future<String> callLlmSync(List<Map<String, String>> messages) async {
 }
 ```
 
-ChatRepository / ChatStreamMixin 注入 MemoryService（P2 阶段追加构造函数参数，见 P0 Step 4）。
+ChatRepository / ChatStreamMixin 注入 MemoryService。
+
+⚠️ **注意**：当前 ChatStreamMixin 不直接持有 MemoryService，MemoryService 应注入 ToolExecutor（用于 search_memory / add_to_favorites 工具执行）。ChatStreamMixin 构造函数不变。
 
 ---
 

@@ -1,7 +1,8 @@
 # P1：场景预设系统
 
 > 依赖：无 | 前置：现有 Project 模型
-> 数据库迁移：v6 → v7 | 预估新增文件：4 | 预估修改文件：5
+> 数据库迁移：v8 → v9 | 预估新增文件：4 | 预估修改文件：5
+> ⚠️ 基于 P0 重构后的代码基线（schemaVersion=8，工具机制已拆分为 ToolDefinitions + ToolExecutor）
 
 ---
 
@@ -13,8 +14,10 @@
 - **关键现有代码**：
   - `lib/database/tables.dart` — Projects 表当前字段：id, name, systemPrompt, summary, model, temperature, documentsJson, updatedAt, createdAt
   - `lib/domain/models/project.dart` — Project 类当前无 sceneType 字段
-  - `lib/data/repositories/chat_repository/chat_stream.dart` — _getEnabledTools() 当前根据 project.documents 和 searchService 判断工具
-- **前置 P0 产出**：ChatStreamMixin 构造函数已扩展（DocumentService, DiffService），_getEnabledTools() 需基于此继续修改
+  - `lib/services/tool_definitions.dart` — ToolDefinitions.getEnabledTools() 当前根据 project.documents 和 searchEnabled 判断工具
+  - `lib/services/tool_executor.dart` — ToolExecutor.execute() 处理工具执行
+  - `lib/data/repositories/chat_repository/chat_stream.dart` — ChatStreamMixin 通过 ToolDefinitions + ToolExecutor 驱动工具调用
+- **前置 P0 产出**：P0 重构后架构已变：工具定义在 ToolDefinitions，工具执行在 ToolExecutor，ChatStreamMixin 不再直接持有 DocumentService/DiffService
 
 ---
 
@@ -100,7 +103,7 @@ TextColumn get sceneType => textEnum<SceneType>().named('scene_type')
     .withDefault(const Constant('casual'))();
 ```
 
-**迁移**：schema version +1，添加 scene_type 列，默认值 'casual'。
+**迁移**：schema version +1（v8→v9），添加 scene_type 列，默认值 'casual'；添加 prompt_fields_json 列，默认 null。
 
 **文件**：`lib/domain/models/project.dart`（修改）
 - Project 类新增 sceneType 字段
@@ -118,28 +121,45 @@ TextColumn get sceneType => textEnum<SceneType>().named('scene_type')
 
 ### Step 6：工具启用改为场景感知
 
-**文件**：`lib/data/repositories/chat_repository/chat_stream.dart`（修改）
+**文件**：`lib/services/tool_definitions.dart`（修改）
 
-`_getEnabledTools()` 改为根据 project.sceneType 查询预设的 enabledTools：
+⚠️ **架构变更**：P0 重构后，`_getEnabledTools()` 不在 ChatStreamMixin 中，而是 `ToolDefinitions.getEnabledTools()` 静态方法。
+
+`ToolDefinitions.getEnabledTools()` 改为根据 project.sceneType 查询预设的 enabledTools：
 
 ```dart
-List<Map<String, dynamic>> _getEnabledTools(Project project) {
+static List<oai.Tool> getEnabledTools(
+  Project project, {
+  required bool searchEnabled,
+}) {
   final preset = sceneTemplates[project.sceneType];
-  final tools = <Map<String, dynamic>>[];
+  final tools = <oai.Tool>[];
   for (final toolName in preset.enabledTools) {
     switch (toolName) {
-      case 'read_document': tools.addAll(documentReadTools);
-      case 'create_document': tools.addAll(documentCreateTool);
-      case 'update_document': tools.addAll(documentUpdateTool);
-      case 'list_documents': tools.addAll(documentListTool);
-      case 'web_search': if (_searchService.hasApiKey) tools.addAll(webSearchTool);
-      case 'search_memory': if (_memoryService != null) tools.addAll(memorySearchTool);
-      // ... 其他工具
+      case 'read_document':
+        tools.add(readDocumentTool);
+      case 'create_document':
+        tools.add(createDocumentTool);
+      case 'update_document':
+        tools.add(updateDocumentTool);
+      case 'list_documents':
+        tools.add(listDocumentsTool);
+      case 'summarize_to_document':
+        tools.add(summarizeToDocumentTool);
+      case 'web_search':
+        if (searchEnabled) tools.add(webSearchTool);
+      // P2 阶段新增：
+      // case 'search_memory': tools.add(searchMemoryTool);
+      // case 'add_to_favorites': tools.add(addToFavoritesTool);
+      // P5 阶段新增：
+      // case 'ask_question': tools.add(askQuestionTool);
     }
   }
   return tools;
 }
 ```
+
+同时修改 `chatStreamWithTools()` 中的调用，将 `searchEnabled` 传入。
 
 ### Step 7：场景切换 UI
 

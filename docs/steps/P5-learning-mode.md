@@ -2,6 +2,7 @@
 
 > 依赖：P1（场景预设） | 关键：架构变更
 > 数据库迁移：无 | 预估新增文件：0 | 预估修改文件：3
+> ⚠️ 基于 P0 重构后的代码基线：工具执行在 ToolExecutor 中，异步回调需经过 ToolExecutor 而非 ChatStreamMixin
 
 ---
 
@@ -11,11 +12,12 @@
 - **步骤必须按序执行**：Step 1→2→3→4→5，其中 Step 1-2 是架构变更，必须先完成
 - **这是唯一架构级变更**：引入异步 tool 回调机制（ChatStreamMixin ↔ VoiceChatOrchestrator），务必仔细测试
 - **关键现有代码**：
-  - `lib/data/repositories/chat_repository/chat_stream.dart` — _executeToolCall() 当前所有 tool 都是同步返回 Future\<String\>
+  - `lib/services/tool_executor.dart` — ToolExecutor.execute() 当前所有 tool 都是同步返回 Future\<String\>
+  - `lib/services/tool_definitions.dart` — ToolDefinitions.getEnabledTools() 决定启用哪些工具
   - `lib/providers/voice_chat_orchestrator.dart` — ConversationMode 当前：idle, listening, recording, processing, speaking
   - `lib/config/scene_templates.dart` — 学习模式预设（P1 已创建）
 - **前置产出**：
-  - P0：ChatStreamMixin 构造函数已有 DocumentService, DiffService
+  - P0：ToolExecutor 封装工具执行（非 ChatStreamMixin._executeToolCall）
   - P1：SceneType.learning + learning 模式预设
   - P2：MemoryService + search_memory tool（学习模式可用）
 
@@ -32,7 +34,7 @@
 
 `ask_question` 的结果需要等用户语音回复，不能像 `read_document` 一样同步返回。
 
-当前 `_executeToolCall()` 是同步返回 `Future<String>`，但 ask_question 需要等待用户输入（异步跨多个组件）。
+当前 `ToolExecutor.execute()` 是同步返回 `Future<List<ToolExecutionResult>>`，但 ask_question 需要等待用户输入（异步跨多个组件）。
 
 ---
 
@@ -40,7 +42,9 @@
 
 ### Step 1：异步 Tool 回调架构
 
-**文件**：`lib/data/repositories/chat_repository/chat_stream.dart`（修改）
+**文件**：`lib/services/tool_executor.dart`（修改）
+
+⚠️ **架构变更**：P0 重构后工具执行在 `ToolExecutor` 中（非 ChatStreamMixin），异步回调需绑定在 ToolExecutor 上。
 
 新增异步 tool 回调接口：
 
@@ -50,16 +54,34 @@ typedef AsyncToolCallback = Future<String> Function(
   Map<String, dynamic> args,
 );
 
-class ChatStreamMixin {
-  AsyncToolCallback? onAsyncToolCall;
+class ToolExecutor implements ToolExecutorBase {
+  // ... 现有字段
+  AsyncToolCallback? onAsyncToolCall;  // P5 新增
 
-  Future<String> _executeToolCall(Project project, ToolCall tc) async {
-    // 现有同步工具...
-    if (tc.name == 'ask_question') {
-      // 交给 Orchestrator 处理，等待用户回复
-      return onAsyncToolCall?.call(tc.name, tc.arguments) ?? '用户未回复';
+  @override
+  Future<List<ToolExecutionResult>> execute(
+    Project project,
+    List<CompletedToolCall> toolCalls,
+  ) async {
+    final results = <ToolExecutionResult>[];
+    for (final tc in toolCalls) {
+      try {
+        final args = jsonDecode(tc.arguments) as Map<String, dynamic>;
+        if (tc.name == 'ask_question') {
+          // 交给 Orchestrator 处理，等待用户回复
+          final result = await onAsyncToolCall?.call(tc.name, args) ?? '用户未回复';
+          results.add(ToolExecutionResult(
+            toolCallId: tc.id,
+            toolName: tc.name,
+            result: result,
+            success: true,
+          ));
+        } else {
+          // 现有同步工具...
+        }
+      } catch (e) { /* ... */ }
     }
-    // ...
+    return results;
   }
 }
 ```
@@ -68,16 +90,16 @@ class ChatStreamMixin {
 
 **文件**：`lib/providers/voice_chat_orchestrator.dart`（修改）
 
-**前置修改**：ChatRepository 需暴露 ChatStreamMixin 的 setter。
+**前置修改**：ChatStreamMixin 需暴露 ToolExecutor 的访问。
 
-当前 `ChatRepository._streamMixin` 是私有的，Orchestrator 无法直接访问。需要在 ChatRepository 上暴露：
+当前 `ChatStreamMixin._toolExecutor` 是私有的，Orchestrator 无法直接访问。需要在 ChatStreamMixin 上暴露：
 
 ```dart
-// lib/data/repositories/chat_repository.dart
-ChatStreamMixin get streamMixin => _streamMixin;
+// lib/data/repositories/chat_repository/chat_stream.dart
+ToolExecutor get toolExecutor => _toolExecutor;
 ```
 
-Orchestrator 通过 `chatRepository.streamMixin.onAsyncToolCall` 绑定回调。
+Orchestrator 通过 `chatRepository.streamMixin.toolExecutor.onAsyncToolCall` 绑定回调。
 
 **新增状态**：
 
@@ -91,7 +113,7 @@ enum ConversationMode {
 **绑定回调**：
 ```dart
 void _bindAsyncToolCallback() {
-  _chatRepository.chatStreamMixin.onAsyncToolCall = _handleAsyncTool;
+  _chatRepository.streamMixin.toolExecutor.onAsyncToolCall = _handleAsyncTool;
 }
 
 Future<String> _handleAsyncTool(String name, Map<String, dynamic> args) async {
@@ -117,7 +139,9 @@ Future<String> _handleAsyncTool(String name, Map<String, dynamic> args) async {
 
 ### Step 3：ask_question Tool 定义
 
-**文件**：`lib/data/repositories/chat_repository/chat_stream.dart`（修改）
+**文件**：`lib/services/tool_definitions.dart`（修改）— 新增 askQuestionTool 工具定义
+
+**文件**：`lib/services/tool_executor.dart`（修改）— 已在 Step 1 中处理执行分支
 
 ```json
 {
