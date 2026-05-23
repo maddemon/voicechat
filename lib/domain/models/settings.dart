@@ -78,7 +78,7 @@ class AppSettings {
     this.deepseekApiKey = '',
     this.model = 'deepseek-v4-flash',
     this.ttsEnabled = true,
-    this.ttsSpeed = 0.5,
+    this.ttsSpeed = 1.0,
     this.maxHistoryLength = 20,
     this.interactionMode = InteractionMode.button,
     this.xunfeiAppId = '',
@@ -197,7 +197,7 @@ class AppSettings {
       deepseekApiKey: map['deepseekApiKey'] ?? '',
       model: map['model'] ?? 'deepseek-v4-flash',
       ttsEnabled: map['ttsEnabled'] == 'true',
-      ttsSpeed: double.tryParse(map['ttsSpeed'] ?? '') ?? 0.5,
+      ttsSpeed: double.tryParse(map['ttsSpeed'] ?? '') ?? 1.0,
       maxHistoryLength: int.tryParse(map['maxHistoryLength'] ?? '') ?? 20,
       interactionMode: InteractionMode.values.firstWhere(
         (e) => e.name == map['interactionMode'],

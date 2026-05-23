@@ -99,6 +99,7 @@ Future<void> configureDependencies() async {
         model: model,
         temperature: temperature,
       ),
+      isLlmAvailable: () => getIt<ChatRepository>().isLlmAvailable,
       embeddingService: getIt<EmbeddingService>(),
     ),
   );

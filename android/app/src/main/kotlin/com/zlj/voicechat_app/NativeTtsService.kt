@@ -14,7 +14,7 @@ class NativeTtsService(private val context: Context) {
     private var tts: TextToSpeech? = null
     private var isReady = false
     private var channel: MethodChannel? = null
-    private var speechRate = 0.5f
+    private var speechRate = 1.0f
     private var pendingSpeak: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -38,9 +38,12 @@ class NativeTtsService(private val context: Context) {
                     result.success(null)
                 }
                 "setSpeed" -> {
-                    speechRate = (call.argument<Double>("speed") ?: 0.5).toFloat()
-                    tts?.setSpeechRate(speechRate)
-                    Log.d("NativeTts", "setSpeed=$speechRate")
+                    val newRate = (call.argument<Double>("speed") ?: 1.0).toFloat()
+                    if (newRate != speechRate) {
+                        speechRate = newRate
+                        tts?.setSpeechRate(speechRate)
+                        Log.d("NativeTts", "setSpeed=$speechRate")
+                    }
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -194,7 +197,6 @@ class NativeTtsService(private val context: Context) {
     }
 
     private fun doSpeak(text: String) {
-        tts?.setSpeechRate(speechRate)
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voicechat_${System.currentTimeMillis()}")
     }
 

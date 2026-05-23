@@ -29,7 +29,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _apiKeyController;
   bool _obscureApiKey = true;
-  double _ttsSpeed = 0.5;
+  double _ttsSpeed = 1.0;
   double _vadMinSilenceDuration = 3.0;
   int _interruptDelayMs = 1000;
   double _audioDetectionThreshold = 0.5;

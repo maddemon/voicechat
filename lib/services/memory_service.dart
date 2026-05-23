@@ -18,9 +18,12 @@ typedef LlmCall = Future<String> Function({
   double temperature,
 });
 
+typedef IsLlmAvailable = bool Function();
+
 class MemoryService {
   final MemoryDao _dao;
   final LlmCall _llmCall;
+  final IsLlmAvailable _isLlmAvailable;
   EmbeddingService _embeddingService;
 
   static const int _memoryGenerationInterval = 5;
@@ -32,9 +35,11 @@ class MemoryService {
   MemoryService({
     required MemoryDao memoryDao,
     required LlmCall llmCall,
+    required IsLlmAvailable isLlmAvailable,
     required EmbeddingService embeddingService,
   })  : _dao = memoryDao,
         _llmCall = llmCall,
+        _isLlmAvailable = isLlmAvailable,
         _embeddingService = embeddingService;
 
   void clearEmbeddingCache() {
@@ -52,6 +57,7 @@ class MemoryService {
     required String recentMessages,
     String? projectId,
   }) async {
+    if (!_isLlmAvailable()) return;
     try {
       final prompt = '从以下对话中提取值得长期记住的关键信息。\n'
           '每条信息一行，格式：内容 | 关键词1,关键词2,关键词3\n'

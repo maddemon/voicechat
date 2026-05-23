@@ -66,6 +66,8 @@ class ChatRepository {
     _summaryMixin.setLlmClient(_llmClient);
   }
 
+  bool get isLlmAvailable => _llmClient != null;
+
   void updateSearchConfig({
     required SearchEngine searchEngine,
     required String searchApiKey,
