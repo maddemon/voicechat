@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/project_provider.dart';
+import '../../database/database.dart';
 import '../../domain/models/project.dart';
+import 'document_list_item.dart';
 
 class DocumentListSection extends StatefulWidget {
   final Project project;
@@ -19,34 +21,34 @@ class DocumentListSection extends StatefulWidget {
 }
 
 class _DocumentListSectionState extends State<DocumentListSection> {
-  Map<String, String> _displayNames = {};
+  List<DocumentMetaRow> _documentMetas = [];
 
   @override
   void initState() {
     super.initState();
-    _loadDisplayNames();
+    _loadDocumentMetas();
   }
 
   @override
   void didUpdateWidget(covariant DocumentListSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.project.documents != widget.project.documents) {
-      _loadDisplayNames();
+      _loadDocumentMetas();
     }
   }
 
-  Future<void> _loadDisplayNames() async {
+  Future<void> _loadDocumentMetas() async {
     if (widget.project.documents.isEmpty) {
-      if (mounted) setState(() => _displayNames = {});
+      if (mounted) setState(() => _documentMetas = []);
       return;
     }
     try {
-      final names = await context
+      final metas = await context
           .read<ProjectProvider>()
-          .loadDocDisplayNames(widget.project.id);
-      if (mounted) setState(() => _displayNames = names);
+          .listDocumentMetas(widget.project.id);
+      if (mounted) setState(() => _documentMetas = metas);
     } catch (_) {
-      if (mounted) setState(() => _displayNames = {});
+      if (mounted) setState(() => _documentMetas = []);
     }
   }
 
@@ -55,7 +57,7 @@ class _DocumentListSectionState extends State<DocumentListSection> {
       type: FileType.custom,
       allowedExtensions: ['md', 'txt'],
     );
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.files.single.path != null && context.mounted) {
       await context.read<ProjectProvider>().addDocument(
             widget.project.id,
             result.files.single.path!,
@@ -66,6 +68,11 @@ class _DocumentListSectionState extends State<DocumentListSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final metaMap = <String, DocumentMetaRow>{};
+    for (final meta in _documentMetas) {
+      metaMap[meta.id] = meta;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -108,15 +115,24 @@ class _DocumentListSectionState extends State<DocumentListSection> {
             ),
           )
         else
-          ...widget.project.documents.map((docId) => ListTile(
-                leading: const Icon(Icons.description),
-                title: Text(
-                  _displayNames[docId] ?? docId,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          ...widget.project.documents.map((docId) {
+            final meta = metaMap[docId];
+            if (meta != null) {
+              return DocumentListItem(
+                meta: meta,
+                projectId: widget.project.id,
+                dense: true,
                 onTap: () => widget.onView(docId),
-              )),
+                onRefresh: _loadDocumentMetas,
+              );
+            }
+            return ListTile(
+              leading: const Icon(Icons.description),
+              title: Text(docId, maxLines: 1, overflow: TextOverflow.ellipsis),
+              dense: true,
+              onTap: () => widget.onView(docId),
+            );
+          }),
       ],
     );
   }

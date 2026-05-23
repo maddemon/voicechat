@@ -8,6 +8,8 @@ import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
+import 'project/chat_list_item.dart';
+import 'project/document_list_item.dart';
 
 class AppSidebar extends StatefulWidget {
   const AppSidebar({super.key});
@@ -97,239 +99,20 @@ class _AppSidebarState extends State<AppSidebar> {
 
   void _switchToChat(Chat chat) async {
     final chatProvider = context.read<ChatProvider>();
+    final navProvider = context.read<NavigationStackProvider>();
+    final router = GoRouter.of(context);
     await chatProvider.switchChat(chat);
     if (context.mounted) {
       dualSidebarKey.currentState?.closeAll();
-      context.read<NavigationStackProvider>().navigate('/chat');
-      context.go('/chat');
+      navProvider.navigate('/chat');
+      router.go('/chat');
     }
-  }
-
-  Future<String?> _showInputDialog({
-    required String title,
-    required String initialValue,
-    required String label,
-  }) {
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController(text: initialValue);
-        return AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isEmpty) return;
-                Navigator.of(ctx).pop(value);
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<bool> _showConfirmDialog({
-    required String title,
-    required String message,
-  }) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    ).then((v) => v ?? false);
-  }
-
-  Future<void> _renameChat(Chat chat) async {
-    final newTitle = await _showInputDialog(
-      title: '修改聊天标题',
-      initialValue: chat.title,
-      label: '标题',
-    );
-    if (newTitle != null && newTitle.isNotEmpty) {
-      await context.read<ChatProvider>().updateChatTitle(chat.id, newTitle);
-    }
-  }
-
-  Future<void> _deleteChat(Chat chat) async {
-    final confirmed = await _showConfirmDialog(
-      title: '删除聊天',
-      message: '确定要删除"${chat.title}"吗？此操作不可恢复。',
-    );
-    if (confirmed) {
-      await context.read<ChatProvider>().deleteChat(chat.id);
-      if (mounted) _loadData();
-    }
-  }
-
-  Future<void> _renameDocument(String docId, String currentDisplayName) async {
-    final newName = await _showInputDialog(
-      title: '修改文档名称',
-      initialValue: currentDisplayName,
-      label: '名称',
-    );
-    if (newName != null &&
-        newName.isNotEmpty &&
-        newName != currentDisplayName) {
-      try {
-        final projectProvider = context.read<ProjectProvider>();
-        await projectProvider.renameDocument(
-          projectProvider.currentProject.id,
-          docId,
-          newName,
-        );
-        if (mounted) {
-          _loadDocuments(projectProvider.currentProject.id);
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('重命名失败: $e')),
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _deleteDocument(String docId, String displayName) async {
-    final confirmed = await _showConfirmDialog(
-      title: '删除文档',
-      message: '确定要删除"$displayName"吗？此操作不可恢复。',
-    );
-    if (confirmed) {
-      try {
-        final projectProvider = context.read<ProjectProvider>();
-        await projectProvider.removeDocument(
-          projectProvider.currentProject.id,
-          docId,
-        );
-        if (mounted) {
-          _loadDocuments(projectProvider.currentProject.id);
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('删除失败: $e')),
-          );
-        }
-      }
-    }
-  }
-
-  void _showChatMenu(Chat chat) {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('修改标题'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _renameChat(chat);
-              },
-            ),
-            ListTile(
-              leading:
-                  Icon(Icons.delete, color: Theme.of(ctx).colorScheme.error),
-              title: Text('删除',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteChat(chat);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showDocumentMenu(DocumentMetaRow meta) {
-    final displayName = meta.displayName ?? meta.id;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('修改名称'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _renameDocument(meta.id, displayName);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('历史版本'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _showDocumentHistory(meta.id, displayName);
-              },
-            ),
-            ListTile(
-              leading:
-                  Icon(Icons.delete, color: Theme.of(ctx).colorScheme.error),
-              title: Text('删除',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteDocument(meta.id, displayName);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showDocumentHistory(String docId, String displayName) {
-    showDialog(
-      context: context,
-      builder: (ctx) => _DocumentHistoryDialog(
-        projectId: context.read<ProjectProvider>().currentProject.id,
-        docId: docId,
-        displayName: displayName,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final projectId = context.read<ProjectProvider>().currentProject.id;
 
     return Material(
       child: Column(
@@ -451,7 +234,7 @@ class _AppSidebarState extends State<AppSidebar> {
           Expanded(
             child: _selectedSegment == 0
                 ? _buildChatList(colorScheme)
-                : _buildDocumentList(colorScheme),
+                : _buildDocumentList(colorScheme, projectId),
           ),
           Container(
             decoration: BoxDecoration(
@@ -504,30 +287,22 @@ class _AppSidebarState extends State<AppSidebar> {
               ),
             ),
           ),
-          ...entry.value.map((chat) => _buildChatItem(chat, colorScheme)),
+          ...entry.value.map((chat) => ChatListItem(
+                chat: chat,
+                selected:
+                    context.read<ChatProvider>().currentChat?.id == chat.id,
+                showSubtitle: false,
+                onTap: () => _switchToChat(chat),
+                onRefresh: () {
+                  if (mounted) _loadData();
+                },
+              )),
         ];
       }).toList(),
     );
   }
 
-  Widget _buildChatItem(Chat chat, ColorScheme colorScheme) {
-    final chatProvider = context.read<ChatProvider>();
-    final isActive = chatProvider.currentChat?.id == chat.id;
-    return ListTile(
-      selected: isActive,
-      selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.3),
-      leading: const Icon(Icons.chat, size: 18),
-      title: Text(
-        chat.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onTap: () => _switchToChat(chat),
-      onLongPress: () => _showChatMenu(chat),
-    );
-  }
-
-  Widget _buildDocumentList(ColorScheme colorScheme) {
+  Widget _buildDocumentList(ColorScheme colorScheme, String projectId) {
     if (_allDocumentMetas.isEmpty) {
       return Center(
         child: Text(
@@ -543,108 +318,21 @@ class _AppSidebarState extends State<AppSidebar> {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       children: _allDocumentMetas.map((meta) {
-        return _buildDocumentItem(meta, colorScheme);
-      }).toList(),
-    );
-  }
-
-  Widget _buildDocumentItem(DocumentMetaRow meta, ColorScheme colorScheme) {
-    final displayName = meta.displayName ?? meta.id;
-    return ListTile(
-      leading: const Icon(Icons.description, size: 18),
-      title: Text(
-        displayName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onTap: () {
-        dualSidebarKey.currentState?.closeAll();
-        final projectProvider = context.read<ProjectProvider>();
-        context.push(
-          '/document-viewer?projectId=${Uri.encodeComponent(projectProvider.currentProject.id)}&documentId=${Uri.encodeComponent(meta.id)}',
-        );
-      },
-      onLongPress: () => _showDocumentMenu(meta),
-    );
-  }
-}
-
-class _DocumentHistoryDialog extends StatelessWidget {
-  final String projectId;
-  final String docId;
-  final String displayName;
-
-  const _DocumentHistoryDialog({
-    required this.projectId,
-    required this.docId,
-    required this.displayName,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final projectProvider = context.read<ProjectProvider>();
-
-    return Dialog(
-      child: FutureBuilder<List<String>>(
-        future: projectProvider.listSnapshots(projectId, docId),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SizedBox(
-              height: 200,
-              child: Center(child: CircularProgressIndicator()),
+        return DocumentListItem(
+          meta: meta,
+          projectId: projectId,
+          showSubtitle: false,
+          onTap: () {
+            dualSidebarKey.currentState?.closeAll();
+            context.push(
+              '/document-viewer?projectId=${Uri.encodeComponent(projectId)}&documentId=${Uri.encodeComponent(meta.id)}',
             );
-          }
-          final snapshots = snapshot.data ?? [];
-          return SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    '$displayName - 历史版本',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (snapshots.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text('暂无历史版本'),
-                  )
-                else
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: snapshots.length,
-                      itemBuilder: (context, index) {
-                        final ts = snapshots[index];
-                        final dt =
-                            DateTime.fromMillisecondsSinceEpoch(int.parse(ts));
-                        return ListTile(
-                          leading: const Icon(Icons.history),
-                          title: Text(
-                            '${dt.year}-'
-                            '${dt.month.toString().padLeft(2, '0')}-'
-                            '${dt.day.toString().padLeft(2, '0')} '
-                            '${dt.hour.toString().padLeft(2, '0')}:'
-                            '${dt.minute.toString().padLeft(2, '0')}',
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('关闭'),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+          },
+          onRefresh: () {
+            if (mounted) _loadDocuments(projectId);
+          },
+        );
+      }).toList(),
     );
   }
 }

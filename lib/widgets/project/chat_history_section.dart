@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../utils/time_formatter.dart';
+import '../../domain/models/chat.dart';
+import 'chat_list_item.dart';
 
 class ChatHistorySection extends StatelessWidget {
-  final List chats;
-  final Function(dynamic) onChatSelected;
+  final List<Chat> chats;
+  final Function(Chat) onChatSelected;
 
   const ChatHistorySection({
     super.key,
@@ -34,17 +35,8 @@ class ChatHistorySection extends StatelessWidget {
             ),
           )
         else
-          ...chats.map((chat) => ListTile(
-                leading: const Icon(Icons.chat),
-                title: Text(chat.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  formatRelativeTime(chat.updatedAt),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
+          ...chats.map((chat) => ChatListItem(
+                chat: chat,
                 dense: true,
                 onTap: () => onChatSelected(chat),
               )),

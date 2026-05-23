@@ -10,7 +10,11 @@ class DocumentMetaDao {
 
   Future<List<DocumentMetaRow>> getByProjectId(String projectId) async {
     return await (_db.select(_db.documentMetas)
-          ..where((t) => t.projectId.equals(projectId)))
+          ..where((t) => t.projectId.equals(projectId))
+          ..orderBy([
+            (t) => OrderingTerm(
+                expression: t.lastModified, mode: OrderingMode.desc)
+          ]))
         .get();
   }
 
