@@ -48,14 +48,18 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   @override
   void notify();
 
+  void _handleError(Object e, StackTrace stackTrace) {
+    errorMessage = ErrorHandler.handleError(e, stackTrace);
+    state = ChatState.error;
+    notify();
+  }
+
   Future<void> loadChats(String? projectId) async {
     try {
       chats = await repository.getChats(projectId);
       notify();
     } catch (e, stackTrace) {
-      errorMessage = ErrorHandler.handleError(e, stackTrace);
-      state = ChatState.error;
-      notify();
+      _handleError(e, stackTrace);
     }
   }
 
@@ -63,9 +67,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     try {
       return await repository.searchChats(projectId, query);
     } catch (e, stackTrace) {
-      errorMessage = ErrorHandler.handleError(e, stackTrace);
-      state = ChatState.error;
-      notify();
+      _handleError(e, stackTrace);
       return [];
     }
   }
@@ -146,7 +148,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     currentStreamingContent = '';
     currentStreamingReasoning = '';
     lastGeneratedTitle = '';
-    isInThinkTag = false;
+    resetThinkTag();
     notify();
 
     try {
@@ -174,9 +176,9 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           switch (event) {
             case ChatTextEvent(:final token, :final isReasoning):
               if (isReasoning) {
-                reasoningBuffer.write(token);
+                writeReasoningToBuffer(token);
               } else {
-                tokenBuffer.write(token);
+                writeTokenToBuffer(token);
               }
             case ChatToolCallsStartedEvent(:final toolCalls):
               onToolCallsStarted(toolCalls);
@@ -201,15 +203,15 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         },
         onDone: () async {
           if (streamSubscription == null) return;
-          typingTimer?.cancel();
-          if (tokenBuffer.isNotEmpty || reasoningBuffer.isNotEmpty) {
+          cancelTypingAnimation();
+          if (hasBufferedContent) {
             flushBuffers();
           }
-          if (currentStreamingContent.isNotEmpty ||
+          if (fullStreamingContent.isNotEmpty ||
               currentStreamingReasoning.isNotEmpty) {
             final fullContent = currentStreamingReasoning.isNotEmpty
-                ? '${AppConfig.thinkTag}$currentStreamingReasoning${AppConfig.thinkEndTag}\n\n$currentStreamingContent'
-                : currentStreamingContent;
+                ? '${AppConfig.thinkTag}$currentStreamingReasoning${AppConfig.thinkEndTag}\n\n$fullStreamingContent'
+                : fullStreamingContent;
             final docChanges = List<DocumentChange>.from(documentChanges);
             clearDocumentChanges();
             final qOptions = questionOptionsFromStatuses();
@@ -229,7 +231,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
             // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
             // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
             final cleanContent = currentStreamingReasoning.isNotEmpty
-                ? currentStreamingContent
+                ? fullStreamingContent
                 : fullContent;
             final reasoning = currentStreamingReasoning.isNotEmpty
                 ? currentStreamingReasoning
@@ -239,8 +241,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
               reasoningContent: reasoning,
             ));
           }
-          final savedContent = currentStreamingContent;
-          final savedReasoning = currentStreamingReasoning;
+          final savedContent = fullStreamingContent;
           currentStreamingContent = '';
           currentStreamingReasoning = '';
           clearThinkingSteps();
@@ -270,9 +271,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         },
         onError: (error, stackTrace) {
           streamSubscription = null;
-          typingTimer?.cancel();
-          tokenBuffer.clear();
-          reasoningBuffer.clear();
+          cancelTypingAnimation();
+          clearBuffers();
           errorMessage = ErrorHandler.handleError(error, stackTrace);
           state = ChatState.error;
           notify();

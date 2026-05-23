@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:provider/provider.dart';
 
-import 'config/app_config.dart';
 import 'database/database.dart';
 import 'database/daos/project_dao.dart';
 import 'database/daos/message_dao.dart';
@@ -13,6 +12,7 @@ import 'database/daos/document_meta_dao.dart';
 import 'database/daos/memory_dao.dart';
 import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
+import 'data/repositories/document_repository.dart';
 import 'data/repositories/nonsense_filter_repository.dart';
 import 'services/nonsense_filter_service.dart';
 import 'services/diff_service.dart';
@@ -71,6 +71,20 @@ Future<void> configureDependencies() async {
     ),
   );
 
+  getIt.registerSingleton<DocumentRepository>(
+    DocumentRepository(documentService: getIt<DocumentService>()),
+  );
+
+  getIt.registerLazySingleton<EmbeddingService>(() {
+    final settings = getIt<SettingsProvider>().settings;
+    return EmbeddingService(
+      baseUrl: settings.embeddingBaseUrl,
+      apiKey: settings.embeddingApiKey,
+      model: settings.embeddingModel,
+      endpoint: settings.embeddingEndpoint,
+    );
+  });
+
   // MemoryService 使用 lazy 回调获取 LLM 能力（运行时从 ChatRepository 获取）
   getIt.registerSingleton<MemoryService>(
     MemoryService(
@@ -85,22 +99,15 @@ Future<void> configureDependencies() async {
         model: model,
         temperature: temperature,
       ),
+      embeddingService: getIt<EmbeddingService>(),
     ),
   );
 
-  getIt.registerLazySingleton<EmbeddingService>(() {
-    final settings = getIt<SettingsProvider>().settings;
-    return EmbeddingService(
-      baseUrl: settings.embeddingBaseUrl,
-      apiKey: settings.embeddingApiKey,
-      model: settings.embeddingModel,
-      endpoint: settings.embeddingEndpoint,
-    );
-  });
+  getIt.registerSingleton<SearchService>(SearchService());
 
   getIt.registerSingleton<ToolExecutor>(
     ToolExecutor(
-      searchService: SearchService(),
+      searchService: getIt<SearchService>(),
       documentService: getIt<DocumentService>(),
       projectRepository: getIt<ProjectRepository>(),
       memoryService: getIt<MemoryService>(),
@@ -112,6 +119,9 @@ Future<void> configureDependencies() async {
       chatDao: getIt<ChatDao>(),
       messageDao: getIt<MessageDao>(),
       toolExecutor: getIt<ToolExecutor>(),
+      searchService: getIt<SearchService>(),
+      documentService: getIt<DocumentService>(),
+      memoryService: getIt<MemoryService>(),
     ),
   );
   getIt.registerSingleton<NonsenseFilterRepository>(
@@ -125,14 +135,19 @@ Future<void> configureDependencies() async {
   // 注意：这些 Provider 需要在 Widget 树中通过 Provider 包裹
   // 这里注册是为了可以在测试中被 mock
   getIt.registerFactory<ProjectProvider>(
-    () =>
-        ProjectProvider(repository: getIt<ProjectRepository>())..loadProjects(),
+    () => ProjectProvider(
+      repository: getIt<ProjectRepository>(),
+      documentRepository: getIt<DocumentRepository>(),
+    )..loadProjects(),
   );
   getIt.registerFactory<ChatProvider>(
-    () => ChatProvider(repository: getIt<ChatRepository>()),
+    () => ChatProvider(
+      repository: getIt<ChatRepository>(),
+      memoryService: getIt<MemoryService>(),
+    ),
   );
 
-  getIt<DocumentService>().onDocumentChanged = () {
+  getIt<DocumentRepository>().onDocumentChanged = () {
     try {
       getIt<ProjectProvider>().loadProjects();
     } catch (_) {}
@@ -169,7 +184,7 @@ void disposeDependencies() {
 
 void rebuildEmbeddingService() {
   getIt.resetLazySingleton<EmbeddingService>();
-  getIt<MemoryService>().clearEmbeddingCache();
+  getIt<MemoryService>().updateEmbeddingService(getIt<EmbeddingService>());
 }
 
 // ─── 辅助 Widget：自动注入 Provider ─────────────────────────

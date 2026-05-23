@@ -4,12 +4,10 @@ import '../domain/models/thinking_step.dart';
 import '../domain/models/tool_call_status.dart';
 import '../utils/markdown_style_builder.dart';
 
-class ThinkingPanel extends StatelessWidget {
+class ThinkingPanel extends StatefulWidget {
   final List<ThinkingStep> steps;
   final bool isStreaming;
   final String messageId;
-  final bool expanded;
-  final ValueChanged<bool> onExpandedChanged;
   final void Function(String optionLabel)? onOptionSelected;
 
   const ThinkingPanel({
@@ -17,26 +15,31 @@ class ThinkingPanel extends StatelessWidget {
     required this.steps,
     required this.isStreaming,
     required this.messageId,
-    required this.expanded,
-    required this.onExpandedChanged,
     this.onOptionSelected,
   });
 
-  bool get _hasContent => steps.isNotEmpty;
+  @override
+  State<ThinkingPanel> createState() => _ThinkingPanelState();
+}
 
-  List<ThinkingStep> get _visibleSteps => steps.where((s) {
+class _ThinkingPanelState extends State<ThinkingPanel> {
+  bool _expanded = false;
+
+  bool get _hasContent => widget.steps.isNotEmpty;
+
+  List<ThinkingStep> get _visibleSteps => widget.steps.where((s) {
         if (s is ToolCallStep) return s.status.toolName != 'ask_question';
         return true;
       }).toList();
 
-  ToolCallStatus? get _questionStatus => steps
+  ToolCallStatus? get _questionStatus => widget.steps
       .whereType<ToolCallStep>()
       .where((s) => s.status.toolName == 'ask_question')
       .firstOrNull
       ?.status;
 
   bool get _showOptions {
-    if (isStreaming) return false;
+    if (widget.isStreaming) return false;
     final q = _questionStatus;
     if (q == null) return false;
     return q.phase == ToolCallPhase.done &&
@@ -44,18 +47,18 @@ class ThinkingPanel extends StatelessWidget {
         q.options!.isNotEmpty;
   }
 
-  int get _completedSteps => steps
+  int get _completedSteps => widget.steps
       .where((s) =>
           (s is ToolCallStep && s.status.phase == ToolCallPhase.done) ||
           (s is ReasoningStep && !s.isStreaming))
       .length;
 
-  bool get _isWorking => isStreaming && _hasContent;
+  bool get _isWorking => widget.isStreaming && _hasContent;
 
   String get _headerLabel {
     if (_isWorking) {
       ToolCallStep? runningStep;
-      for (final s in steps.whereType<ToolCallStep>()) {
+      for (final s in widget.steps.whereType<ToolCallStep>()) {
         if (s.status.phase == ToolCallPhase.running) {
           runningStep = s;
           break;
@@ -83,7 +86,7 @@ class ThinkingPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
-          onTap: () => onExpandedChanged(!expanded),
+          onTap: () => setState(() => _expanded = !_expanded),
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 10,
@@ -121,7 +124,7 @@ class ThinkingPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Icon(
-                  expanded
+                  _expanded
                       ? Icons.keyboard_arrow_up
                       : Icons.keyboard_arrow_down,
                   size: 14,
@@ -155,7 +158,7 @@ class ThinkingPanel extends StatelessWidget {
             ),
           ),
           crossFadeState:
-              expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+              _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
           duration: const Duration(milliseconds: 200),
         ),
         const SizedBox(height: 8),
@@ -235,7 +238,37 @@ class ThinkingPanel extends StatelessWidget {
     );
   }
 
-  Widget buildOptionButtons(BuildContext context) {
+}
+
+class ThinkingPanelOptions extends StatelessWidget {
+  final List<ThinkingStep> steps;
+  final bool isStreaming;
+  final void Function(String optionLabel)? onOptionSelected;
+
+  const ThinkingPanelOptions({
+    super.key,
+    required this.steps,
+    required this.isStreaming,
+    this.onOptionSelected,
+  });
+
+  ToolCallStatus? get _questionStatus => steps
+      .whereType<ToolCallStep>()
+      .where((s) => s.status.toolName == 'ask_question')
+      .firstOrNull
+      ?.status;
+
+  bool get _showOptions {
+    if (isStreaming) return false;
+    final q = _questionStatus;
+    if (q == null) return false;
+    return q.phase == ToolCallPhase.done &&
+        q.options != null &&
+        q.options!.isNotEmpty;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!_showOptions) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final status = _questionStatus!;

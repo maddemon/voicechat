@@ -1,6 +1,5 @@
 import 'package:openai_dart/openai_dart.dart' as oai;
 
-import '../../config/app_config.dart';
 import '../../database/daos/chat_dao.dart';
 import '../../database/daos/message_dao.dart';
 import '../../domain/models/chat.dart';
@@ -10,12 +9,15 @@ import '../../domain/models/question_option.dart';
 import '../../domain/models/thinking_step.dart';
 import '../../domain/models/settings.dart';
 import '../../services/asr_service.dart';
+import '../../services/document_service.dart';
 import '../../services/llm_client.dart';
+import '../../services/memory_service.dart';
 import '../../services/search_service.dart';
 import '../../services/tool_executor.dart';
 import 'chat_repository/chat_crud.dart';
 import 'chat_repository/chat_stream.dart';
 import 'chat_repository/chat_summary.dart';
+import 'chat_repository/conversation_context_builder.dart';
 
 class ChatRepository {
   final AsrService _asrService;
@@ -31,6 +33,9 @@ class ChatRepository {
     required ChatDao chatDao,
     required MessageDao messageDao,
     required ToolExecutor toolExecutor,
+    required SearchService searchService,
+    required DocumentService documentService,
+    required MemoryService memoryService,
   })  : _asrService = asrService ?? AsrService(),
         _messageDao = messageDao {
     if (apiKey.isNotEmpty) {
@@ -39,8 +44,13 @@ class ChatRepository {
     _crudMixin = ChatCrudMixin(chatDao: chatDao, messageDao: messageDao);
     _streamMixin = ChatStreamMixin(
       llmClient: _llmClient,
-      searchService: SearchService(),
+      searchService: searchService,
       toolExecutor: toolExecutor,
+      contextBuilder: ConversationContextBuilder(
+        documentService: documentService,
+        memoryService: memoryService,
+        chatDao: chatDao,
+      ),
     );
     _summaryMixin = ChatSummaryMixin(
       llmClient: _llmClient,

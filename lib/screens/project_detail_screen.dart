@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../config/scene_templates.dart';
@@ -7,7 +6,6 @@ import '../domain/models/project.dart';
 import '../domain/models/scene_template.dart';
 import '../providers/project_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/document_service.dart';
 import '../services/prompt_polish_service.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
@@ -52,12 +50,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       return;
     }
     try {
-      final documentService = GetIt.instance<DocumentService>();
-      final metas = await documentService.listDocumentMetas(widget.project.id);
-      final names = <String, String>{};
-      for (final meta in metas) {
-        names[meta.id] = meta.displayName ?? meta.id;
-      }
+      final names = await context
+          .read<ProjectProvider>()
+          .loadDocDisplayNames(widget.project.id);
       if (mounted) setState(() => _docDisplayNames = names);
     } catch (_) {}
   }

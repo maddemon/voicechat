@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/recording_provider.dart';
-import 'voice_composer/animated_text_field.dart';
 import 'voice_composer/plus_menu.dart';
+import 'voice_composer/recording_gesture_controller.dart';
 import 'voice_composer/text_input.dart';
 import 'voice_composer/voice_button.dart';
 
@@ -126,28 +126,18 @@ class _VoiceComposerState extends State<VoiceComposer> {
     Widget child = _buildNormalMode();
 
     if (!isTextActive) {
+      final recordingProvider = context.read<RecordingProvider>();
+      final gestureController = RecordingGestureController(
+        provider: recordingProvider,
+        onVoiceStart: widget.onVoiceStart,
+        onVoiceEnd: widget.onVoiceEnd,
+        isStreaming: widget.isStreaming,
+      );
       child = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onLongPressStart: (_) async {
-          if (widget.isStreaming) return;
-          await widget.onVoiceStart();
-        },
-        onLongPressMoveUpdate: (details) {
-          final provider = context.read<RecordingProvider>();
-          if (provider.isRecording) {
-            provider.setCancelling(details.localOffsetFromOrigin.dy < -80.0);
-          }
-        },
-        onLongPressEnd: (_) {
-          final provider = context.read<RecordingProvider>();
-          if (!provider.isRecording) return;
-          if (provider.isCancelling) {
-            provider.cancelRecording();
-          } else {
-            widget.onVoiceEnd();
-          }
-          provider.setCancelling(false);
-        },
+        onLongPressStart: gestureController.onLongPressStart,
+        onLongPressMoveUpdate: gestureController.onLongPressMoveUpdate,
+        onLongPressEnd: gestureController.onLongPressEnd,
         child: _buildNormalMode(),
       );
     }
@@ -156,8 +146,9 @@ class _VoiceComposerState extends State<VoiceComposer> {
   }
 
   Widget _buildNormalMode() {
-    final recordingProvider = context.watch<RecordingProvider>();
-    final isRecording = recordingProvider.isRecording;
+    final isRecording = context.select<RecordingProvider, bool>(
+      (p) => p.isRecording,
+    );
 
     final theme = Theme.of(context);
     final borderColor = theme.colorScheme.outlineVariant;

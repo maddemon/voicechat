@@ -6,11 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/scroll_utils.dart' as scroll_utils;
 
 /// 抽取自 _ChatScreenState 的流式消息处理逻辑
 /// 使用 mixin 需要在 _ChatScreenState 中把字段改为 public
 mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
-  // 由使用此 mixin 的 State 类提供这些字段
   InMemoryChatController get chatController;
   ScrollController get scrollController;
   bool get isStreaming;
@@ -18,6 +18,9 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   ChatState get previousState;
   set previousState(ChatState v);
   String get streamingPlaceholderId;
+  String get agentId;
+  String get previousTitle;
+  set previousTitle(String v);
   VoidCallback get onLoadCurrentMessages;
   Function(ChatProvider) get onSpeakLastAssistantMessage;
 
@@ -65,7 +68,8 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       }
 
       final title = provider.lastGeneratedTitle;
-      if (title.isNotEmpty) {
+      if (title.isNotEmpty && title != previousTitle) {
+        previousTitle = title;
         setState(() {});
       }
 
@@ -89,7 +93,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
     if (!isStreaming) return;
     final context = this.context;
     final provider = context.read<ChatProvider>();
-    final content = provider.currentStreamingContent;
+    final content = provider.fullStreamingContent;
     final reasoning = provider.currentStreamingReasoning;
 
     if (content.isEmpty && reasoning.isEmpty) return;
@@ -99,7 +103,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
 
     final placeholderMsg = TextMessage(
       id: streamingPlaceholderId,
-      authorId: 'agent',
+      authorId: agentId,
       createdAt: DateTime.now().toUtc(),
       text: content,
     );
@@ -131,17 +135,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) {
-        scrollController.animateTo(
-          scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
+  void _scrollToBottom() => scroll_utils.scrollToBottom(scrollController);
 
   void disposeStreaming() {
     _providerSubscription?.cancel();

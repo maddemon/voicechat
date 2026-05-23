@@ -17,6 +17,7 @@ import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
 import 'chat/chat_streaming_mixin.dart';
+import '../utils/scroll_utils.dart' as scroll_utils;
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -32,6 +33,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   final ScrollController scrollController = ScrollController();
   final _currentUser = const User(id: 'user');
   final _agent = const User(id: 'agent');
+  @override
+  String get agentId => _agent.id;
   final TextEditingController textController = TextEditingController();
   final FocusNode focusNode = FocusNode();
   final GlobalKey composerKey = GlobalKey();
@@ -39,6 +42,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   bool isStreaming = false;
   @override
   ChatState previousState = ChatState.idle;
+  @override
+  String previousTitle = '';
   bool isComposerMaximized = false;
   @override
   bool deepThinkingEnabled = false;
@@ -106,16 +111,19 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     );
   }
 
-  void scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) {
-        scrollController.animateTo(
-          scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+  void scrollToBottom() => scroll_utils.scrollToBottom(scrollController);
+
+  bool _ensureApiKey() {
+    final settingsProvider = context.read<SettingsProvider>();
+    if (!settingsProvider.hasApiKey) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先在设置中配置 API Key')),
+      );
+      return false;
+    }
+    context.read<ChatProvider>().updateApiKey(settingsProvider.apiKey);
+    return true;
   }
 
   Future<void> sendMessage(String text) async {
@@ -123,17 +131,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
-    final settingsProvider = context.read<SettingsProvider>();
 
-    if (!settingsProvider.hasApiKey) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先在设置中配置 API Key')),
-      );
-      return;
-    }
-
-    chatProvider.updateApiKey(settingsProvider.apiKey);
+    if (!_ensureApiKey()) return;
 
     if (chatProvider.currentChat == null) {
       await chatProvider.createChat(
@@ -145,6 +144,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     // 避免消息重复（ChatProvider 也会将消息加入 _messages）
 
     try {
+      final settingsProvider = context.read<SettingsProvider>();
       final deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
       final model = settingsProvider.settings.model;
       dev.log(
@@ -173,18 +173,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     if (audioPath == null || !mounted) return;
 
     final projectProvider = context.read<ProjectProvider>();
-    final settingsProvider = context.read<SettingsProvider>();
     final chatProvider = context.read<ChatProvider>();
 
-    if (!settingsProvider.hasApiKey) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先在设置中配置 API Key')),
-      );
-      return;
-    }
-
-    chatProvider.updateApiKey(settingsProvider.apiKey);
+    if (!_ensureApiKey()) return;
 
     if (chatProvider.currentChat == null) {
       await chatProvider.createChat(
@@ -204,11 +195,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     String recognizedText;
     try {
-      final vadAsrService = context.read<VoiceChatOrchestrator>().vadAsrService;
-      if (!vadAsrService.isInitialized) {
-        await vadAsrService.initialize();
-      }
-      recognizedText = await vadAsrService.recognizeFile(audioPath);
+      recognizedText =
+          await context.read<VoiceChatOrchestrator>().recognizeFile(audioPath);
     } catch (e) {
       if (!mounted) return;
       final msgs = chatController.messages.toList();
@@ -264,65 +252,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     chatProvider.clearCurrentChat();
     if (!context.mounted) return;
     chatController.setMessages([]);
-  }
-
-  /// 更新流式占位消息:确保 chatController 中始终只有一条流式占位消息
-  /// 每次调用都会更新占位消息,触发 Chat widget 重建以显示最新流式内容
-  @override
-  void updateStreamingPlaceholder() {
-    // 如果不在流式状态,不插入占位消息
-    if (!isStreaming) return;
-
-    final provider = context.read<ChatProvider>();
-    final content = provider.currentStreamingContent;
-    final reasoning = provider.currentStreamingReasoning;
-
-    // 如果流式内容为空，不显示占位消息
-    if (content.isEmpty && reasoning.isEmpty) return;
-
-    // 检查是否已经有流式占位消息
-    final existingIndex = chatController.messages
-        .indexWhere((m) => m.id == streamingPlaceholderId);
-
-    final placeholderMsg = TextMessage(
-      id: streamingPlaceholderId,
-      authorId: _agent.id,
-      createdAt: DateTime.now().toUtc(),
-      text: content, // 使用实际内容,触发 Chat widget 重建
-    );
-
-    if (existingIndex >= 0) {
-      // 已存在:更新占位消息,触发 Chat widget 重建
-      chatController.updateMessage(
-        chatController.messages[existingIndex],
-        placeholderMsg,
-      );
-    } else {
-      // 不存在:插入新的占位消息
-      chatController.insertMessage(placeholderMsg);
-      scrollToBottom();
-    }
-  }
-
-  /// 流式完成后移除占位消息
-  @override
-  void removeStreamingPlaceholder() {
-    final existing =
-        chatController.messages.whereType<TextMessage>().firstWhere(
-              (m) => m.id == streamingPlaceholderId,
-              orElse: () => TextMessage(
-                id: '',
-                authorId: '',
-                createdAt: DateTime.now().toUtc(),
-                text: '',
-              ),
-            );
-    if (existing.id.isNotEmpty) {
-      chatController.removeMessage(existing);
-      dev.log('[ChatScreen] Removed streaming placeholder', name: 'Debug');
-    } else {
-      dev.log('[ChatScreen] No streaming placeholder to remove', name: 'Debug');
-    }
   }
 
   @override

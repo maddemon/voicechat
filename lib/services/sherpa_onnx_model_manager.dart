@@ -13,12 +13,6 @@ class SherpaOnnxModelManager {
 
   static const _assetsBase = 'assets/sherpa_models';
 
-  static const _assetFiles = [
-    '$_assetsBase/silero_vad.onnx',
-    '$_assetsBase/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx',
-    '$_assetsBase/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt',
-  ];
-
   Future<String> get _modelBasePath async {
     final dir = await getApplicationSupportDirectory();
     return '${dir.path}/sherpa_models';

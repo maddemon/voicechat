@@ -3,21 +3,24 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i6;
+import 'dart:async' as _i7;
 
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i12;
-import 'package:openai_dart/openai_dart.dart' as _i7;
-import 'package:voicechat_app/data/repositories/chat_repository.dart' as _i4;
+import 'package:mockito/src/dummies.dart' as _i13;
+import 'package:openai_dart/openai_dart.dart' as _i8;
+import 'package:voicechat_app/data/repositories/chat_repository.dart' as _i5;
 import 'package:voicechat_app/data/repositories/chat_repository/chat_stream.dart'
-    as _i13;
-import 'package:voicechat_app/database/daos/message_dao.dart' as _i11;
+    as _i14;
+import 'package:voicechat_app/database/daos/message_dao.dart' as _i12;
+import 'package:voicechat_app/database/database.dart' as _i4;
 import 'package:voicechat_app/domain/models/chat.dart' as _i3;
+import 'package:voicechat_app/domain/models/memory.dart' as _i16;
 import 'package:voicechat_app/domain/models/message.dart' as _i2;
-import 'package:voicechat_app/domain/models/project.dart' as _i8;
-import 'package:voicechat_app/domain/models/question_option.dart' as _i9;
-import 'package:voicechat_app/domain/models/settings.dart' as _i5;
-import 'package:voicechat_app/domain/models/thinking_step.dart' as _i10;
+import 'package:voicechat_app/domain/models/project.dart' as _i9;
+import 'package:voicechat_app/domain/models/question_option.dart' as _i10;
+import 'package:voicechat_app/domain/models/settings.dart' as _i6;
+import 'package:voicechat_app/domain/models/thinking_step.dart' as _i11;
+import 'package:voicechat_app/services/memory_service.dart' as _i15;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -54,10 +57,20 @@ class _FakeChat_1 extends _i1.SmartFake implements _i3.Chat {
         );
 }
 
+class _FakeMemoryRow_2 extends _i1.SmartFake implements _i4.MemoryRow {
+  _FakeMemoryRow_2(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
 /// A class which mocks [ChatRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
+class MockChatRepository extends _i1.Mock implements _i5.ChatRepository {
   MockChatRepository() {
     _i1.throwOnMissingStub(this);
   }
@@ -73,7 +86,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
 
   @override
   void updateSearchConfig({
-    required _i5.SearchEngine? searchEngine,
+    required _i6.SearchEngine? searchEngine,
     required String? searchApiKey,
     String? searchApiUser = '',
   }) =>
@@ -110,17 +123,17 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
       );
 
   @override
-  _i6.Future<List<_i3.Chat>> getRecentChats(int? limit) => (super.noSuchMethod(
+  _i7.Future<List<_i3.Chat>> getRecentChats(int? limit) => (super.noSuchMethod(
         Invocation.method(
           #getRecentChats,
           [limit],
         ),
-        returnValue: _i6.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
-      ) as _i6.Future<List<_i3.Chat>>);
+        returnValue: _i7.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
+      ) as _i7.Future<List<_i3.Chat>>);
 
   @override
-  _i6.Future<List<_i7.ChatMessage>> buildContext({
-    required _i8.Project? project,
+  _i7.Future<List<_i8.ChatMessage>> buildContext({
+    required _i9.Project? project,
     required List<_i2.ChatMessage>? history,
     required String? currentUserMessage,
     String? chatSummary,
@@ -147,12 +160,12 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           },
         ),
         returnValue:
-            _i6.Future<List<_i7.ChatMessage>>.value(<_i7.ChatMessage>[]),
-      ) as _i6.Future<List<_i7.ChatMessage>>);
+            _i7.Future<List<_i8.ChatMessage>>.value(<_i8.ChatMessage>[]),
+      ) as _i7.Future<List<_i8.ChatMessage>>);
 
   @override
-  _i6.Stream<String> chatStream({
-    required _i8.Project? project,
+  _i7.Stream<String> chatStream({
+    required _i9.Project? project,
     required List<_i2.ChatMessage>? history,
     required String? userMessage,
     String? chatSummary,
@@ -174,11 +187,11 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #defaultModel: defaultModel,
           },
         ),
-        returnValue: _i6.Stream<String>.empty(),
-      ) as _i6.Stream<String>);
+        returnValue: _i7.Stream<String>.empty(),
+      ) as _i7.Stream<String>);
 
   @override
-  _i6.Future<_i2.ChatMessage> saveUserMessage({
+  _i7.Future<_i2.ChatMessage> saveUserMessage({
     required String? chatId,
     required String? content,
     String? audioPath,
@@ -193,7 +206,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #audioPath: audioPath,
           },
         ),
-        returnValue: _i6.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
+        returnValue: _i7.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
           this,
           Invocation.method(
             #saveUserMessage,
@@ -205,15 +218,15 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             },
           ),
         )),
-      ) as _i6.Future<_i2.ChatMessage>);
+      ) as _i7.Future<_i2.ChatMessage>);
 
   @override
-  _i6.Future<_i2.ChatMessage> saveAssistantMessage({
+  _i7.Future<_i2.ChatMessage> saveAssistantMessage({
     required String? chatId,
     required String? content,
     List<_i2.DocumentChange>? documentChanges = const [],
-    List<_i9.QuestionOption>? questionOptions = const [],
-    List<_i10.ThinkingStep>? thinkingSteps = const [],
+    List<_i10.QuestionOption>? questionOptions = const [],
+    List<_i11.ThinkingStep>? thinkingSteps = const [],
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -227,7 +240,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #thinkingSteps: thinkingSteps,
           },
         ),
-        returnValue: _i6.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
+        returnValue: _i7.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
           this,
           Invocation.method(
             #saveAssistantMessage,
@@ -241,10 +254,10 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             },
           ),
         )),
-      ) as _i6.Future<_i2.ChatMessage>);
+      ) as _i7.Future<_i2.ChatMessage>);
 
   @override
-  _i6.Future<List<_i2.ChatMessage>> getHistory(
+  _i7.Future<List<_i2.ChatMessage>> getHistory(
     String? chatId, {
     int? limit = 50,
   }) =>
@@ -255,17 +268,17 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
           {#limit: limit},
         ),
         returnValue:
-            _i6.Future<List<_i2.ChatMessage>>.value(<_i2.ChatMessage>[]),
-      ) as _i6.Future<List<_i2.ChatMessage>>);
+            _i7.Future<List<_i2.ChatMessage>>.value(<_i2.ChatMessage>[]),
+      ) as _i7.Future<List<_i2.ChatMessage>>);
 
   @override
-  _i6.Future<_i3.Chat> createChat({String? projectId}) => (super.noSuchMethod(
+  _i7.Future<_i3.Chat> createChat({String? projectId}) => (super.noSuchMethod(
         Invocation.method(
           #createChat,
           [],
           {#projectId: projectId},
         ),
-        returnValue: _i6.Future<_i3.Chat>.value(_FakeChat_1(
+        returnValue: _i7.Future<_i3.Chat>.value(_FakeChat_1(
           this,
           Invocation.method(
             #createChat,
@@ -273,10 +286,10 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             {#projectId: projectId},
           ),
         )),
-      ) as _i6.Future<_i3.Chat>);
+      ) as _i7.Future<_i3.Chat>);
 
   @override
-  _i6.Future<void> updateChatTitle(
+  _i7.Future<void> updateChatTitle(
     String? chatId,
     String? title,
   ) =>
@@ -288,30 +301,30 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             title,
           ],
         ),
-        returnValue: _i6.Future<void>.value(),
-        returnValueForMissingStub: _i6.Future<void>.value(),
-      ) as _i6.Future<void>);
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
 
   @override
-  _i6.Future<_i3.Chat?> getChat(String? chatId) => (super.noSuchMethod(
+  _i7.Future<_i3.Chat?> getChat(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #getChat,
           [chatId],
         ),
-        returnValue: _i6.Future<_i3.Chat?>.value(),
-      ) as _i6.Future<_i3.Chat?>);
+        returnValue: _i7.Future<_i3.Chat?>.value(),
+      ) as _i7.Future<_i3.Chat?>);
 
   @override
-  _i6.Future<List<_i3.Chat>> getChats(String? projectId) => (super.noSuchMethod(
+  _i7.Future<List<_i3.Chat>> getChats(String? projectId) => (super.noSuchMethod(
         Invocation.method(
           #getChats,
           [projectId],
         ),
-        returnValue: _i6.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
-      ) as _i6.Future<List<_i3.Chat>>);
+        returnValue: _i7.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
+      ) as _i7.Future<List<_i3.Chat>>);
 
   @override
-  _i6.Future<List<_i3.Chat>> searchChats(
+  _i7.Future<List<_i3.Chat>> searchChats(
     String? projectId,
     String? query,
   ) =>
@@ -323,11 +336,11 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             query,
           ],
         ),
-        returnValue: _i6.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
-      ) as _i6.Future<List<_i3.Chat>>);
+        returnValue: _i7.Future<List<_i3.Chat>>.value(<_i3.Chat>[]),
+      ) as _i7.Future<List<_i3.Chat>>);
 
   @override
-  _i6.Future<List<_i11.MessageSearchResult>> searchMessagesByContent({
+  _i7.Future<List<_i12.MessageSearchResult>> searchMessagesByContent({
     required String? projectId,
     required String? keyword,
   }) =>
@@ -340,22 +353,22 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #keyword: keyword,
           },
         ),
-        returnValue: _i6.Future<List<_i11.MessageSearchResult>>.value(
-            <_i11.MessageSearchResult>[]),
-      ) as _i6.Future<List<_i11.MessageSearchResult>>);
+        returnValue: _i7.Future<List<_i12.MessageSearchResult>>.value(
+            <_i12.MessageSearchResult>[]),
+      ) as _i7.Future<List<_i12.MessageSearchResult>>);
 
   @override
-  _i6.Future<void> deleteChat(String? chatId) => (super.noSuchMethod(
+  _i7.Future<void> deleteChat(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #deleteChat,
           [chatId],
         ),
-        returnValue: _i6.Future<void>.value(),
-        returnValueForMissingStub: _i6.Future<void>.value(),
-      ) as _i6.Future<void>);
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
 
   @override
-  _i6.Future<void> updateMessageContent({
+  _i7.Future<void> updateMessageContent({
     required String? chatId,
     required String? messageId,
     required String? newContent,
@@ -370,85 +383,85 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #newContent: newContent,
           },
         ),
-        returnValue: _i6.Future<void>.value(),
-        returnValueForMissingStub: _i6.Future<void>.value(),
-      ) as _i6.Future<void>);
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
 
   @override
-  _i6.Future<String> generateTitle(String? firstMessage) => (super.noSuchMethod(
+  _i7.Future<String> generateTitle(String? firstMessage) => (super.noSuchMethod(
         Invocation.method(
           #generateTitle,
           [firstMessage],
         ),
-        returnValue: _i6.Future<String>.value(_i12.dummyValue<String>(
+        returnValue: _i7.Future<String>.value(_i13.dummyValue<String>(
           this,
           Invocation.method(
             #generateTitle,
             [firstMessage],
           ),
         )),
-      ) as _i6.Future<String>);
+      ) as _i7.Future<String>);
 
   @override
-  _i6.Future<String> transcribeAudio(String? audioFilePath) =>
+  _i7.Future<String> transcribeAudio(String? audioFilePath) =>
       (super.noSuchMethod(
         Invocation.method(
           #transcribeAudio,
           [audioFilePath],
         ),
-        returnValue: _i6.Future<String>.value(_i12.dummyValue<String>(
+        returnValue: _i7.Future<String>.value(_i13.dummyValue<String>(
           this,
           Invocation.method(
             #transcribeAudio,
             [audioFilePath],
           ),
         )),
-      ) as _i6.Future<String>);
+      ) as _i7.Future<String>);
 
   @override
-  _i6.Future<String> getChatSummary(String? chatId) => (super.noSuchMethod(
+  _i7.Future<String> getChatSummary(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #getChatSummary,
           [chatId],
         ),
-        returnValue: _i6.Future<String>.value(_i12.dummyValue<String>(
+        returnValue: _i7.Future<String>.value(_i13.dummyValue<String>(
           this,
           Invocation.method(
             #getChatSummary,
             [chatId],
           ),
         )),
-      ) as _i6.Future<String>);
+      ) as _i7.Future<String>);
 
   @override
-  _i6.Future<void> updateChatSummary(String? chatId) => (super.noSuchMethod(
+  _i7.Future<void> updateChatSummary(String? chatId) => (super.noSuchMethod(
         Invocation.method(
           #updateChatSummary,
           [chatId],
         ),
-        returnValue: _i6.Future<void>.value(),
-        returnValueForMissingStub: _i6.Future<void>.value(),
-      ) as _i6.Future<void>);
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
 
   @override
-  _i6.Future<String> generateProjectSummary(String? projectId) =>
+  _i7.Future<String> generateProjectSummary(String? projectId) =>
       (super.noSuchMethod(
         Invocation.method(
           #generateProjectSummary,
           [projectId],
         ),
-        returnValue: _i6.Future<String>.value(_i12.dummyValue<String>(
+        returnValue: _i7.Future<String>.value(_i13.dummyValue<String>(
           this,
           Invocation.method(
             #generateProjectSummary,
             [projectId],
           ),
         )),
-      ) as _i6.Future<String>);
+      ) as _i7.Future<String>);
 
   @override
-  _i6.Future<String> callLlmSync({
-    required List<_i7.ChatMessage>? messages,
+  _i7.Future<String> callLlmSync({
+    required List<_i8.ChatMessage>? messages,
     required String? model,
     double? temperature = 0.3,
   }) =>
@@ -462,7 +475,7 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #temperature: temperature,
           },
         ),
-        returnValue: _i6.Future<String>.value(_i12.dummyValue<String>(
+        returnValue: _i7.Future<String>.value(_i13.dummyValue<String>(
           this,
           Invocation.method(
             #callLlmSync,
@@ -474,11 +487,11 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             },
           ),
         )),
-      ) as _i6.Future<String>);
+      ) as _i7.Future<String>);
 
   @override
-  _i6.Stream<_i13.ChatStreamEvent> chatStreamWithTools({
-    required _i8.Project? project,
+  _i7.Stream<_i14.ChatStreamEvent> chatStreamWithTools({
+    required _i9.Project? project,
     required List<_i2.ChatMessage>? history,
     required String? userMessage,
     String? chatSummary,
@@ -506,6 +519,234 @@ class MockChatRepository extends _i1.Mock implements _i4.ChatRepository {
             #currentChatId: currentChatId,
           },
         ),
-        returnValue: _i6.Stream<_i13.ChatStreamEvent>.empty(),
-      ) as _i6.Stream<_i13.ChatStreamEvent>);
+        returnValue: _i7.Stream<_i14.ChatStreamEvent>.empty(),
+      ) as _i7.Stream<_i14.ChatStreamEvent>);
+}
+
+/// A class which mocks [MemoryService].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockMemoryService extends _i1.Mock implements _i15.MemoryService {
+  MockMemoryService() {
+    _i1.throwOnMissingStub(this);
+  }
+
+  @override
+  void clearEmbeddingCache() => super.noSuchMethod(
+        Invocation.method(
+          #clearEmbeddingCache,
+          [],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  _i7.Future<void> generateMemory({
+    required String? chatId,
+    required String? chatSummary,
+    required String? recentMessages,
+    String? projectId,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #generateMemory,
+          [],
+          {
+            #chatId: chatId,
+            #chatSummary: chatSummary,
+            #recentMessages: recentMessages,
+            #projectId: projectId,
+          },
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> storeMemories({
+    required String? projectId,
+    required List<_i16.Memory>? memories,
+    required _i16.MemorySource? source,
+    String? sourceId,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #storeMemories,
+          [],
+          {
+            #projectId: projectId,
+            #memories: memories,
+            #source: source,
+            #sourceId: sourceId,
+          },
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<List<_i4.MemoryRow>> search(
+    String? projectId,
+    String? query, {
+    int? limit = 5,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #search,
+          [
+            projectId,
+            query,
+          ],
+          {#limit: limit},
+        ),
+        returnValue: _i7.Future<List<_i4.MemoryRow>>.value(<_i4.MemoryRow>[]),
+      ) as _i7.Future<List<_i4.MemoryRow>>);
+
+  @override
+  _i7.Future<List<_i4.MemoryRow>> searchGlobal(
+    String? query, {
+    int? limit = 5,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #searchGlobal,
+          [query],
+          {#limit: limit},
+        ),
+        returnValue: _i7.Future<List<_i4.MemoryRow>>.value(<_i4.MemoryRow>[]),
+      ) as _i7.Future<List<_i4.MemoryRow>>);
+
+  @override
+  _i7.Future<_i4.MemoryRow> addFavorite({
+    required String? projectId,
+    required String? content,
+    String? keywords,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #addFavorite,
+          [],
+          {
+            #projectId: projectId,
+            #content: content,
+            #keywords: keywords,
+          },
+        ),
+        returnValue: _i7.Future<_i4.MemoryRow>.value(_FakeMemoryRow_2(
+          this,
+          Invocation.method(
+            #addFavorite,
+            [],
+            {
+              #projectId: projectId,
+              #content: content,
+              #keywords: keywords,
+            },
+          ),
+        )),
+      ) as _i7.Future<_i4.MemoryRow>);
+
+  @override
+  _i7.Future<void> forgetBySource(
+    String? source,
+    String? sourceId,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #forgetBySource,
+          [
+            source,
+            sourceId,
+          ],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> forgetById(String? id) => (super.noSuchMethod(
+        Invocation.method(
+          #forgetById,
+          [id],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<List<_i4.MemoryRow>> getRecent(
+    String? projectId, {
+    int? limit = 10,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getRecent,
+          [projectId],
+          {#limit: limit},
+        ),
+        returnValue: _i7.Future<List<_i4.MemoryRow>>.value(<_i4.MemoryRow>[]),
+      ) as _i7.Future<List<_i4.MemoryRow>>);
+
+  @override
+  _i7.Future<List<_i4.MemoryRow>> getImportant(
+    String? projectId, {
+    double? minImportance = 0.5,
+    int? limit = 20,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getImportant,
+          [projectId],
+          {
+            #minImportance: minImportance,
+            #limit: limit,
+          },
+        ),
+        returnValue: _i7.Future<List<_i4.MemoryRow>>.value(<_i4.MemoryRow>[]),
+      ) as _i7.Future<List<_i4.MemoryRow>>);
+
+  @override
+  _i7.Future<void> decayStaleMemories({
+    Duration? staleThreshold = const Duration(days: 30),
+    double? decayTo = 0.3,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #decayStaleMemories,
+          [],
+          {
+            #staleThreshold: staleThreshold,
+            #decayTo: decayTo,
+          },
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  bool shouldGenerateMemory() => (super.noSuchMethod(
+        Invocation.method(
+          #shouldGenerateMemory,
+          [],
+        ),
+        returnValue: false,
+      ) as bool);
+
+  @override
+  void resetTurnCount() => super.noSuchMethod(
+        Invocation.method(
+          #resetTurnCount,
+          [],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  _i7.Stream<(int, int)> rebuildAllEmbeddings() => (super.noSuchMethod(
+        Invocation.method(
+          #rebuildAllEmbeddings,
+          [],
+        ),
+        returnValue: _i7.Stream<(int, int)>.empty(),
+      ) as _i7.Stream<(int, int)>);
 }

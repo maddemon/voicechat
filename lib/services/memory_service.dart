@@ -10,7 +10,6 @@ import '../config/app_config.dart';
 import '../database/daos/memory_dao.dart';
 import '../database/database.dart';
 import '../domain/models/memory.dart';
-import '../injection.dart';
 import '../services/embedding_service.dart';
 
 typedef LlmCall = Future<String> Function({
@@ -22,6 +21,7 @@ typedef LlmCall = Future<String> Function({
 class MemoryService {
   final MemoryDao _dao;
   final LlmCall _llmCall;
+  EmbeddingService _embeddingService;
 
   static const int _memoryGenerationInterval = 5;
   static const int _maxEmbeddingTextLength = 2048;
@@ -32,11 +32,18 @@ class MemoryService {
   MemoryService({
     required MemoryDao memoryDao,
     required LlmCall llmCall,
+    required EmbeddingService embeddingService,
   })  : _dao = memoryDao,
-        _llmCall = llmCall;
+        _llmCall = llmCall,
+        _embeddingService = embeddingService;
 
   void clearEmbeddingCache() {
     _embeddingCache = null;
+  }
+
+  void updateEmbeddingService(EmbeddingService embeddingService) {
+    _embeddingService = embeddingService;
+    clearEmbeddingCache();
   }
 
   Future<void> generateMemory({
@@ -144,10 +151,9 @@ class MemoryService {
     await _dao.createBatch(companions);
 
     try {
-      final embeddingService = getIt<EmbeddingService>();
-      if (embeddingService.isConfigured) {
+      if (_embeddingService.isConfigured) {
         for (final m in memories) {
-          unawaited(_embedAndSave(m.id, m.content, embeddingService));
+          unawaited(_embedAndSave(m.id, m.content, _embeddingService));
         }
       }
     } catch (_) {}
@@ -177,7 +183,7 @@ class MemoryService {
   Future<List<MemoryRow>> search(String? projectId, String query,
       {int limit = 5}) async {
     try {
-      final embeddingService = getIt<EmbeddingService>();
+      final embeddingService = _embeddingService;
       if (embeddingService.isConfigured) {
         return await _vectorSearch(
           projectId,
@@ -327,7 +333,7 @@ class MemoryService {
     );
 
     try {
-      final embeddingService = getIt<EmbeddingService>();
+      final embeddingService = _embeddingService;
       if (embeddingService.isConfigured) {
         unawaited(_embedAndSave(memory.id, content, embeddingService));
       }
@@ -374,7 +380,7 @@ class MemoryService {
   }
 
   Stream<(int done, int total)> rebuildAllEmbeddings() async* {
-    final embeddingService = getIt<EmbeddingService>();
+    final embeddingService = _embeddingService;
     if (!embeddingService.isConfigured) return;
 
     final memories = await _dao.selectWithoutEmbedding();

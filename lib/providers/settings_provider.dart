@@ -34,69 +34,45 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setApiKey(String apiKey) async {
-    _settings = _settings.copyWith(deepseekApiKey: apiKey);
+  Future<void> _updateField(AppSettings newSettings) async {
+    _settings = newSettings;
     await _persistSettings();
     notifyListeners();
   }
 
-  Future<void> updateDeepThinkingEnabled(bool enabled) async {
-    _settings = _settings.copyWith(deepThinkingEnabled: enabled);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> setApiKey(String apiKey) async =>
+      _updateField(_settings.copyWith(deepseekApiKey: apiKey));
 
-  Future<void> updateInterruptDelay(int ms) async {
-    final clamped = ms.clamp(100, 1000);
-    _settings = _settings.copyWith(interruptDelayMs: clamped);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateDeepThinkingEnabled(bool enabled) async =>
+      _updateField(_settings.copyWith(deepThinkingEnabled: enabled));
 
-  Future<void> updateAudioDetectionThreshold(double threshold) async {
-    final clamped = threshold.clamp(0.0, 1.0);
-    _settings = _settings.copyWith(audioDetectionThreshold: clamped);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateInterruptDelay(int ms) async =>
+      _updateField(_settings.copyWith(interruptDelayMs: ms.clamp(100, 1000)));
 
-  Future<void> updateVadMinSilenceDuration(double value) async {
-    final clamped = value.clamp(0.8, 3.0);
-    _settings = _settings.copyWith(vadMinSilenceDuration: clamped);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateAudioDetectionThreshold(double threshold) async =>
+      _updateField(
+        _settings.copyWith(audioDetectionThreshold: threshold.clamp(0.0, 1.0)),
+      );
 
-  Future<void> updateMaxRecordingDuration(int ms) async {
-    final clamped = ms.clamp(10000, 120000);
-    _settings = _settings.copyWith(maxRecordingDurationMs: clamped);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateVadMinSilenceDuration(double value) async => _updateField(
+        _settings.copyWith(vadMinSilenceDuration: value.clamp(0.8, 3.0)),
+      );
 
-  Future<void> updateAsrLanguage(String code) async {
-    _settings = _settings.copyWith(asrLanguageCode: code);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateMaxRecordingDuration(int ms) async => _updateField(
+        _settings.copyWith(maxRecordingDurationMs: ms.clamp(10000, 120000)),
+      );
 
-  Future<void> updateMultiLangEnabled(bool enabled) async {
-    _settings = _settings.copyWith(asrMultiLangEnabled: enabled);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateAsrLanguage(String code) async =>
+      _updateField(_settings.copyWith(asrLanguageCode: code));
 
-  Future<void> updateSoundAlertEnabled(bool enabled) async {
-    _settings = _settings.copyWith(soundAlertEnabled: enabled);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateMultiLangEnabled(bool enabled) async =>
+      _updateField(_settings.copyWith(asrMultiLangEnabled: enabled));
 
-  Future<void> updateContextInjectionEnabled(bool enabled) async {
-    _settings = _settings.copyWith(contextInjectionEnabled: enabled);
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateSoundAlertEnabled(bool enabled) async =>
+      _updateField(_settings.copyWith(soundAlertEnabled: enabled));
+
+  Future<void> updateContextInjectionEnabled(bool enabled) async =>
+      _updateField(_settings.copyWith(contextInjectionEnabled: enabled));
 
   Future<void> updateEmbeddingConfig({
     required String baseUrl,
@@ -115,11 +91,8 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateSettings(AppSettings newSettings) async {
-    _settings = newSettings;
-    await _persistSettings();
-    notifyListeners();
-  }
+  Future<void> updateSettings(AppSettings newSettings) async =>
+      _updateField(newSettings);
 
   Future<void> _persistSettings() async {
     await _secureStorage.write(

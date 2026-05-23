@@ -103,7 +103,12 @@ class ChatMessage {
   }
 }
 
-List<Map<String, String>> buildContextMessages({
+class _SystemEntry {
+  final String content;
+  const _SystemEntry(this.content);
+}
+
+List<_SystemEntry> _buildContextEntries({
   required String systemPrompt,
   required List<ChatMessage> history,
   required String currentUserMessage,
@@ -117,54 +122,57 @@ List<Map<String, String>> buildContextMessages({
   String? memoryContext,
   String? otherChatSummaries,
 }) {
-  final messages = <Map<String, String>>[];
+  final entries = <_SystemEntry>[];
   if (systemPrompt.isNotEmpty) {
-    messages.add({'role': 'system', 'content': systemPrompt});
+    entries.add(_SystemEntry(systemPrompt));
   }
   if (projectSummary != null && projectSummary.isNotEmpty) {
-    messages.add({'role': 'system', 'content': '【项目进展】$projectSummary'});
+    entries.add(_SystemEntry('【项目进展】$projectSummary'));
   }
   if (chatSummary != null && chatSummary.isNotEmpty) {
-    messages.add({'role': 'system', 'content': '【本次对话背景】$chatSummary'});
+    entries.add(_SystemEntry('【本次对话背景】$chatSummary'));
   }
   if (documentIndex != null && documentIndex.isNotEmpty) {
-    messages.add({'role': 'system', 'content': '【项目文档】\n$documentIndex'});
+    entries.add(_SystemEntry('【项目文档】\n$documentIndex'));
   }
   if (memoryContext != null && memoryContext.isNotEmpty) {
-    messages.add({'role': 'system', 'content': '【相关记忆】\n$memoryContext'});
+    entries.add(_SystemEntry('【相关记忆】\n$memoryContext'));
   }
   if (otherChatSummaries != null && otherChatSummaries.isNotEmpty) {
-    messages.add({'role': 'system', 'content': '【其他对话】\n$otherChatSummaries'});
+    entries.add(_SystemEntry('【其他对话】\n$otherChatSummaries'));
   }
   if (focusDocument != null && focusDocument.isNotEmpty) {
-    messages.add({
-      'role': 'system',
-      'content': '当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。',
-    });
+    entries.add(
+      _SystemEntry('当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。'),
+    );
   }
   if (documents != null && documents.isNotEmpty) {
     final docNames = documents.join(', ');
-    messages.add({
-      'role': 'system',
-      'content': '你有以下参考文档可供查阅：$docNames。'
-          '需要详细内容时，请使用 read_document 工具读取文档全文。',
-    });
+    entries.add(
+      _SystemEntry(
+        '你有以下参考文档可供查阅：$docNames。'
+        '需要详细内容时，请使用 read_document 工具读取文档全文。',
+      ),
+    );
   }
   if (searchEnabled) {
-    messages.add({
-      'role': 'system',
-      'content': '你拥有联网搜索能力。当用户询问实时信息、最新资讯、'
-          '或你对某些内容不确定时，请使用 web_search 工具搜索互联网获取最新信息。',
-    });
+    entries.add(
+      _SystemEntry(
+        '你拥有联网搜索能力。当用户询问实时信息、最新资讯、'
+        '或你对某些内容不确定时，请使用 web_search 工具搜索互联网获取最新信息。',
+      ),
+    );
   }
-  final recentHistory = history.length > maxHistoryLength
+  return entries;
+}
+
+List<ChatMessage> _truncateHistory(
+  List<ChatMessage> history,
+  int maxHistoryLength,
+) {
+  return history.length > maxHistoryLength
       ? history.sublist(history.length - maxHistoryLength)
       : history;
-  for (final msg in recentHistory) {
-    messages.add(msg.toLLMMessage());
-  }
-  messages.add({'role': 'user', 'content': currentUserMessage});
-  return messages;
 }
 
 List<oai.ChatMessage> buildApiContextMessages({
@@ -181,47 +189,25 @@ List<oai.ChatMessage> buildApiContextMessages({
   String? memoryContext,
   String? otherChatSummaries,
 }) {
+  final entries = _buildContextEntries(
+    systemPrompt: systemPrompt,
+    history: history,
+    currentUserMessage: currentUserMessage,
+    maxHistoryLength: maxHistoryLength,
+    chatSummary: chatSummary,
+    projectSummary: projectSummary,
+    documents: documents,
+    searchEnabled: searchEnabled,
+    focusDocument: focusDocument,
+    documentIndex: documentIndex,
+    memoryContext: memoryContext,
+    otherChatSummaries: otherChatSummaries,
+  );
   final messages = <oai.ChatMessage>[];
-  if (systemPrompt.isNotEmpty) {
-    messages.add(oai.ChatMessage.system(systemPrompt));
+  for (final entry in entries) {
+    messages.add(oai.ChatMessage.system(entry.content));
   }
-  if (projectSummary != null && projectSummary.isNotEmpty) {
-    messages.add(oai.ChatMessage.system('【项目进展】$projectSummary'));
-  }
-  if (chatSummary != null && chatSummary.isNotEmpty) {
-    messages.add(oai.ChatMessage.system('【本次对话背景】$chatSummary'));
-  }
-  if (documentIndex != null && documentIndex.isNotEmpty) {
-    messages.add(oai.ChatMessage.system('【项目文档】\n$documentIndex'));
-  }
-  if (memoryContext != null && memoryContext.isNotEmpty) {
-    messages.add(oai.ChatMessage.system('【相关记忆】\n$memoryContext'));
-  }
-  if (otherChatSummaries != null && otherChatSummaries.isNotEmpty) {
-    messages.add(oai.ChatMessage.system('【其他对话】\n$otherChatSummaries'));
-  }
-  if (focusDocument != null && focusDocument.isNotEmpty) {
-    messages.add(oai.ChatMessage.system(
-      '当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。',
-    ));
-  }
-  if (documents != null && documents.isNotEmpty) {
-    final docNames = documents.join(', ');
-    messages.add(oai.ChatMessage.system(
-      '你有以下参考文档可供查阅：$docNames。'
-      '需要详细内容时，请使用 read_document 工具读取文档全文。',
-    ));
-  }
-  if (searchEnabled) {
-    messages.add(oai.ChatMessage.system(
-      '你拥有联网搜索能力。当用户询问实时信息、最新资讯、'
-      '或你对某些内容不确定时，请使用 web_search 工具搜索互联网获取最新信息。',
-    ));
-  }
-  final recentHistory = history.length > maxHistoryLength
-      ? history.sublist(history.length - maxHistoryLength)
-      : history;
-  for (final msg in recentHistory) {
+  for (final msg in _truncateHistory(history, maxHistoryLength)) {
     if (msg.role == MessageRole.user) {
       messages.add(oai.ChatMessage.user(msg.content));
     } else {

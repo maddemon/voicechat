@@ -1,22 +1,17 @@
 import 'dart:developer' as dev;
 
-import 'package:get_it/get_it.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:voicechat_app/config/app_config.dart';
-import 'package:voicechat_app/config/model_registry.dart';
 
-import '../../../database/daos/chat_dao.dart';
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
 import '../../../domain/models/question_option.dart';
 import '../../../domain/models/settings.dart';
-import '../../../services/document_service.dart';
 import '../../../services/llm_client.dart';
-import '../../../services/memory_service.dart';
 import '../../../services/search_service.dart';
 import '../../../services/tool_definitions.dart';
 import '../../../services/tool_executor.dart';
-import '../../../utils/context_budget.dart';
+import 'conversation_context_builder.dart';
 
 sealed class ChatStreamEvent {}
 
@@ -50,14 +45,17 @@ class ChatStreamMixin {
   LlmClient? _llmClient;
   final SearchService _searchService;
   final ToolExecutor _toolExecutor;
+  final ConversationContextBuilder _contextBuilder;
 
   ChatStreamMixin({
     LlmClient? llmClient,
     required SearchService searchService,
     required ToolExecutor toolExecutor,
+    required ConversationContextBuilder contextBuilder,
   })  : _llmClient = llmClient,
         _searchService = searchService,
-        _toolExecutor = toolExecutor;
+        _toolExecutor = toolExecutor,
+        _contextBuilder = contextBuilder;
 
   void setLlmClient(LlmClient? client) {
     _llmClient = client;
@@ -86,16 +84,8 @@ class ChatStreamMixin {
     String? memoryContext,
     String? otherChatSummaries,
   }) async {
-    List<String> docDisplayNames = [];
-    if (project.documents.isNotEmpty) {
-      try {
-        final documentService = GetIt.instance<DocumentService>();
-        final metas = await documentService.listDocumentMetas(project.id);
-        docDisplayNames = metas.map((m) => m.displayName ?? m.id).toList();
-      } catch (_) {
-        docDisplayNames = project.documents;
-      }
-    }
+    final docDisplayNames =
+        await _contextBuilder.getDocumentDisplayNames(project);
     return buildApiContextMessages(
       systemPrompt: project.systemPrompt,
       history: history,
@@ -177,54 +167,16 @@ class ChatStreamMixin {
     String? otherChatSummaries;
 
     if (contextInjectionEnabled) {
-      try {
-        documentIndex = await GetIt.instance<DocumentService>()
-            .buildDocumentIndex(project.id);
-      } catch (_) {}
-
-      try {
-        final memoryService = GetIt.instance<MemoryService>();
-        final projectMemories =
-            await memoryService.search(project.id, userMessage);
-        final globalMemories = await memoryService.searchGlobal(userMessage);
-        final allContents = <String>[];
-        for (final m in globalMemories) {
-          allContents.add(m.content);
-        }
-        for (final m in projectMemories) {
-          allContents.add(m.content);
-        }
-        if (allContents.isNotEmpty) {
-          memoryContext = allContents.toSet().toList().join('\n');
-        }
-      } catch (_) {}
-
-      try {
-        final summaries =
-            await GetIt.instance<ChatDao>().getSummariesByProject(project.id);
-        if (summaries.isNotEmpty) {
-          final filtered = currentChatId != null ? summaries : summaries;
-          otherChatSummaries =
-              filtered.map((s) => '${s.title}: ${s.summary}').join('\n');
-        }
-      } catch (_) {}
-
-      if (documentIndex != null ||
-          memoryContext != null ||
-          otherChatSummaries != null) {
-        final budget = ContextBudget(
-          modelInfo: ModelRegistry.get(model),
-        );
-        final result = budget.allocate(
-          documentIndex: documentIndex ?? '',
-          memoryContext: memoryContext ?? '',
-          otherChatSummaries: otherChatSummaries ?? '',
-          historyTokens: history.length * 50,
-        );
-        documentIndex = result.documentIndex;
-        memoryContext = result.memoryContext;
-        otherChatSummaries = result.otherChatSummaries;
-      }
+      final injections = await _contextBuilder.buildContextInjections(
+        project: project,
+        userMessage: userMessage,
+        model: model,
+        history: history,
+        currentChatId: currentChatId,
+      );
+      documentIndex = injections.documentIndex;
+      memoryContext = injections.memoryContext;
+      otherChatSummaries = injections.otherChatSummaries;
     }
 
     var currentMessages = await buildContext(

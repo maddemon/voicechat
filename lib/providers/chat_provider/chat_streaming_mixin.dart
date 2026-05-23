@@ -58,7 +58,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
   Timer? _typingTimer;
   final StringBuffer _tokenBuffer = StringBuffer();
   final StringBuffer _reasoningBuffer = StringBuffer();
+  String _accumulatedContent = '';
   bool _isInThinkTag = false;
+  bool _isReasoningActive = false;
 
   void _processToken(String token) {
     if (token.isEmpty) return;
@@ -113,6 +115,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
       _reasoningBuffer.clear();
       _appendReasoning(currentStreamingReasoning);
     }
+    _markReasoningDone();
     notify();
   }
 
@@ -131,15 +134,32 @@ mixin ChatStreamingMixin on ChangeNotifier {
     }
   }
 
-  String _takeFirstGrapheme(String text) {
-    if (text.isEmpty) return '';
-    final runes = text.runes;
-    if (runes.isEmpty) return '';
-    final firstRune = runes.first;
-    final char = String.fromCharCode(firstRune);
-    if (text.startsWith(char)) return char;
-    return text.substring(0, 1);
+  void _markReasoningDone() {
+    final lastStep = _thinkingSteps.lastOrNull;
+    if (lastStep is ReasoningStep && lastStep.isStreaming) {
+      _thinkingSteps = [
+        ..._thinkingSteps.sublist(0, _thinkingSteps.length - 1),
+        ReasoningStep(text: lastStep.text, isStreaming: false),
+      ];
+    }
   }
+
+  String _takeGraphemes(String text, int count) {
+    if (text.isEmpty || count <= 0) return '';
+    var taken = 0;
+    var offset = 0;
+    final runes = text.runes;
+    for (final rune in runes) {
+      final char = String.fromCharCode(rune);
+      final charLen = text.startsWith(char, offset) ? char.length : 1;
+      offset += charLen;
+      taken++;
+      if (taken >= count) break;
+    }
+    return text.substring(0, offset);
+  }
+
+  static const int _graphemesPerTick = 1;
 
   void _startTypingAnimation() {
     if (_typingTimer?.isActive ?? false) return;
@@ -155,27 +175,21 @@ mixin ChatStreamingMixin on ChangeNotifier {
           return;
         }
 
-        // 严格串行策略：必须等思考内容完全显示后，才开始显示回答
-        // 1. 只要思考缓冲区还有数据，就继续输出思考
-        // 2. 只有当思考缓冲区完全清空后，才开始处理正文缓冲区
         if (hasReasoning) {
           final bufferText = _reasoningBuffer.toString();
-          final char = _takeFirstGrapheme(bufferText);
-          final remaining = bufferText.substring(char.length);
-          currentStreamingReasoning += char;
+          final chunk = _takeGraphemes(bufferText, _graphemesPerTick);
+          final remaining = bufferText.substring(chunk.length);
+          currentStreamingReasoning += chunk;
           _reasoningBuffer
             ..clear()
             ..write(remaining);
           _appendReasoning(currentStreamingReasoning);
-        } else if (hasContent && _reasoningBuffer.length == 0) {
-          // 回答阶段：只有思考缓冲区完全清空后，才逐字输出 content
-          // 注意：必须检查 _reasoningBuffer.length == 0，而不是 _isInThinkTag
-          // 因为 _isInThinkTag 可能在 </think> 出现时就被设为 false，
-          // 但 _reasoningBuffer 可能还有剩余字符没显示完
+        } else if (hasContent && _reasoningBuffer.isEmpty && !_isReasoningActive) {
+          _markReasoningDone();
           final bufferText = _tokenBuffer.toString();
-          final char = _takeFirstGrapheme(bufferText);
-          final remaining = bufferText.substring(char.length);
-          currentStreamingContent += char;
+          final chunk = _takeGraphemes(bufferText, _graphemesPerTick);
+          final remaining = bufferText.substring(chunk.length);
+          currentStreamingContent += chunk;
           _tokenBuffer
             ..clear()
             ..write(remaining);
@@ -192,6 +206,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _typingTimer?.cancel();
     _tokenBuffer.clear();
     _reasoningBuffer.clear();
+    _accumulatedContent = '';
+    _isReasoningActive = false;
     currentStreamingContent = '';
     currentStreamingReasoning = '';
     _toolCallStatuses = [];
@@ -207,25 +223,45 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _typingTimer?.cancel();
   }
 
-  // 暴露给外部使用的方法
   StreamSubscription<dynamic>? get streamSubscription => _streamSubscription;
   set streamSubscription(StreamSubscription<dynamic>? value) {
     _streamSubscription = value;
   }
 
-  Timer? get typingTimer => _typingTimer;
-  set typingTimer(Timer? value) {
-    _typingTimer = value;
+  bool get hasBufferedContent =>
+      _tokenBuffer.isNotEmpty || _reasoningBuffer.isNotEmpty;
+
+  void cancelTypingAnimation() {
+    _typingTimer?.cancel();
   }
 
-  StringBuffer get tokenBuffer => _tokenBuffer;
-  StringBuffer get reasoningBuffer => _reasoningBuffer;
-  bool get isInThinkTag => _isInThinkTag;
-  set isInThinkTag(bool value) {
-    _isInThinkTag = value;
+  void resetThinkTag() {
+    _isInThinkTag = false;
+    _accumulatedContent = '';
+    _isReasoningActive = false;
   }
 
-  // 公开方法供外部调用
+  void writeTokenToBuffer(String token) {
+    _tokenBuffer.write(token);
+    _isReasoningActive = false;
+  }
+
+  void writeReasoningToBuffer(String token) {
+    if (!_isReasoningActive && currentStreamingContent.isNotEmpty) {
+      _accumulatedContent += currentStreamingContent;
+      currentStreamingContent = '';
+    }
+    _isReasoningActive = true;
+    _reasoningBuffer.write(token);
+  }
+
+  void clearBuffers() {
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
+  }
+
+  String get fullStreamingContent => _accumulatedContent + currentStreamingContent;
+
   void processToken(String token) => _processToken(token);
   void flushBuffers() => _flushBuffers();
   void startTypingAnimation() => _startTypingAnimation();

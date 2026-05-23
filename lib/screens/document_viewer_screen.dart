@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../injection.dart';
-import '../services/document_service.dart';
+import '../providers/project_provider.dart';
 import '../widgets/markdown_viewer.dart';
 
 class DocumentViewerScreen extends StatefulWidget {
@@ -20,7 +20,6 @@ class DocumentViewerScreen extends StatefulWidget {
 }
 
 class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
-  final DocumentService _documentService = getIt<DocumentService>();
   bool _isLoading = true;
   String? _error;
   String? _displayName;
@@ -32,7 +31,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   void initState() {
     super.initState();
     _loadContent();
-    _documentService.onDocumentChanged = _onDocumentChanged;
+    context.read<ProjectProvider>().onDocumentChanged = _onDocumentChanged;
   }
 
   void _onDocumentChanged() {
@@ -41,10 +40,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
 
   Future<void> _loadContent() async {
     try {
+      final projectProvider = context.read<ProjectProvider>();
       final contentFuture =
-          _documentService.readDocument(widget.projectId, widget.documentId);
+          projectProvider.readDocument(widget.projectId, widget.documentId);
       final displayNameFuture =
-          _documentService.getDisplayName(widget.documentId);
+          projectProvider.getDisplayName(widget.documentId);
       final results = await Future.wait([contentFuture, displayNameFuture]);
       if (!mounted) return;
       setState(() {
@@ -105,11 +105,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       editable: true,
       onSaved: (newContent) async {
         try {
-          await _documentService.updateDocument(
-            widget.projectId,
-            widget.documentId,
-            newContent,
-          );
+          await context.read<ProjectProvider>().updateDocument(
+                widget.projectId,
+                widget.documentId,
+                newContent,
+              );
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('文档已保存')),

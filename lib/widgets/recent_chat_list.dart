@@ -22,9 +22,11 @@ class _RecentChatListState extends State<RecentChatList> {
   bool _isLoading = true;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadRecentChats();
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadRecentChats();
+    });
   }
 
   Future<void> _loadRecentChats() async {

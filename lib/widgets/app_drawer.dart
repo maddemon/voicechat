@@ -21,14 +21,17 @@ class AppDrawer extends StatefulWidget {
 class _AppDrawerState extends State<AppDrawer> {
   final TextEditingController _searchController = TextEditingController();
   List<Chat> _searchResults = [];
-  List<Chat> _allChats = [];
   Timer? _debounce;
   bool _isSearching = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAllChats());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chatProvider = context.read<ChatProvider>();
+      final projectProvider = context.read<ProjectProvider>();
+      chatProvider.loadChats(projectProvider.currentProject.id);
+    });
   }
 
   @override
@@ -36,18 +39,6 @@ class _AppDrawerState extends State<AppDrawer> {
     _searchController.dispose();
     _debounce?.cancel();
     super.dispose();
-  }
-
-  void _loadAllChats() {
-    final chatProvider = context.read<ChatProvider>();
-    final projectProvider = context.read<ProjectProvider>();
-    chatProvider.loadChats(projectProvider.currentProject.id).then((_) {
-      if (mounted) {
-        setState(() {
-          _allChats = List.from(chatProvider.chats);
-        });
-      }
-    });
   }
 
   String _timeGroupKey(DateTime dt) {
@@ -186,7 +177,9 @@ class _AppDrawerState extends State<AppDrawer> {
       );
     }
 
-    if (_allChats.isEmpty) {
+    final allChats = context.watch<ChatProvider>().chats;
+
+    if (allChats.isEmpty) {
       return Center(
         child: Text(
           '暂无聊天记录',
@@ -198,7 +191,7 @@ class _AppDrawerState extends State<AppDrawer> {
       );
     }
 
-    final grouped = _groupChats(_allChats);
+    final grouped = _groupChats(allChats);
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       children: grouped.entries.expand((entry) {

@@ -8,11 +8,9 @@ import 'package:provider/provider.dart';
 import '../../domain/models/message.dart' as domain;
 import '../../domain/models/thinking_step.dart';
 import '../../domain/models/tool_call_status.dart';
-import '../../injection.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
-import '../../services/memory_service.dart';
 import '../../utils/markdown_style_builder.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
@@ -51,9 +49,6 @@ class ChatMessageList extends StatefulWidget {
 }
 
 class _ChatMessageListState extends State<ChatMessageList> {
-  // 用于保存每个消息的思考面板展开状态
-  final Map<String, bool> _reasoningExpandedStates = {};
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -66,7 +61,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
         }
 
         if (chatProvider.messages.isEmpty &&
-            chatProvider.currentStreamingContent.isEmpty) {
+            chatProvider.fullStreamingContent.isEmpty) {
           if (chatProvider.currentChat == null) {
             final project = context.watch<ProjectProvider>().currentProject;
             if (!project.isDefault) {
@@ -188,32 +183,15 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         steps: thinkingSteps,
                         isStreaming: isStreaming,
                         messageId: messageId,
-                        expanded: isStreaming
-                            ? true
-                            : (_reasoningExpandedStates[messageId] ?? false),
-                        onExpandedChanged: (expanded) {
-                          setState(() {
-                            _reasoningExpandedStates[messageId] = expanded;
-                          });
-                        },
                         onOptionSelected: widget.onOptionSelected,
                       ),
                       contentWidget,
                       if (thinkingSteps.isNotEmpty)
-                        ThinkingPanel(
+                        ThinkingPanelOptions(
                           steps: thinkingSteps,
                           isStreaming: isStreaming,
-                          messageId: messageId,
-                          expanded: isStreaming
-                              ? true
-                              : (_reasoningExpandedStates[messageId] ?? false),
-                          onExpandedChanged: (expanded) {
-                            setState(() {
-                              _reasoningExpandedStates[messageId] = expanded;
-                            });
-                          },
                           onOptionSelected: widget.onOptionSelected,
-                        ).buildOptionButtons(context),
+                        ),
                       if (!isSentByMe && !isStreaming && displayText.isNotEmpty)
                         _AssistantMessageActions(
                           text: displayText,
@@ -240,15 +218,14 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     final toolCallStatuses = provider.toolCallStatuses;
                     final docChanges = provider.documentChanges;
                     final thinkingSteps = provider.thinkingSteps;
+                    final hasStreamingStep = thinkingSteps
+                        .any((s) => s is ReasoningStep && s.isStreaming);
                     final hasRunningTool = toolCallStatuses.any(
                       (s) => s.phase == ToolCallPhase.running,
                     );
-                    final isReasoning = reasoningText != null &&
-                        reasoningText.isNotEmpty &&
-                        provider.currentStreamingContent.isEmpty;
-                    final displayText = (hasRunningTool || isReasoning)
+                    final displayText = (hasRunningTool || hasStreamingStep)
                         ? ''
-                        : provider.currentStreamingContent;
+                        : provider.fullStreamingContent;
 
                     final messageContent = buildMessageContent(
                       context: context,
@@ -396,11 +373,10 @@ class _AssistantMessageActions extends StatelessWidget {
               InkWell(
                 onTap: () async {
                   try {
-                    final memoryService = getIt<MemoryService>();
-                    await memoryService.addFavorite(
-                      projectId: projectId,
-                      content: text,
-                    );
+                    await context.read<ChatProvider>().addFavorite(
+                          projectId: projectId,
+                          content: text,
+                        );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(

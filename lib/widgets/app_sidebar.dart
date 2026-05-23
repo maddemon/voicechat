@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +8,6 @@ import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
-import '../services/document_service.dart';
 
 class AppSidebar extends StatefulWidget {
   const AppSidebar({super.key});
@@ -19,7 +17,6 @@ class AppSidebar extends StatefulWidget {
 }
 
 class _AppSidebarState extends State<AppSidebar> {
-  List<Chat> _allChats = [];
   List<DocumentMetaRow> _allDocumentMetas = [];
 
   int get _selectedSegment =>
@@ -50,22 +47,17 @@ class _AppSidebarState extends State<AppSidebar> {
   }
 
   void _loadData() {
-    final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
     final projectId = projectProvider.currentProject.id;
 
-    chatProvider.loadChats(projectId).then((_) {
-      if (mounted) {
-        setState(() => _allChats = List.from(chatProvider.chats));
-      }
-    });
+    context.read<ChatProvider>().loadChats(projectId);
 
     _loadDocuments(projectId);
   }
 
   Future<void> _loadDocuments(String projectId) async {
-    final documentService = GetIt.instance<DocumentService>();
-    final metas = await documentService.listDocumentMetas(projectId);
+    final metas =
+        await context.read<ProjectProvider>().listDocumentMetas(projectId);
     if (mounted) {
       setState(() => _allDocumentMetas = metas);
     }
@@ -113,19 +105,23 @@ class _AppSidebarState extends State<AppSidebar> {
     }
   }
 
-  Future<void> _renameChat(Chat chat) async {
-    final newTitle = await showDialog<String>(
+  Future<String?> _showInputDialog({
+    required String title,
+    required String initialValue,
+    required String label,
+  }) {
+    return showDialog<String>(
       context: context,
       builder: (ctx) {
-        final controller = TextEditingController(text: chat.title);
+        final controller = TextEditingController(text: initialValue);
         return AlertDialog(
-          title: const Text('修改聊天标题'),
+          title: Text(title),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: '标题',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: label,
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -134,35 +130,28 @@ class _AppSidebarState extends State<AppSidebar> {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isEmpty) return;
+                Navigator.of(ctx).pop(value);
+              },
               child: const Text('确定'),
             ),
           ],
         );
       },
     );
-    if (newTitle != null && newTitle.isNotEmpty) {
-      await context.read<ChatProvider>().updateChatTitle(chat.id, newTitle);
-      if (mounted) {
-        final index = _allChats.indexWhere((c) => c.id == chat.id);
-        if (index >= 0) {
-          setState(() {
-            _allChats[index] = _allChats[index].copyWith(
-              title: newTitle,
-              updatedAt: DateTime.now(),
-            );
-          });
-        }
-      }
-    }
   }
 
-  Future<void> _deleteChat(Chat chat) async {
-    final confirmed = await showDialog<bool>(
+  Future<bool> _showConfirmDialog({
+    required String title,
+    required String message,
+  }) {
+    return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除聊天'),
-        content: Text('确定要删除"${chat.title}"吗？此操作不可恢复。'),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -177,52 +166,43 @@ class _AppSidebarState extends State<AppSidebar> {
           ),
         ],
       ),
+    ).then((v) => v ?? false);
+  }
+
+  Future<void> _renameChat(Chat chat) async {
+    final newTitle = await _showInputDialog(
+      title: '修改聊天标题',
+      initialValue: chat.title,
+      label: '标题',
     );
-    if (confirmed == true) {
+    if (newTitle != null && newTitle.isNotEmpty) {
+      await context.read<ChatProvider>().updateChatTitle(chat.id, newTitle);
+    }
+  }
+
+  Future<void> _deleteChat(Chat chat) async {
+    final confirmed = await _showConfirmDialog(
+      title: '删除聊天',
+      message: '确定要删除"${chat.title}"吗？此操作不可恢复。',
+    );
+    if (confirmed) {
       await context.read<ChatProvider>().deleteChat(chat.id);
       if (mounted) _loadData();
     }
   }
 
   Future<void> _renameDocument(String docId, String currentDisplayName) async {
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController(text: currentDisplayName);
-        return AlertDialog(
-          title: const Text('修改文档名称'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: '名称',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = controller.text.trim();
-                if (name.isEmpty) return;
-                Navigator.of(ctx).pop(name);
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
+    final newName = await _showInputDialog(
+      title: '修改文档名称',
+      initialValue: currentDisplayName,
+      label: '名称',
     );
     if (newName != null &&
         newName.isNotEmpty &&
         newName != currentDisplayName) {
       try {
         final projectProvider = context.read<ProjectProvider>();
-        final documentService = GetIt.instance<DocumentService>();
-        await documentService.renameDocument(
+        await projectProvider.renameDocument(
           projectProvider.currentProject.id,
           docId,
           newName,
@@ -241,27 +221,11 @@ class _AppSidebarState extends State<AppSidebar> {
   }
 
   Future<void> _deleteDocument(String docId, String displayName) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('删除文档'),
-        content: Text('确定要删除"$displayName"吗？此操作不可恢复。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirmed = await _showConfirmDialog(
+      title: '删除文档',
+      message: '确定要删除"$displayName"吗？此操作不可恢复。',
     );
-    if (confirmed == true) {
+    if (confirmed) {
       try {
         final projectProvider = context.read<ProjectProvider>();
         await projectProvider.removeDocument(
@@ -511,7 +475,8 @@ class _AppSidebarState extends State<AppSidebar> {
   }
 
   Widget _buildChatList(ColorScheme colorScheme) {
-    if (_allChats.isEmpty) {
+    final chats = context.watch<ChatProvider>().chats;
+    if (chats.isEmpty) {
       return Center(
         child: Text(
           '暂无聊天记录',
@@ -523,7 +488,7 @@ class _AppSidebarState extends State<AppSidebar> {
       );
     }
 
-    final grouped = _groupChats(_allChats);
+    final grouped = _groupChats(chats);
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       children: grouped.entries.expand((entry) {
@@ -617,11 +582,11 @@ class _DocumentHistoryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final documentService = GetIt.instance<DocumentService>();
+    final projectProvider = context.read<ProjectProvider>();
 
     return Dialog(
       child: FutureBuilder<List<String>>(
-        future: documentService.listSnapshots(projectId, docId),
+        future: projectProvider.listSnapshots(projectId, docId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const SizedBox(

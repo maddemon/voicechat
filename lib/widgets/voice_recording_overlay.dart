@@ -8,9 +8,11 @@ class VoiceRecordingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recordingProvider = context.watch<RecordingProvider>();
-    final isCancelling = recordingProvider.isCancelling;
-    final amplitude = recordingProvider.currentAmplitude;
+    final isCancelling = context.select<RecordingProvider, bool>(
+      (p) => p.isCancelling,
+    );
+    final amplitudeNotifier =
+        context.read<RecordingProvider>().amplitudeNotifier;
     final theme = Theme.of(context);
 
     return IgnorePointer(
@@ -27,7 +29,11 @@ class VoiceRecordingOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Spacer(),
-            _buildWaveform(amplitude, isCancelling),
+            ValueListenableBuilder<double>(
+              valueListenable: amplitudeNotifier,
+              builder: (context, amplitude, _) =>
+                  _buildWaveform(amplitude, isCancelling),
+            ),
             const SizedBox(height: 12),
             _buildRecordingPill(isCancelling),
             const Spacer(),

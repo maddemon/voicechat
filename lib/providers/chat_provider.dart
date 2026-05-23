@@ -7,6 +7,7 @@ import '../database/daos/message_dao.dart';
 import '../domain/models/chat.dart';
 import '../domain/models/message.dart';
 import '../domain/models/settings.dart';
+import '../services/memory_service.dart';
 import 'chat_provider/chat_messages_mixin.dart';
 import 'chat_provider/chat_streaming_mixin.dart';
 
@@ -15,27 +16,24 @@ enum ChatState { idle, loading, streaming, error }
 class ChatProvider extends ChangeNotifier
     with ChatStreamingMixin, ChatMessagesMixin {
   final ChatRepository _repository;
+  final MemoryService _memoryService;
   final _stateController = StreamController<ChatProvider>.broadcast();
 
-  @override
   List<ChatMessage> _messages = [];
-  @override
   ChatState _state = ChatState.idle;
-  @override
   String _currentStreamingContent = '';
-  @override
   String _currentStreamingReasoning = '';
-  @override
   String _errorMessage = '';
-  @override
   String _lastGeneratedTitle = '';
-  @override
   Chat? _currentChat;
-  @override
   List<Chat> _chats = [];
   String? _focusDocument;
 
-  ChatProvider({required ChatRepository repository}) : _repository = repository;
+  ChatProvider({
+    required ChatRepository repository,
+    required MemoryService memoryService,
+  })  : _repository = repository,
+        _memoryService = memoryService;
 
   String? get focusDocument => _focusDocument;
 
@@ -50,6 +48,12 @@ class ChatProvider extends ChangeNotifier
   Future<Chat?> getChat(String chatId) => _repository.getChat(chatId);
   Future<List<Chat>> getRecentChats(int limit) =>
       _repository.getRecentChats(limit);
+
+  Future<void> addFavorite({
+    required String projectId,
+    required String content,
+  }) =>
+      _memoryService.addFavorite(projectId: projectId, content: content);
 
   Future<List<MessageSearchResult>> searchMessages({
     required String projectId,

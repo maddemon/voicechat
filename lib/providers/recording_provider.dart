@@ -12,15 +12,15 @@ class RecordingProvider extends ChangeNotifier {
   final AudioRecorder _recorder = AudioRecorder();
   RecordingState _state = RecordingState.idle;
   String? _audioFilePath;
-  double _currentAmplitude = 0.0;
+  final ValueNotifier<double> amplitudeNotifier = ValueNotifier<double>(0.0);
   bool _isCancelling = false;
   Timer? _amplitudeTimer;
-  bool _isStarting = false; // 跟踪录音启动状态，防止异步权限请求期间状态不一致
+  bool _isStarting = false;
 
   RecordingState get state => _state;
   String? get audioFilePath => _audioFilePath;
   bool get isRecording => _state == RecordingState.recording;
-  double get currentAmplitude => _currentAmplitude;
+  double get currentAmplitude => amplitudeNotifier.value;
   bool get isCancelling => _isCancelling;
 
   Future<bool> startRecording() async {
@@ -95,7 +95,7 @@ class RecordingProvider extends ChangeNotifier {
       final path = await _recorder.stop();
       _state = RecordingState.idle;
       _isCancelling = false;
-      _currentAmplitude = 0.0;
+      amplitudeNotifier.value = 0.0;
       _audioFilePath = path;
       notifyListeners();
       return path;
@@ -103,7 +103,7 @@ class RecordingProvider extends ChangeNotifier {
       debugPrint('录音停止失败: $e');
       _state = RecordingState.idle;
       _isCancelling = false;
-      _currentAmplitude = 0.0;
+      amplitudeNotifier.value = 0.0;
       _audioFilePath = null;
       notifyListeners();
       return null;
@@ -118,7 +118,7 @@ class RecordingProvider extends ChangeNotifier {
     }
     _state = RecordingState.idle;
     _isCancelling = false;
-    _currentAmplitude = 0.0;
+    amplitudeNotifier.value = 0.0;
     if (_audioFilePath != null) {
       try {
         await File(_audioFilePath!).delete();
@@ -142,8 +142,7 @@ class RecordingProvider extends ChangeNotifier {
         Timer.periodic(const Duration(milliseconds: 100), (_) async {
       try {
         final amplitude = await _recorder.getAmplitude();
-        _currentAmplitude = amplitude.current;
-        notifyListeners();
+        amplitudeNotifier.value = amplitude.current;
       } catch (_) {}
     });
   }
@@ -156,6 +155,7 @@ class RecordingProvider extends ChangeNotifier {
   @override
   void dispose() {
     _amplitudeTimer?.cancel();
+    amplitudeNotifier.dispose();
     _recorder.dispose();
     super.dispose();
   }

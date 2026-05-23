@@ -41,8 +41,7 @@ class ProjectHomeView extends StatelessWidget {
             project: currentProject,
             onEditProject: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (ctx) =>
-                    ProjectDetailScreen(project: currentProject),
+                builder: (ctx) => ProjectDetailScreen(project: currentProject),
               ),
             ),
           ),

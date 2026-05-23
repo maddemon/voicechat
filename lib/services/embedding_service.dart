@@ -130,4 +130,36 @@ class EmbeddingService {
       return false;
     }
   }
+
+  static Future<bool> testConnectionWithConfig({
+    required String baseUrl,
+    required String apiKey,
+    required String model,
+    String endpoint = '/v1/embeddings',
+  }) async {
+    if (apiKey.isEmpty) return false;
+    final dio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 30),
+    ));
+    try {
+      await dio.post<List<dynamic>>(
+        '$baseUrl$endpoint',
+        data: {'model': model, 'input': 'test'},
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          responseType: ResponseType.json,
+        ),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('EmbeddingService.testConnectionWithConfig error: $e');
+      return false;
+    } finally {
+      dio.close();
+    }
+  }
 }

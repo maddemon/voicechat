@@ -5,18 +5,24 @@ import 'package:voicechat_app/data/repositories/chat_repository.dart';
 import 'package:voicechat_app/domain/models/chat.dart';
 import 'package:voicechat_app/domain/models/project.dart';
 import 'package:voicechat_app/providers/chat_provider.dart';
+import 'package:voicechat_app/services/memory_service.dart';
 
 import 'chat_provider_test.mocks.dart';
 
-@GenerateMocks([ChatRepository])
+@GenerateMocks([ChatRepository, MemoryService])
 void main() {
   group('ChatProvider 测试', () {
     late MockChatRepository mockRepository;
+    late MockMemoryService mockMemoryService;
     late ChatProvider provider;
 
     setUp(() {
       mockRepository = MockChatRepository();
-      provider = ChatProvider(repository: mockRepository);
+      mockMemoryService = MockMemoryService();
+      provider = ChatProvider(
+        repository: mockRepository,
+        memoryService: mockMemoryService,
+      );
     });
 
     tearDown(() {

@@ -38,20 +38,25 @@ void main() {
       mockChatDao = MockChatDao();
       mockMessageDao = MockMessageDao();
       final mockProjectDao = MockProjectDao();
+      final searchService = SearchService();
+      final documentService = DocumentService(
+        pathResolver: DocumentPathResolver(),
+        metaDao: DocumentMetaDao(AppDatabase()),
+        diffService: DiffService(),
+      );
       repository = ChatRepository(
         asrService: mockAsrService,
         chatDao: mockChatDao,
         messageDao: mockMessageDao,
         toolExecutor: ToolExecutor(
-          searchService: SearchService(),
-          documentService: DocumentService(
-            pathResolver: DocumentPathResolver(),
-            metaDao: DocumentMetaDao(AppDatabase()),
-            diffService: DiffService(),
-          ),
+          searchService: searchService,
+          documentService: documentService,
           projectRepository: ProjectRepository(dao: mockProjectDao),
           memoryService: MockMemoryService(),
         ),
+        searchService: searchService,
+        documentService: documentService,
+        memoryService: MockMemoryService(),
       );
     });
 

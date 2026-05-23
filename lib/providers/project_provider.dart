@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:get_it/get_it.dart';
+import '../database/database.dart';
 import '../domain/models/project.dart';
 import '../domain/models/scene_template.dart';
 import '../data/repositories/project_repository.dart';
+import '../data/repositories/document_repository.dart';
+import '../services/diff_service.dart';
 import '../services/document_service.dart';
 
 class ProjectProvider extends ChangeNotifier {
   final ProjectRepository _repository;
+  final DocumentRepository _documentRepository;
 
   static const String _defaultProjectName = '默认';
 
@@ -18,8 +21,11 @@ class ProjectProvider extends ChangeNotifier {
   );
   bool _isLoading = false;
 
-  ProjectProvider({required ProjectRepository repository})
-      : _repository = repository;
+  ProjectProvider({
+    required ProjectRepository repository,
+    required DocumentRepository documentRepository,
+  })  : _repository = repository,
+        _documentRepository = documentRepository;
 
   List<Project> get projects => _projects;
   Project get currentProject => _currentProject;
@@ -144,9 +150,8 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> addDocument(String projectId, String sourcePath) async {
-    final documentService = GetIt.instance<DocumentService>();
     final docId =
-        await documentService.copyFileToProject(projectId, sourcePath);
+        await _documentRepository.copyFileToProject(projectId, sourcePath);
     await _repository.addDocument(projectId, docId);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
@@ -161,8 +166,7 @@ class ProjectProvider extends ChangeNotifier {
   }
 
   Future<void> removeDocument(String projectId, String docId) async {
-    final documentService = GetIt.instance<DocumentService>();
-    await documentService.deleteDocument(projectId, docId);
+    await _documentRepository.deleteDocument(projectId, docId);
     await _repository.removeDocument(projectId, docId);
     final index = _projects.indexWhere((p) => p.id == projectId);
     if (index != -1) {
@@ -175,4 +179,61 @@ class ProjectProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<Map<String, String>> loadDocDisplayNames(String projectId) async {
+    final metas = await _documentRepository.listDocumentMetas(projectId);
+    final names = <String, String>{};
+    for (final meta in metas) {
+      names[meta.id] = meta.displayName ?? meta.id;
+    }
+    return names;
+  }
+
+  Future<List<DocumentMetaRow>> listDocumentMetas(String projectId) =>
+      _documentRepository.listDocumentMetas(projectId);
+
+  Future<void> renameDocument(
+    String projectId,
+    String docId,
+    String newDisplayName,
+  ) =>
+      _documentRepository.renameDocument(projectId, docId, newDisplayName);
+
+  Future<List<DocumentSearchResult>> searchDocumentsByContent({
+    required String projectId,
+    required String keyword,
+  }) =>
+      _documentRepository.searchDocumentsByContent(
+        projectId: projectId,
+        keyword: keyword,
+      );
+
+  Future<List<String>> listSnapshots(String projectId, String docId) =>
+      _documentRepository.listSnapshots(projectId, docId);
+
+  Future<String> getSnapshot(
+    String projectId,
+    String docId,
+    String timestamp,
+  ) =>
+      _documentRepository.getSnapshot(projectId, docId, timestamp);
+
+  Future<String> readDocument(String projectId, String docId) =>
+      _documentRepository.readDocument(projectId, docId);
+
+  Future<String> getDisplayName(String docId) =>
+      _documentRepository.getDisplayName(docId);
+
+  Future<DiffResult> updateDocument(
+    String projectId,
+    String docId,
+    String content,
+  ) =>
+      _documentRepository.updateDocument(projectId, docId, content);
+
+  DocumentChangedCallback? get onDocumentChanged =>
+      _documentRepository.onDocumentChanged;
+
+  set onDocumentChanged(DocumentChangedCallback? callback) =>
+      _documentRepository.onDocumentChanged = callback;
 }

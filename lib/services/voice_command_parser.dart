@@ -1,6 +1,12 @@
 import 'package:flutter/foundation.dart';
 
-enum VoiceCommand { newTopic, adjustSpeed, stopSpeaking, resumeSpeaking, switchProject }
+enum VoiceCommand {
+  newTopic,
+  adjustSpeed,
+  stopSpeaking,
+  resumeSpeaking,
+  switchProject
+}
 
 enum SpeedDirection { faster, slower }
 
@@ -9,7 +15,8 @@ class VoiceCommandResult {
   final SpeedDirection? speedDirection;
   final String? projectName;
 
-  const VoiceCommandResult(this.command, {this.speedDirection, this.projectName});
+  const VoiceCommandResult(this.command,
+      {this.speedDirection, this.projectName});
 }
 
 class VoiceCommandParser {
@@ -100,8 +107,7 @@ class VoiceCommandParser {
     if (trimmed.isEmpty) return null;
     if (trimmed.length > _maxLength) return null;
 
-    final result =
-        _matchSwitchProject(trimmed) ??
+    final result = _matchSwitchProject(trimmed) ??
         _exactMatch(trimmed) ??
         _containsMatch(trimmed) ??
         _editDistanceMatch(trimmed);
@@ -128,7 +134,8 @@ class VoiceCommandParser {
         if (name.isEmpty) {
           return const VoiceCommandResult(VoiceCommand.switchProject);
         }
-        return VoiceCommandResult(VoiceCommand.switchProject, projectName: name);
+        return VoiceCommandResult(VoiceCommand.switchProject,
+            projectName: name);
       }
     }
 

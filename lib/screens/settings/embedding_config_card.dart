@@ -195,13 +195,12 @@ class _EmbeddingConfigCardState extends State<EmbeddingConfigCard> {
     });
     try {
       final settings = getIt<SettingsProvider>().settings;
-      final service = EmbeddingService(
+      final ok = await EmbeddingService.testConnectionWithConfig(
         baseUrl: settings.embeddingBaseUrl,
         apiKey: settings.embeddingApiKey,
         model: settings.embeddingModel,
         endpoint: settings.embeddingEndpoint,
       );
-      final ok = await service.testConnection();
       if (mounted) setState(() => _testResult = ok);
     } catch (_) {
       if (mounted) setState(() => _testResult = false);

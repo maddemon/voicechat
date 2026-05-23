@@ -107,7 +107,7 @@ class LlmClient implements LlmClientBase {
     dev.log(
       '[LlmClient] stream: model=$model, '
       'deepThinking=$deepThinkingEnabled, '
-      'tools=${hasTools ? tools!.length : 0}',
+      'tools=${hasTools ? tools.length : 0}',
       name: 'LlmClient',
     );
 

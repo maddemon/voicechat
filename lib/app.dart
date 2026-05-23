@@ -16,12 +16,16 @@ import 'providers/voice_chat_orchestrator.dart';
 import 'providers/voice_chat_service_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/project_provider.dart';
+import 'data/repositories/project_repository.dart';
 import 'domain/models/project.dart';
 import 'providers/tts_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/sound_alert_provider.dart';
 import 'providers/navigation_stack_provider.dart';
 import 'services/resource_decompress_service.dart';
+import 'data/repositories/chat_repository.dart';
+import 'services/memory_service.dart';
+import 'injection.dart';
 
 class VoiceChatApp extends StatelessWidget {
   VoiceChatApp({super.key});
@@ -147,7 +151,6 @@ class _AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<_AppShell> {
-  bool _hasCheckedModels = false;
   bool _hasBoundProviders = false;
 
   @override
@@ -171,6 +174,10 @@ class _AppShellState extends State<_AppShell> {
         ttsProvider: context.read<TtsProvider>(),
         serviceProvider: context.read<VoiceChatServiceProvider>(),
         settingsProvider: context.read<SettingsProvider>(),
+        projectProvider: context.read<ProjectProvider>(),
+        memoryService: getIt<MemoryService>(),
+        chatRepository: getIt<ChatRepository>(),
+        projectRepository: getIt<ProjectRepository>(),
         soundAlertProvider: context.read<SoundAlertProvider>(),
       );
       debugPrint('VoiceChatOrchestrator providers 绑定成功');

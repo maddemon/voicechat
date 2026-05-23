@@ -9,7 +9,6 @@ import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 import '../services/document_service.dart';
-import 'package:get_it/get_it.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -55,7 +54,6 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final chatProvider = context.read<ChatProvider>();
       final projectProvider = context.read<ProjectProvider>();
-      final documentService = GetIt.instance<DocumentService>();
 
       final projectId = projectProvider.currentProject.id;
 
@@ -63,7 +61,7 @@ class _SearchScreenState extends State<SearchScreen> {
         projectId: projectId,
         keyword: keyword,
       );
-      final docResults = await documentService.searchDocumentsByContent(
+      final docResults = await projectProvider.searchDocumentsByContent(
         projectId: projectId,
         keyword: keyword,
       );

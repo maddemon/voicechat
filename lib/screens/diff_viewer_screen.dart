@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../injection.dart';
+import '../providers/project_provider.dart';
 import '../services/diff_service.dart';
-import '../services/document_service.dart';
 
 class DiffViewerScreen extends StatefulWidget {
   final String projectId;
@@ -22,7 +22,6 @@ class DiffViewerScreen extends StatefulWidget {
 }
 
 class _DiffViewerScreenState extends State<DiffViewerScreen> {
-  final DocumentService _documentService = getIt<DocumentService>();
   final DiffService _diffService = DiffService();
 
   bool _isLoading = true;
@@ -37,7 +36,8 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
 
   Future<void> _loadDiff() async {
     try {
-      final snapshots = await _documentService.listSnapshots(
+      final projectProvider = context.read<ProjectProvider>();
+      final snapshots = await projectProvider.listSnapshots(
           widget.projectId, widget.documentId);
       if (snapshots.isEmpty) {
         if (!mounted) return;
@@ -48,12 +48,12 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
         return;
       }
 
-      final oldContent = await _documentService.getSnapshot(
+      final oldContent = await projectProvider.getSnapshot(
         widget.projectId,
         widget.documentId,
         snapshots.last,
       );
-      final newContent = await _documentService.readDocument(
+      final newContent = await projectProvider.readDocument(
         widget.projectId,
         widget.documentId,
       );

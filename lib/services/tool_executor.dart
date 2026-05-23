@@ -166,12 +166,8 @@ class ToolExecutor implements ToolExecutorBase {
         final query = args['query'] as String? ?? '';
         if (query.isEmpty) return '搜索关键词为空';
         return _searchService.searchAsText(query);
-      case 'create_document':
-        return _createDocumentSimple(project, args);
       case 'list_documents':
         return _listDocuments(project);
-      case 'summarize_to_document':
-        return _summarizeToDocumentSimple(project, args);
       case 'search_memory':
         return _searchMemory(project, args['query'] as String);
       case 'add_to_favorites':
@@ -198,18 +194,6 @@ class ToolExecutor implements ToolExecutorBase {
     } catch (e) {
       return '读取文档失败: $e';
     }
-  }
-
-  Future<String> _createDocumentSimple(
-    Project project,
-    Map<String, dynamic> args,
-  ) async {
-    final filename = args['filename'] as String;
-    final content = args['content'] as String;
-    final docId =
-        await _documentService.createDocument(project.id, filename, content);
-    await _projectRepository.addDocument(project.id, docId);
-    return '文档 $filename 已创建';
   }
 
   Future<ToolExecutionResult> _createDocument(
@@ -290,18 +274,6 @@ class ToolExecutor implements ToolExecutorBase {
     final metas = await _documentService.listDocumentMetas(project.id);
     if (metas.isEmpty) return '当前项目没有文档';
     return '当前项目文档列表：\n${metas.map((m) => '- ${m.displayName ?? m.id}').join('\n')}';
-  }
-
-  Future<String> _summarizeToDocumentSimple(
-    Project project,
-    Map<String, dynamic> args,
-  ) async {
-    final filename = args['filename'] as String;
-    final content = args['content'] as String;
-    final docId =
-        await _documentService.createDocument(project.id, filename, content);
-    await _projectRepository.addDocument(project.id, docId);
-    return '已整理为文档：$filename';
   }
 
   Future<ToolExecutionResult> _summarizeToDocument(

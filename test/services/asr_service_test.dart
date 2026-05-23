@@ -47,11 +47,5 @@ void main() {
         throwsA(isA<Exception>()),
       );
     });
-
-    test('recognize 应成功识别音频', () async {
-      // TODO: 需要创建临时音频文件并 mock Dio 响应
-      // 由于需要文件系统操作，这个测试较为复杂
-      // 建议使用集成测试或使用 mock 文件系统
-    });
   });
 }

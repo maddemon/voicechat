@@ -214,8 +214,7 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
     );
     return hitResult.path.any((entry) {
       if (entry.target is ScrollableState) {
-        return (entry.target as ScrollableState).widget.axis ==
-            Axis.horizontal;
+        return (entry.target as ScrollableState).widget.axis == Axis.horizontal;
       }
       final typeName = entry.target.runtimeType.toString();
       if (typeName == '_RenderSlider' ||
@@ -254,7 +253,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             );
           },
         ),
-
         AnimatedBuilder(
           animation: _rightController,
           builder: (context, _) {
@@ -277,7 +275,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             );
           },
         ),
-
         Positioned.fill(
           child: AnimatedBuilder(
             animation: Listenable.merge([_leftController, _rightController]),
@@ -292,7 +289,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             },
           ),
         ),
-
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -320,7 +316,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             );
           },
         ),
-
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -346,7 +341,6 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             );
           },
         ),
-
         AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
@@ -363,12 +357,11 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
             );
           },
         ),
-
         Positioned.fill(
           child: RawGestureDetector(
             gestures: {
-              _SelectiveDragRecognizer:
-                  GestureRecognizerFactoryWithHandlers<_SelectiveDragRecognizer>(
+              _SelectiveDragRecognizer: GestureRecognizerFactoryWithHandlers<
+                  _SelectiveDragRecognizer>(
                 () => _SelectiveDragRecognizer(
                   debugOwner: this,
                 ),

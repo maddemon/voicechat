@@ -1,19 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:openai_dart/openai_dart.dart' as oai;
-import 'package:voicechat_app/config/app_config.dart';
 
 import '../data/repositories/chat_repository.dart';
-import '../domain/models/chat.dart';
+import '../data/repositories/project_repository.dart';
 import '../domain/models/message.dart' as domain;
-import '../domain/models/project.dart';
-import '../domain/models/sound_alert_type.dart';
-import '../domain/models/thinking_step.dart';
-import '../injection.dart';
+import '../services/memory_service.dart';
 import '../services/barge_in_detection_service.dart';
 import '../services/input_content_merger.dart';
-import '../services/memory_service.dart';
 import '../services/nonsense_filter_service.dart';
 import '../services/sherpa_onnx_model_manager.dart';
 import '../services/sherpa_onnx_vad_asr_service.dart';
@@ -25,14 +19,11 @@ import 'settings_provider.dart';
 import 'sound_alert_provider.dart';
 import 'tts_provider.dart';
 import 'voice_chat_service_provider.dart';
+import 'voice_chat/voice_chat_llm_handler.dart';
+import 'voice_chat/voice_chat_memory_handler.dart';
+import 'voice_chat/voice_chat_project_handler.dart';
 
-enum ConversationMode {
-  idle,
-  listening,
-  recording,
-  processing,
-  speaking,
-}
+export 'voice_chat/voice_chat_llm_handler.dart' show ConversationMode;
 
 class VoiceChatOrchestrator extends ChangeNotifier {
   final SherpaOnnxVadAsrService _vadAsrService = SherpaOnnxVadAsrService();
@@ -40,8 +31,9 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   final NonsenseFilterService _nonsenseFilter = NonsenseFilterService();
   final BargeInDetectionService _bargeInDetection = BargeInDetectionService();
   final InputContentMerger _inputMerger = InputContentMerger();
-
-  SherpaOnnxVadAsrService get vadAsrService => _vadAsrService;
+  final VoiceChatLlmHandler _llmHandler = VoiceChatLlmHandler();
+  final VoiceChatMemoryHandler _memoryHandler = VoiceChatMemoryHandler();
+  final VoiceChatProjectHandler _projectHandler = VoiceChatProjectHandler();
 
   ChatProvider? _chatProvider;
   TtsProvider? _ttsProvider;
@@ -65,7 +57,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
-  StreamSubscription? _llmSubscription;
   StreamSubscription? _bargeInConfirmationSubscription;
   StreamSubscription? _bargeInAudioSubscription;
   Timer? _memoryGenerationTimer;
@@ -90,6 +81,10 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     required TtsProvider ttsProvider,
     required VoiceChatServiceProvider serviceProvider,
     required SettingsProvider settingsProvider,
+    required ProjectProvider projectProvider,
+    required MemoryService memoryService,
+    required ChatRepository chatRepository,
+    required ProjectRepository projectRepository,
     SoundAlertProvider? soundAlertProvider,
   }) {
     _chatProvider = chatProvider;
@@ -97,6 +92,20 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _serviceProvider = serviceProvider;
     _settingsProvider = settingsProvider;
     _soundAlertProvider = soundAlertProvider;
+
+    _llmHandler.bind(
+      chatProvider: chatProvider,
+      ttsProvider: ttsProvider,
+      settingsProvider: settingsProvider,
+      projectRepository: projectRepository,
+      soundAlertProvider: soundAlertProvider,
+    );
+    _memoryHandler.bind(memoryService);
+    _projectHandler.bind(
+      chatRepository: chatRepository,
+      projectProvider: projectProvider,
+      ttsProvider: ttsProvider,
+    );
 
     _serviceProvider!.onConversationModeEnter = () {
       debugPrint('[Orchestrator] 蓝牙按键: 进入对话模式');
@@ -190,7 +199,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       }
     }
 
-    await _ensureCurrentChat();
+    await _projectHandler.ensureCurrentChat(_chatProvider);
 
     _mode = ConversationMode.listening;
     _statusText = '对话模式：监听中...';
@@ -203,7 +212,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   Future<void> exitConversationMode() async {
     _memoryGenerationTimer?.cancel();
-    await _autoGenerateMemory();
+    await _memoryHandler.autoGenerateMemory(_chatProvider);
 
     _mode = ConversationMode.idle;
     _statusText = '';
@@ -297,7 +306,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   }
 
   Future<void> _startVadListening() async {
-    // 如果VAD已在运行，只重置定时器，不取消订阅（避免中断语音检测）
     if (_vadAsrService.isListening) {
       await _vadAsrService.restartListening();
       return;
@@ -379,8 +387,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   }
 
   void _handleThinkingBargeIn() {
-    _llmSubscription?.cancel();
-    _llmSubscription = null;
+    _llmHandler.cancelLlmSubscription();
     _chatProvider?.cancelStreaming();
 
     debugPrint('[Orchestrator] 思考被打断，保持VAD继续监听用户说话');
@@ -388,9 +395,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _mode = ConversationMode.listening;
     _statusText = '对话模式：思考已打断，继续监听...';
     notifyListeners();
-
-    // 不调用 _startVadListening()，保持当前 VAD 状态
-    // 用户正在说的话会被 VAD 继续捕获，speechEnd 后触发 ASR 识别
   }
 
   Future<void> _onVadSpeechEnd() async {
@@ -400,9 +404,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       notifyListeners();
 
       await _vadAsrService.stopListening();
-    } else if (_mode == ConversationMode.listening) {
-      // 思考打断后的 speechEnd，VAD 内部已完成 ASR 识别
-      // 不处理，让 VAD 继续运行等待下一轮
     }
   }
 
@@ -420,9 +421,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _statusText = '对话模式：打断录音中...';
     notifyListeners();
 
-    // 保持VAD继续运行，不主动停止，直到用户自然说完
-    _llmSubscription?.cancel();
-    _llmSubscription = null;
+    _llmHandler.cancelLlmSubscription();
     _chatProvider?.cancelStreaming();
   }
 
@@ -468,7 +467,9 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
     if (_pendingSwitchProjectText != null) {
       _commandHandled = true;
-      await _resolveProjectSwitch(textToSend);
+      await _projectHandler.resolveProjectSwitch(textToSend);
+      _pendingSwitchProjectText = null;
+      _resetToListening();
       return;
     }
 
@@ -483,172 +484,39 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _processWithLlm(textToSend);
   }
 
-  Future<void> _processWithLlm(String userText) async {
-    if (userText.trim().isEmpty) {
-      _mode = ConversationMode.listening;
-      _statusText = '对话模式：监听中...';
-      notifyListeners();
-      await _startVadListening();
-      return;
-    }
-
-    _ttsProvider?.stop();
-    _llmSubscription?.cancel();
-    _llmSubscription = null;
-    _chatProvider?.cancelStreaming();
-
-    _mode = ConversationMode.processing;
-    _statusText = '对话模式：AI 思考中...';
-    notifyListeners();
-
-    try {
-      final chatProvider = _chatProvider;
-      if (chatProvider == null) return;
-
-      final apiKey = _settingsProvider?.settings.deepseekApiKey ?? '';
-      if (apiKey.isNotEmpty) {
-        chatProvider.updateApiKey(apiKey);
-      }
-
-      if (chatProvider.currentChat == null) {
-        await _ensureCurrentChat();
-        if (chatProvider.currentChat == null) {
-          debugPrint('[Orchestrator] 无法创建聊天，放弃本次请求');
-          _mode = ConversationMode.listening;
-          _statusText = '对话模式：监听中...';
-          notifyListeners();
-          await _startVadListening();
-          return;
-        }
-      }
-      final currentChat = chatProvider.currentChat!;
-
-      final repo = chatProvider.repository;
-      await repo.saveUserMessage(
-        chatId: currentChat.id,
-        content: userText,
-      );
-
-      _soundAlertProvider?.onSoundTrigger(SoundAlertType.sendSuccess);
-
-      await chatProvider.loadMessages();
-
-      final isFirstMessage = chatProvider.messages.length <= 1;
-      if (isFirstMessage) {
-        _generateChatTitle(currentChat.id, userText);
-      }
-
-      final history = await repo.getHistory(currentChat.id);
-      final project = chatProvider.currentChat != null
-          ? await repo.getChat(currentChat.id).then((c) => null)
-          : null;
-
-      final stream = repo.chatStream(
-        project: project ?? Project(id: '', name: '默认'),
-        history: history,
-        userMessage: userText,
-      );
-
-      chatProvider.currentStreamingContent = '';
-      chatProvider.currentStreamingReasoning = '';
-      chatProvider.isInThinkTag = false;
-      chatProvider.state = ChatState.streaming;
-      chatProvider.notify();
-
-      // 在LLM流式输出前启动VAD，允许用户在思考/播报期间说话打断
-      await _startVadListening();
-
-      _llmSubscription = stream.listen(
-        (token) {
-          if (_mode == ConversationMode.idle) return;
-          if (chatProvider.currentStreamingContent.isEmpty &&
-              chatProvider.currentStreamingReasoning.isEmpty) {
-            _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmStart);
-          }
-          chatProvider.processToken(token);
-          chatProvider.startTypingAnimation();
-        },
-        onDone: () {
-          chatProvider.typingTimer?.cancel();
-          if (chatProvider.tokenBuffer.isNotEmpty ||
-              chatProvider.reasoningBuffer.isNotEmpty) {
-            chatProvider.flushBuffers();
-          }
-          _onLlmStreamComplete();
-        },
-        onError: (e) {
-          debugPrint('LLM 流式错误: $e');
-          chatProvider.cancelStreaming();
-          _mode = ConversationMode.listening;
-          _statusText = '对话模式：监听中...';
-          notifyListeners();
-          _startVadListening();
-        },
-      );
-    } catch (e) {
-      debugPrint('LLM 请求失败: $e');
-      _mode = ConversationMode.listening;
-      _statusText = '对话模式：监听中...';
-      notifyListeners();
-      await _startVadListening();
-    }
+  void _processWithLlm(String userText) {
+    _llmHandler.processWithLlm(
+      userText: userText,
+      startVadListening: _startVadListening,
+      onModeChanged: (mode, status) {
+        _mode = mode;
+        _statusText = status;
+        notifyListeners();
+      },
+      onLlmStreamComplete: _onLlmStreamComplete,
+    );
   }
 
   Future<void> _onLlmStreamComplete() async {
     if (_mode != ConversationMode.processing) return;
 
-    final chatProvider = _chatProvider;
-    final contentForTts = chatProvider?.currentStreamingContent ?? '';
-    final reasoning = chatProvider?.currentStreamingReasoning ?? '';
+    await _llmHandler.onLlmStreamComplete(
+      vadThresholdDuringTts: _vadThresholdDuringTts,
+      updateVadThreshold: _vadAsrService.updateVadThresholdAsync,
+      onModeChanged: (mode, status) {
+        _mode = mode;
+        _statusText = status;
+        notifyListeners();
+      },
+      startVadListening: _startVadListening,
+      scheduleMemoryGeneration: _scheduleMemoryGeneration,
+    );
+  }
 
-    chatProvider?.currentStreamingContent = '';
-    chatProvider?.currentStreamingReasoning = '';
-    chatProvider?.state = ChatState.idle;
-    chatProvider?.notify();
-
-    _mode = ConversationMode.speaking;
-    _statusText = '对话模式：AI 回复中...';
-    notifyListeners();
-
-    if (contentForTts.isNotEmpty && _ttsProvider != null) {
-      final ttsText = TtsTextFilter.filterForTts(contentForTts);
-      if (ttsText.isNotEmpty) {
-        await _vadAsrService.updateVadThresholdAsync(_vadThresholdDuringTts);
-        _ttsProvider!.speak(ttsText).catchError((e) {
-          debugPrint('TTS 播放失败: $e');
-          onTtsPlaybackComplete();
-        });
-      } else {
-        debugPrint('TTS: 过滤后文本为空，跳过播报');
-        onTtsPlaybackComplete();
-      }
-    } else {
-      onTtsPlaybackComplete();
-    }
-
-    if (chatProvider != null &&
-        (contentForTts.isNotEmpty || reasoning.isNotEmpty)) {
-      final chat = chatProvider.currentChat;
-      if (chat != null) {
-        final fullContent = reasoning.isNotEmpty
-            ? '${AppConfig.thinkTag}$reasoning${AppConfig.thinkEndTag}\n\n$contentForTts'
-            : contentForTts;
-        final tSteps = chatProvider.thinkingSteps.map((s) {
-          if (s is ReasoningStep && s.isStreaming) {
-            return ReasoningStep(text: s.text, isStreaming: false);
-          }
-          return s;
-        }).toList();
-        unawaited(_saveAssistantMessage(fullContent, thinkingSteps: tSteps)
-            .then((_) => chatProvider.loadMessages()));
-      }
-    }
-
-    _startVadListening();
-
+  void _scheduleMemoryGeneration() {
     _memoryGenerationTimer?.cancel();
     _memoryGenerationTimer = Timer(const Duration(seconds: 3), () {
-      _autoGenerateMemory();
+      _memoryHandler.autoGenerateMemory(_chatProvider);
     });
   }
 
@@ -718,169 +586,19 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   }
 
   Future<void> _handleSwitchProject(String? projectName) async {
-    final projectProvider = getIt<ProjectProvider>();
-    final projects = projectProvider.projects;
-
-    if (projects.isEmpty) {
-      _ttsProvider?.speak('没有可用的主题').catchError((_) {});
-      _resetToListening();
-      return;
-    }
-
-    if (projectName == null || projectName.isEmpty) {
-      final names = projects.map((p) => p.name).join('、');
-      _ttsProvider?.speak('你想切换到哪个主题？当前有：$names').catchError((_) {});
-      _pendingSwitchProjectText = '';
-      _resetToListening();
-      return;
-    }
-
-    await _matchProjectByLlm(projects, projectName, projectProvider);
+    await _projectHandler.handleSwitchProject(projectName);
     _pendingSwitchProjectText = null;
     _resetToListening();
-  }
-
-  Future<void> _resolveProjectSwitch(String text) async {
-    _pendingSwitchProjectText = null;
-    final projectProvider = getIt<ProjectProvider>();
-    final projects = projectProvider.projects;
-    await _matchProjectByLlm(projects, text, projectProvider);
-    _pendingSwitchProjectText = null;
-    _resetToListening();
-  }
-
-  Future<void> _matchProjectByLlm(
-    List<Project> projects,
-    String query,
-    ProjectProvider projectProvider,
-  ) async {
-    final currentProject = projectProvider.currentProject;
-    final indexedNames = <String>[];
-    for (var i = 0; i < projects.length; i++) {
-      indexedNames.add('$i: "${projects[i].name}"');
-    }
-    final projectListText = indexedNames.join('\n');
-
-    try {
-      final chatRepo = getIt<ChatRepository>();
-      final response = await chatRepo.callLlmSync(
-        messages: [
-          oai.ChatMessage.system(
-            '你是一个主题匹配助手。用户想切换到某个主题，请返回最匹配的编号。只返回数字，不要其他内容。',
-          ),
-          oai.ChatMessage.user(
-            '用户说："$query"\n\n'
-            '可用主题：\n$projectListText\n\n'
-            '当前主题是："${currentProject.name}"。\n'
-            '请返回最匹配的主题编号（仅数字），都不匹配返回 -1。',
-          ),
-        ],
-        model: AppConfig.defaultModel,
-        temperature: 0.0,
-      );
-
-      final match = RegExp(r'-?\d+').firstMatch(response.trim());
-      if (match == null) {
-        _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
-        return;
-      }
-
-      final index = int.tryParse(match.group(0)!);
-      if (index == null || index < 0 || index >= projects.length) {
-        _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
-        return;
-      }
-
-      final target = projects[index];
-      projectProvider.setCurrentProject(target);
-      _ttsProvider?.speak('已切换到${target.name}').catchError((_) {});
-    } catch (e) {
-      debugPrint('[Orchestrator] LLM项目匹配失败: $e');
-      _fuzzyMatchProject(projects, query, projectProvider);
-    }
-  }
-
-  void _fuzzyMatchProject(
-    List<Project> projects,
-    String query,
-    ProjectProvider projectProvider,
-  ) {
-    var bestIndex = -1;
-    var bestScore = 999;
-
-    for (var i = 0; i < projects.length; i++) {
-      final name = projects[i].name;
-      if (name.contains(query) || query.contains(name)) {
-        bestIndex = i;
-        break;
-      }
-      final dist = VoiceCommandParser.levenshteinDistance(name, query);
-
-      if (dist < bestScore) {
-        bestScore = dist;
-        bestIndex = i;
-      }
-    }
-
-    if (bestIndex >= 0 && bestScore <= 3) {
-      projectProvider.setCurrentProject(projects[bestIndex]);
-      _ttsProvider?.speak('已切换到${projects[bestIndex].name}').catchError((_) {});
-    } else {
-      _ttsProvider?.speak('没找到匹配的主题').catchError((_) {});
-    }
-  }
-
-  Future<void> _saveAssistantMessage(
-    String text, {
-    List<ThinkingStep> thinkingSteps = const [],
-  }) async {
-    if (text.isEmpty) return;
-    final chat = _chatProvider?.currentChat;
-    if (chat == null) return;
-    try {
-      await _chatProvider!.repository.saveAssistantMessage(
-        chatId: chat.id,
-        content: text,
-        thinkingSteps: thinkingSteps,
-      );
-    } catch (e) {
-      debugPrint('保存助手消息失败: $e');
-    }
-  }
-
-  Future<void> _ensureCurrentChat() async {
-    final chatProvider = _chatProvider;
-    if (chatProvider == null) return;
-
-    if (chatProvider.currentChat == null) {
-      try {
-        final projectProvider = getIt<ProjectProvider>();
-        await chatProvider.createChat(
-            projectId: projectProvider.currentProject.id);
-        debugPrint('对话模式：自动创建新聊天 ${chatProvider.currentChat?.id}');
-      } catch (e) {
-        debugPrint('创建聊天失败: $e');
-      }
-    }
   }
 
   Future<void> _handleNewTopicIntent() async {
     debugPrint('[Orchestrator] 创建新话题');
 
-    _llmSubscription?.cancel();
-    _llmSubscription = null;
+    _llmHandler.cancelLlmSubscription();
     _chatProvider?.cancelStreaming();
     _ttsProvider?.stop();
 
-    try {
-      final projectProvider = getIt<ProjectProvider>();
-      final projectId = projectProvider.currentProject.id;
-      final chat = await _chatProvider!.createChat(projectId: projectId);
-      debugPrint('[Orchestrator] 新话题已创建: ${chat.id}');
-    } catch (e) {
-      debugPrint('[Orchestrator] 创建新话题失败: $e');
-      return;
-    }
+    await _projectHandler.handleNewTopic(_chatProvider);
 
     if (_mode != ConversationMode.idle) {
       _mode = ConversationMode.listening;
@@ -896,29 +614,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     await Future.delayed(const Duration(seconds: 2));
     if (_mode != ConversationMode.idle) {
       await _startVadListening();
-    }
-  }
-
-  Future<void> _generateChatTitle(String chatId, String firstMessage) async {
-    try {
-      final chatProvider = _chatProvider;
-      if (chatProvider == null) return;
-      final title = await chatProvider.repository.generateTitle(firstMessage);
-      await chatProvider.repository.updateChatTitle(chatId, title);
-      final currentChat = chatProvider.currentChat;
-      if (currentChat != null && currentChat.id == chatId) {
-        chatProvider.currentChat = Chat(
-          id: currentChat.id,
-          projectId: currentChat.projectId,
-          title: title,
-          summary: currentChat.summary,
-          createdAt: currentChat.createdAt,
-          updatedAt: DateTime.now(),
-        );
-        chatProvider.notify();
-      }
-    } catch (e) {
-      debugPrint('VAD模式下标题生成失败: $e');
     }
   }
 
@@ -941,12 +636,20 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   void _cancelAllSubscriptions() {
     _cancelVadSubscriptions();
-    _llmSubscription?.cancel();
-    _llmSubscription = null;
+    _llmHandler.cancelLlmSubscription();
     _bargeInConfirmationSubscription?.cancel();
     _bargeInConfirmationSubscription = null;
     _bargeInAudioSubscription?.cancel();
     _bargeInAudioSubscription = null;
+  }
+
+  Future<String> recognizeFile(String audioPath) async {
+    if (!_vadAsrService.isInitialized) {
+      final silenceDuration =
+          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
+      await _vadAsrService.initialize(minSilenceDuration: silenceDuration);
+    }
+    return _vadAsrService.recognizeFile(audioPath);
   }
 
   @override
@@ -955,39 +658,5 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _cancelAllSubscriptions();
     _vadAsrService.dispose();
     super.dispose();
-  }
-
-  Future<void> _autoGenerateMemory() async {
-    try {
-      final memoryService = getIt<MemoryService>();
-      if (!memoryService.shouldGenerateMemory()) return;
-
-      final chatProvider = _chatProvider;
-      if (chatProvider == null) return;
-      final chat = chatProvider.currentChat;
-      if (chat == null) return;
-
-      final summary = chat.summary;
-      if (summary.isEmpty) return;
-
-      final messages = chatProvider.messages;
-      final recentCount = messages.length > 10 ? 10 : messages.length;
-      final recentMessages = messages
-          .skip(messages.length - recentCount)
-          .map((m) =>
-              '${m.role == domain.MessageRole.user ? '用户' : 'AI'}：${m.content}')
-          .join('\n');
-
-      await memoryService.generateMemory(
-        chatId: chat.id,
-        chatSummary: summary,
-        recentMessages: recentMessages,
-        projectId: chat.projectId,
-      );
-
-      memoryService.resetTurnCount();
-    } catch (e) {
-      debugPrint('自动记忆生成失败: $e');
-    }
   }
 }
