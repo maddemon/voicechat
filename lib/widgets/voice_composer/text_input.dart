@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'animated_text_field.dart';
 
-/// 文字输入区域组件
-/// 提取自 voice_composer.dart 的 _buildTextInput 方法
 class TextInputWidget extends StatelessWidget {
   final ThemeData theme;
   final Color borderColor;
@@ -15,6 +13,7 @@ class TextInputWidget extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onToggleMaximize;
   final VoidCallback onActivateTextField;
+  final VoidCallback onToggleInputMode;
   final Future<void> Function(String) onSubmit;
   final VoidCallback onStop;
   final VoidCallback onShowPlusMenu;
@@ -31,6 +30,7 @@ class TextInputWidget extends StatelessWidget {
     required this.focusNode,
     required this.onToggleMaximize,
     required this.onActivateTextField,
+    required this.onToggleInputMode,
     required this.onSubmit,
     required this.onStop,
     required this.onShowPlusMenu,
@@ -42,7 +42,8 @@ class TextInputWidget extends StatelessWidget {
       valueListenable: textController,
       builder: (context, value, child) {
         final currentLines = value.text.split('\n').length.clamp(1, maxLines);
-        final showSend = value.text.isNotEmpty || isStreaming;
+        final hasText = value.text.isNotEmpty;
+        final showSend = hasText || isStreaming;
         final showExpand = currentLines >= maxLines || isMaximized;
 
         if (isMaximized) {
@@ -87,7 +88,7 @@ class TextInputWidget extends StatelessWidget {
                   ),
                 ),
               ),
-              _buildIconRow(context, true, showSend, showExpand),
+              _buildIconRow(context, showSend, showExpand),
             ],
           ),
         ),
@@ -101,6 +102,8 @@ class TextInputWidget extends StatelessWidget {
     bool showSend,
     bool showExpand,
   ) {
+    final hasText = textController.text.isNotEmpty;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
@@ -116,10 +119,10 @@ class TextInputWidget extends StatelessWidget {
             Align(
               alignment: Alignment.bottomCenter,
               child: IconButton(
-                icon: const Icon(Icons.mic_outlined),
-                onPressed: onActivateTextField,
+                icon: const Icon(Icons.mic_outlined, size: 20),
+                onPressed: onToggleInputMode,
                 tooltip: '切换到语音输入',
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(),
               ),
             ),
@@ -132,7 +135,8 @@ class TextInputWidget extends StatelessWidget {
                 defaultLines: defaultLines,
                 onTextChanged: () {},
                 toggleMaximize: onToggleMaximize,
-                hintText: '输入消息或按住说话',
+                unfocusedHintText: '输入消息或按住说话',
+                focusedHintText: '输入消息...',
               ),
             ),
             if (showSend)
@@ -149,27 +153,28 @@ class TextInputWidget extends StatelessWidget {
                       ? onStop
                       : () => onSubmit(textController.text),
                   tooltip: isStreaming ? '停止' : '发送',
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(6),
                   constraints: const BoxConstraints(),
                 ),
               ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: onShowPlusMenu,
-                tooltip: '更多',
-                padding: const EdgeInsets.all(8),
-                constraints: const BoxConstraints(),
+            if (!hasText)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: IconButton(
+                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                  onPressed: onShowPlusMenu,
+                  tooltip: '更多',
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(),
+                ),
               ),
-            ),
-            if (showExpand)
+            if (!hasText && showExpand)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: IconButton(
                   icon: Icon(
                     isMaximized ? Icons.close_fullscreen : Icons.open_in_full,
-                    size: 20,
+                    size: 18,
                     color: theme.colorScheme.outline,
                   ),
                   onPressed: onToggleMaximize,
@@ -185,7 +190,7 @@ class TextInputWidget extends StatelessWidget {
   }
 
   Widget _buildIconRow(
-      BuildContext context, bool isMaximized, bool showSend, bool showExpand) {
+      BuildContext context, bool showSend, bool showExpand) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -193,27 +198,31 @@ class TextInputWidget extends StatelessWidget {
         if (showSend)
           IconButton(
             icon: Icon(
-              isStreaming ? Icons.stop_circle : Icons.arrow_circle_up_outlined,
+              isStreaming
+                  ? Icons.stop_circle
+                  : Icons.arrow_circle_up_outlined,
               color: isStreaming ? Colors.red : theme.colorScheme.primary,
             ),
-            onPressed:
-                isStreaming ? onStop : () => onSubmit(textController.text),
+            onPressed: isStreaming
+                ? onStop
+                : () => onSubmit(textController.text),
             tooltip: isStreaming ? '停止' : '发送',
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(6),
             constraints: const BoxConstraints(),
           ),
-        IconButton(
-          icon: const Icon(Icons.add_circle_outline),
-          onPressed: onShowPlusMenu,
-          tooltip: '更多',
-          padding: const EdgeInsets.all(8),
-          constraints: const BoxConstraints(),
-        ),
+        if (!showSend)
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline, size: 20),
+            onPressed: onShowPlusMenu,
+            tooltip: '更多',
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(),
+          ),
         if (showExpand)
           IconButton(
             icon: Icon(
               isMaximized ? Icons.close_fullscreen : Icons.open_in_full,
-              size: 20,
+              size: 18,
               color: theme.colorScheme.outline,
             ),
             onPressed: onToggleMaximize,

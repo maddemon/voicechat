@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// 动画文本输入框
-/// 提取自 voice_composer.dart
 class AnimatedTextField extends StatefulWidget {
   final TextEditingController textController;
   final FocusNode focusNode;
@@ -10,7 +8,8 @@ class AnimatedTextField extends StatefulWidget {
   final int defaultLines;
   final VoidCallback onTextChanged;
   final VoidCallback toggleMaximize;
-  final String hintText;
+  final String unfocusedHintText;
+  final String focusedHintText;
 
   const AnimatedTextField({
     super.key,
@@ -21,7 +20,8 @@ class AnimatedTextField extends StatefulWidget {
     required this.defaultLines,
     required this.onTextChanged,
     required this.toggleMaximize,
-    required this.hintText,
+    required this.unfocusedHintText,
+    required this.focusedHintText,
   });
 
   @override
@@ -30,12 +30,14 @@ class AnimatedTextField extends StatefulWidget {
 
 class _AnimatedTextFieldState extends State<AnimatedTextField> {
   int _currentMaxLines = 1;
+  bool _hasFocus = false;
 
   @override
   void initState() {
     super.initState();
     widget.textController.addListener(_onTextChanged);
     widget.focusNode.addListener(_onFocusChanged);
+    _hasFocus = widget.focusNode.hasFocus;
   }
 
   @override
@@ -56,12 +58,20 @@ class _AnimatedTextFieldState extends State<AnimatedTextField> {
     widget.onTextChanged();
   }
 
-  void _onFocusChanged() {}
+  void _onFocusChanged() {
+    final focused = widget.focusNode.hasFocus;
+    if (focused != _hasFocus) {
+      setState(() {
+        _hasFocus = focused;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final maxLines = widget.isMaximized ? null : (widget.maxLines);
+    final hintText = _hasFocus ? widget.focusedHintText : widget.unfocusedHintText;
 
     return Stack(
       children: [
@@ -69,10 +79,13 @@ class _AnimatedTextFieldState extends State<AnimatedTextField> {
           controller: widget.textController,
           focusNode: widget.focusNode,
           decoration: InputDecoration(
-            hintText: widget.hintText,
+            hintText: hintText,
+            hintStyle: TextStyle(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+            ),
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
+              horizontal: 0,
               vertical: 12,
             ),
           ),

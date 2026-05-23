@@ -41,23 +41,44 @@ class VoiceComposer extends StatefulWidget {
   State<VoiceComposer> createState() => _VoiceComposerState();
 }
 
-class _VoiceComposerState extends State<VoiceComposer> {
+class _VoiceComposerState extends State<VoiceComposer>
+    with WidgetsBindingObserver {
   bool _searchEnabled = false;
   final int _maxLines = 5;
   final int _defaultLines = 1;
   bool _isMaximized = false;
   late bool _isVoiceMode;
   bool _isTextFieldActive = false;
+  double _previousKeyboardHeight = 0;
 
   @override
   void initState() {
     super.initState();
     _isVoiceMode = widget.initialVoiceMode;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    final keyboardHeight =
+        WidgetsBinding.instance.platformDispatcher.views.first.viewInsets.bottom;
+    if (_previousKeyboardHeight > 0 && keyboardHeight == 0) {
+      _onKeyboardClosed();
+    }
+    _previousKeyboardHeight = keyboardHeight;
+  }
+
+  void _onKeyboardClosed() {
+    if (widget.focusNode.hasFocus) {
+      widget.focusNode.unfocus();
+    }
   }
 
   void _activateTextField() {
@@ -192,6 +213,7 @@ class _VoiceComposerState extends State<VoiceComposer> {
                       focusNode: widget.focusNode,
                       onToggleMaximize: _toggleMaximize,
                       onActivateTextField: _activateTextField,
+                      onToggleInputMode: _toggleInputMode,
                       onSubmit: _handleSubmitted,
                       onStop: widget.onStop,
                       onShowPlusMenu: _showPlusMenu,
