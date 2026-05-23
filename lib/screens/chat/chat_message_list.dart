@@ -226,9 +226,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     final hasRunningTool = toolCallStatuses.any(
                       (s) => s.phase == ToolCallPhase.running,
                     );
-                    final displayText = (hasRunningTool || hasStreamingStep)
-                        ? ''
-                        : provider.fullStreamingContent;
+                    final displayText = provider.fullStreamingContent;
 
                     return buildMessageContent(
                       context: context,

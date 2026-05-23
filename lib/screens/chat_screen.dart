@@ -138,6 +138,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
 
+    context.read<TtsProvider>().stop();
+
     final chatProvider = context.read<ChatProvider>();
     final projectProvider = context.read<ProjectProvider>();
 

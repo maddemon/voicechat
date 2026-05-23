@@ -330,38 +330,37 @@ mixin ChatStreamingMixin on ChangeNotifier {
 
   static const int _graphemesPerTick = 1;
 
+  bool get _isThinkingOrToolRunning =>
+      _isReasoningActive ||
+      _isInThinkTag ||
+      _toolCallStatuses.any((s) => s.phase == ToolCallPhase.running);
+
   void _startTypingAnimation() {
     if (_isBackgroundStreaming) {
       _flushBuffersToSnapshot();
       return;
     }
 
-    if (_typingTimer?.isActive ?? false) return;
+    if (_reasoningBuffer.isNotEmpty) {
+      currentStreamingReasoning += _reasoningBuffer.toString();
+      _reasoningBuffer.clear();
+      _appendReasoning(currentStreamingReasoning);
+      _saveStreamingSnapshot();
+      notify();
+      return;
+    }
 
-    _typingTimer = Timer.periodic(
-      const Duration(milliseconds: 30),
-      (timer) {
-        final hasContent = _tokenBuffer.isNotEmpty;
-        final hasReasoning = _reasoningBuffer.isNotEmpty;
+    if (_tokenBuffer.isNotEmpty && !_isThinkingOrToolRunning) {
+      _markReasoningDone();
+      if (_typingTimer?.isActive ?? false) return;
+      _typingTimer = Timer.periodic(
+        const Duration(milliseconds: 30),
+        (timer) {
+          if (_tokenBuffer.isEmpty) {
+            timer.cancel();
+            return;
+          }
 
-        if (!hasContent && !hasReasoning) {
-          timer.cancel();
-          return;
-        }
-
-        if (hasReasoning) {
-          final bufferText = _reasoningBuffer.toString();
-          final chunk = _takeGraphemes(bufferText, _graphemesPerTick);
-          final remaining = bufferText.substring(chunk.length);
-          currentStreamingReasoning += chunk;
-          _reasoningBuffer
-            ..clear()
-            ..write(remaining);
-          _appendReasoning(currentStreamingReasoning);
-        } else if (hasContent &&
-            _reasoningBuffer.isEmpty &&
-            !_isReasoningActive) {
-          _markReasoningDone();
           final bufferText = _tokenBuffer.toString();
           final chunk = _takeGraphemes(bufferText, _graphemesPerTick);
           final remaining = bufferText.substring(chunk.length);
@@ -369,12 +368,12 @@ mixin ChatStreamingMixin on ChangeNotifier {
           _tokenBuffer
             ..clear()
             ..write(remaining);
-        }
 
-        _saveStreamingSnapshot();
-        notify();
-      },
-    );
+          _saveStreamingSnapshot();
+          notify();
+        },
+      );
+    }
   }
 
   ChatStreamingState? _getSnapshotForFinalize() {
@@ -534,10 +533,6 @@ mixin ChatStreamingMixin on ChangeNotifier {
   }
 
   void writeReasoningToBuffer(String token) {
-    if (!_isReasoningActive && currentStreamingContent.isNotEmpty) {
-      _accumulatedContent += currentStreamingContent;
-      currentStreamingContent = '';
-    }
     _isReasoningActive = true;
     _reasoningBuffer.write(token);
   }
@@ -547,8 +542,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _reasoningBuffer.clear();
   }
 
-  String get fullStreamingContent =>
-      _accumulatedContent + currentStreamingContent;
+  String get fullStreamingContent => currentStreamingContent;
 
   void processToken(String token) => _processToken(token);
   void flushBuffers() => _flushBuffers();
@@ -608,6 +602,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
     }
     _saveStreamingSnapshot();
     if (!_isBackgroundStreaming) {
+      _typingTimer?.cancel();
       notify();
     }
   }
@@ -652,6 +647,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _saveStreamingSnapshot();
     if (!_isBackgroundStreaming) {
       notify();
+      if (!_isThinkingOrToolRunning && _tokenBuffer.isNotEmpty) {
+        _startTypingAnimation();
+      }
     }
   }
 

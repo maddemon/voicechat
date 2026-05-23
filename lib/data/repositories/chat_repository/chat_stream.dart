@@ -203,6 +203,8 @@ class ChatStreamMixin {
     );
 
     const maxRounds = 5;
+    var searchCallCount = 0;
+    const maxSearchCalls = 2;
 
     for (var round = 0; round < maxRounds; round++) {
       var completedToolCalls = <CompletedToolCall>[];
@@ -210,10 +212,14 @@ class ChatStreamMixin {
       String? roundText;
       var hasToolCalls = false;
 
+      final roundTools = (searchCallCount >= maxSearchCalls)
+          ? enabledTools.where((t) => t.function?.name != 'web_search').toList()
+          : enabledTools;
+
       await for (final event in _llmClient!.chatStream(
         messages: currentMessages,
         model: model,
-        tools: enabledTools,
+        tools: roundTools,
         temperature: project.temperature,
         deepThinkingEnabled: deepThinkingEnabled,
       )) {
@@ -234,13 +240,21 @@ class ChatStreamMixin {
 
       if (!hasToolCalls) break;
 
+      for (final tc in completedToolCalls) {
+        if (tc.name == 'web_search') {
+          searchCallCount++;
+        }
+      }
+
       yield ChatToolCallsStartedEvent(completedToolCalls);
 
+      final execStart = DateTime.now();
       final results = await _toolExecutor.execute(project, completedToolCalls);
+      final execElapsed = DateTime.now().difference(execStart);
       for (final r in results) {
         yield ChatToolCallCompletedEvent(
           r.toolCallId,
-          r.toSummary(Duration.zero),
+          r.toSummary(execElapsed),
           detail: r.result,
           documentChange: r.documentChange,
           options: r.options,
