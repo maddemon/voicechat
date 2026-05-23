@@ -31,6 +31,17 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   void initStreamListener() {
     final context = this.context;
     _providerSubscription?.cancel();
+
+    final chatProvider = context.read<ChatProvider>();
+    if (chatProvider.currentChat != null &&
+        chatProvider.isChatStreaming(chatProvider.currentChat!.id)) {
+      isStreaming = true;
+      onLoadCurrentMessages();
+      updateStreamingPlaceholder();
+    } else if (chatProvider.state == ChatState.streaming) {
+      isStreaming = true;
+    }
+
     _providerSubscription =
         context.read<ChatProvider>().stream.listen((provider) {
       if (!mounted) return;

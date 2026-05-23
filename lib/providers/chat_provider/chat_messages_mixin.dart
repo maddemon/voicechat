@@ -10,13 +10,12 @@ import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/thinking_step.dart';
 import '../../domain/models/settings.dart';
+import '../../providers/tts_provider.dart';
 import '../../utils/error_handler.dart';
 import '../chat_provider.dart' show ChatState;
 import 'chat_streaming_mixin.dart';
 
-/// ChatProvider 的消息加载和发送模块
 mixin ChatMessagesMixin on ChatStreamingMixin {
-  // 由使用此 mixin 的类提供这些字段和方法
   ChatRepository get repository;
 
   @override
@@ -47,6 +46,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
 
   @override
   void notify();
+
+  TtsProvider? get ttsProvider;
 
   void _handleError(Object e, StackTrace stackTrace) {
     errorMessage = ErrorHandler.handleError(e, stackTrace);
@@ -83,13 +84,40 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   }
 
   Future<void> switchChat(Chat chat) async {
+    if (currentChat?.id == chat.id) return;
+
+    ttsProvider?.stop();
+
+    final wasActivelyStreaming =
+        isStreamActive && activeStreamingChatId == currentChat?.id;
+
+    if (wasActivelyStreaming) {
+      freezeWithoutNotify();
+      notify();
+    }
+
     currentChat = chat;
+
+    if (isChatStreaming(chat.id)) {
+      state = ChatState.loading;
+      notify();
+      final history = await repository.getHistory(chat.id);
+      messages = history;
+      restoreStreamingState(chat.id);
+      return;
+    }
+
+    removeStreamingState(chat.id);
+    currentStreamingContent = '';
+    currentStreamingReasoning = '';
+
     await loadMessages();
   }
 
   Future<void> deleteChat(String chatId) async {
     await repository.deleteChat(chatId);
     chats.removeWhere((c) => c.id == chatId);
+    removeStreamingState(chatId);
     if (currentChat?.id == chatId) {
       currentChat = null;
       messages = [];
@@ -98,6 +126,10 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
   }
 
   void clearCurrentChat() {
+    if (isStreamActive && activeStreamingChatId == currentChat?.id) {
+      freezeWithoutNotify();
+    }
+    ttsProvider?.stop();
     currentChat = null;
     messages = [];
     notify();
@@ -135,6 +167,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         name: 'Debug');
 
     final chatId = currentChat!.id;
+
+    setActiveStreamingChatId(chatId);
 
     final userMessage = await repository.saveUserMessage(
       chatId: chatId,
@@ -205,8 +239,10 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           if (streamSubscription == null) return;
           cancelTypingAnimation();
           if (hasBufferedContent) {
-            flushBuffers();
+            flushBuffersAndSaveSnapshot();
           }
+          markAllReasoningDone();
+
           if (fullStreamingContent.isNotEmpty ||
               currentStreamingReasoning.isNotEmpty) {
             final fullContent = currentStreamingReasoning.isNotEmpty
@@ -215,12 +251,7 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
             final docChanges = List<DocumentChange>.from(documentChanges);
             clearDocumentChanges();
             final qOptions = questionOptionsFromStatuses();
-            final tSteps = thinkingSteps.map((s) {
-              if (s is ReasoningStep && s.isStreaming) {
-                return ReasoningStep(text: s.text, isStreaming: false);
-              }
-              return s;
-            }).toList();
+            final tSteps = List<ThinkingStep>.from(thinkingSteps);
             final assistantMessage = await repository.saveAssistantMessage(
               chatId: chatId,
               content: fullContent,
@@ -228,18 +259,19 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
               questionOptions: qOptions,
               thinkingSteps: tSteps,
             );
-            // MessageDao.insert 返回的 ChatMessage.content 仍包含 <think> 标签
-            // 需要手动构建一个 content 不含 <think>、reasoningContent 正确的对象
             final cleanContent = currentStreamingReasoning.isNotEmpty
                 ? fullStreamingContent
                 : fullContent;
             final reasoning = currentStreamingReasoning.isNotEmpty
                 ? currentStreamingReasoning
                 : null;
-            messages.add(assistantMessage.copyWith(
-              content: cleanContent,
-              reasoningContent: reasoning,
-            ));
+
+            if (currentChat?.id == chatId) {
+              messages.add(assistantMessage.copyWith(
+                content: cleanContent,
+                reasoningContent: reasoning,
+              ));
+            }
           }
           final savedContent = fullStreamingContent;
           currentStreamingContent = '';
@@ -247,8 +279,14 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           clearThinkingSteps();
           clearToolCallStatuses();
           streamSubscription = null;
-          state = ChatState.idle;
-          notify();
+          clearActiveStreamingChatId();
+          setBackgroundStreaming(false);
+          removeStreamingState(chatId);
+
+          if (currentChat?.id == chatId) {
+            state = ChatState.idle;
+            notify();
+          }
 
           if (isFirstMessage && savedContent.isNotEmpty) {
             final titleContext = '$content\n$savedContent';
@@ -257,10 +295,12 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
                 if (title.isNotEmpty) {
                   lastGeneratedTitle = title;
                   repository.updateChatTitle(chatId, title);
-                  currentChat = currentChat!.copyWith(
-                    title: title,
-                    updatedAt: DateTime.now(),
-                  );
+                  if (currentChat?.id == chatId) {
+                    currentChat = currentChat!.copyWith(
+                      title: title,
+                      updatedAt: DateTime.now(),
+                    );
+                  }
                   notify();
                 }
               }),
@@ -273,8 +313,13 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
           streamSubscription = null;
           cancelTypingAnimation();
           clearBuffers();
-          errorMessage = ErrorHandler.handleError(error, stackTrace);
-          state = ChatState.error;
+          removeStreamingState(chatId);
+          clearActiveStreamingChatId();
+          setBackgroundStreaming(false);
+          if (currentChat?.id == chatId) {
+            errorMessage = ErrorHandler.handleError(error, stackTrace);
+            state = ChatState.error;
+          }
           notify();
         },
       );

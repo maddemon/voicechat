@@ -84,13 +84,21 @@ class ChatListScreen extends StatelessWidget {
                           color: Colors.red.shade400,
                         ),
                         onPressed: () async {
+                          final isCurrentChat =
+                              chatProvider.currentChat?.id == chat.id;
                           final confirmed = await AppConfirmDialog.show(
                             context: context,
                             title: '删除对话',
                             message: '确定要删除"${chat.title}"吗？',
                           );
                           if (confirmed) {
-                            chatProvider.deleteChat(chat.id);
+                            await chatProvider.deleteChat(chat.id);
+                            if (isCurrentChat && context.mounted) {
+                              final navProvider =
+                                  context.read<NavigationStackProvider>();
+                              navProvider.navigate('/chat');
+                              context.go('/chat');
+                            }
                           }
                         },
                       ),

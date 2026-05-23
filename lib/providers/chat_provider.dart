@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 import '../data/repositories/chat_repository.dart';
 import '../database/daos/message_dao.dart';
 import '../domain/models/chat.dart';
+import '../domain/models/chat_streaming_state.dart';
 import '../domain/models/message.dart';
 import '../domain/models/settings.dart';
 import '../services/memory_service.dart';
 import 'chat_provider/chat_messages_mixin.dart';
 import 'chat_provider/chat_streaming_mixin.dart';
+import 'tts_provider.dart';
 
 enum ChatState { idle, loading, streaming, error }
 
@@ -17,6 +19,7 @@ class ChatProvider extends ChangeNotifier
     with ChatStreamingMixin, ChatMessagesMixin {
   final ChatRepository _repository;
   final MemoryService _memoryService;
+  final TtsProvider? _ttsProvider;
   final _stateController = StreamController<ChatProvider>.broadcast();
 
   List<ChatMessage> _messages = [];
@@ -32,8 +35,10 @@ class ChatProvider extends ChangeNotifier
   ChatProvider({
     required ChatRepository repository,
     required MemoryService memoryService,
+    TtsProvider? ttsProvider,
   })  : _repository = repository,
-        _memoryService = memoryService;
+        _memoryService = memoryService,
+        _ttsProvider = ttsProvider;
 
   String? get focusDocument => _focusDocument;
 
@@ -159,11 +164,22 @@ class ChatProvider extends ChangeNotifier
     _chats = value;
   }
 
+  @override
+  TtsProvider? get ttsProvider => _ttsProvider;
+
   Stream<ChatProvider> get stream => _stateController.stream;
 
   void notify() {
     notifyListeners();
     _stateController.add(this);
+  }
+
+  bool isChatActivelyStreaming(String chatId) {
+    return isChatStreaming(chatId);
+  }
+
+  ChatStreamingState? getChatStreamingState(String chatId) {
+    return streamingStates[chatId];
   }
 
   Future<String> generateTitle(String firstMessage) async {

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:voicechat_app/config/app_config.dart';
 
+import '../../domain/models/chat.dart';
+import '../../domain/models/chat_streaming_state.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/question_option.dart';
 import '../../domain/models/thinking_step.dart';
@@ -10,9 +12,7 @@ import '../../domain/models/tool_call_status.dart';
 import '../../services/llm_client.dart';
 import '../chat_provider.dart' show ChatState;
 
-/// ChatProvider 的流式消息处理模块
 mixin ChatStreamingMixin on ChangeNotifier {
-  // 由使用此 mixin 的类提供这些字段和方法
   List<ChatMessage> get messages;
   set messages(List<ChatMessage> value);
 
@@ -32,6 +32,11 @@ mixin ChatStreamingMixin on ChangeNotifier {
   set lastGeneratedTitle(String value);
 
   void notify();
+
+  Chat? get currentChat;
+
+  final Map<String, ChatStreamingState> _streamingStates = {};
+  Map<String, ChatStreamingState> get streamingStates => _streamingStates;
 
   List<ToolCallStatus> _toolCallStatuses = [];
   List<ToolCallStatus> get toolCallStatuses => _toolCallStatuses;
@@ -61,6 +66,88 @@ mixin ChatStreamingMixin on ChangeNotifier {
   String _accumulatedContent = '';
   bool _isInThinkTag = false;
   bool _isReasoningActive = false;
+
+  String? _activeStreamingChatId;
+  String? get activeStreamingChatId => _activeStreamingChatId;
+
+  bool _isBackgroundStreaming = false;
+  bool get isBackgroundStreaming => _isBackgroundStreaming;
+
+  void freezeWithoutNotify() {
+    if (_activeStreamingChatId == null) return;
+    _isBackgroundStreaming = true;
+    _typingTimer?.cancel();
+    _flushBuffersToSnapshot();
+    currentStreamingContent = '';
+    currentStreamingReasoning = '';
+    _accumulatedContent = '';
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
+    _thinkingSteps = [];
+    _toolCallStatuses = [];
+    _documentChanges = [];
+    state = ChatState.idle;
+  }
+
+  void _saveStreamingSnapshot() {
+    final chatId = _activeStreamingChatId;
+    if (chatId == null) return;
+    _streamingStates[chatId] = ChatStreamingState(
+      chatId: chatId,
+      streamingContent: currentStreamingContent,
+      streamingReasoning: currentStreamingReasoning,
+      accumulatedContent: _accumulatedContent,
+      thinkingSteps: List.from(_thinkingSteps),
+      toolCallStatuses: List.from(_toolCallStatuses),
+      documentChanges: List.from(_documentChanges),
+      isReasoningActive: _isReasoningActive,
+      isInThinkTag: _isInThinkTag,
+    );
+  }
+
+  void restoreStreamingState(String chatId) {
+    _isBackgroundStreaming = false;
+    final saved = _streamingStates[chatId];
+    if (saved == null) {
+      currentStreamingContent = '';
+      currentStreamingReasoning = '';
+      _accumulatedContent = '';
+      _isReasoningActive = false;
+      _isInThinkTag = false;
+      _thinkingSteps = [];
+      _toolCallStatuses = [];
+      _documentChanges = [];
+      _activeStreamingChatId = null;
+      return;
+    }
+    currentStreamingContent = saved.streamingContent;
+    currentStreamingReasoning = saved.streamingReasoning;
+    _accumulatedContent = saved.accumulatedContent;
+    _isReasoningActive = saved.isReasoningActive;
+    _isInThinkTag = saved.isInThinkTag;
+    _thinkingSteps = List.from(saved.thinkingSteps);
+    _toolCallStatuses = List.from(saved.toolCallStatuses);
+    _documentChanges = List.from(saved.documentChanges);
+    _activeStreamingChatId = chatId;
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
+    if (_streamSubscription != null) {
+      state = ChatState.streaming;
+    }
+    notify();
+  }
+
+  void removeStreamingState(String chatId) {
+    _streamingStates.remove(chatId);
+  }
+
+  bool isChatStreaming(String chatId) {
+    return _activeStreamingChatId == chatId && _streamSubscription != null;
+  }
+
+  bool hasChatStreamingState(String chatId) {
+    return _streamingStates.containsKey(chatId);
+  }
 
   void _processToken(String token) {
     if (token.isEmpty) return;
@@ -105,6 +192,19 @@ mixin ChatStreamingMixin on ChangeNotifier {
     }
   }
 
+  void _flushBuffersToSnapshot() {
+    if (_tokenBuffer.isNotEmpty) {
+      currentStreamingContent += _tokenBuffer.toString();
+      _tokenBuffer.clear();
+    }
+    if (_reasoningBuffer.isNotEmpty) {
+      currentStreamingReasoning += _reasoningBuffer.toString();
+      _reasoningBuffer.clear();
+      _appendReasoning(currentStreamingReasoning);
+    }
+    _saveStreamingSnapshot();
+  }
+
   void _flushBuffers() {
     if (_tokenBuffer.isNotEmpty) {
       currentStreamingContent += _tokenBuffer.toString();
@@ -116,7 +216,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
       _appendReasoning(currentStreamingReasoning);
     }
     _markReasoningDone();
-    notify();
+    _saveStreamingSnapshot();
+    if (!_isBackgroundStreaming) {
+      notify();
+    }
   }
 
   void _appendReasoning(String text) {
@@ -162,6 +265,11 @@ mixin ChatStreamingMixin on ChangeNotifier {
   static const int _graphemesPerTick = 1;
 
   void _startTypingAnimation() {
+    if (_isBackgroundStreaming) {
+      _flushBuffersToSnapshot();
+      return;
+    }
+
     if (_typingTimer?.isActive ?? false) return;
 
     _typingTimer = Timer.periodic(
@@ -184,7 +292,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
             ..clear()
             ..write(remaining);
           _appendReasoning(currentStreamingReasoning);
-        } else if (hasContent && _reasoningBuffer.isEmpty && !_isReasoningActive) {
+        } else if (hasContent &&
+            _reasoningBuffer.isEmpty &&
+            !_isReasoningActive) {
           _markReasoningDone();
           final bufferText = _tokenBuffer.toString();
           final chunk = _takeGraphemes(bufferText, _graphemesPerTick);
@@ -195,6 +305,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
             ..write(remaining);
         }
 
+        _saveStreamingSnapshot();
         notify();
       },
     );
@@ -212,6 +323,30 @@ mixin ChatStreamingMixin on ChangeNotifier {
     currentStreamingReasoning = '';
     _toolCallStatuses = [];
     _thinkingSteps = [];
+    _documentChanges = [];
+    final chatId = _activeStreamingChatId;
+    _activeStreamingChatId = null;
+    _isBackgroundStreaming = false;
+    if (chatId != null) {
+      _streamingStates.remove(chatId);
+    }
+    state = ChatState.idle;
+    notify();
+  }
+
+  void freezeCurrentStreaming() {
+    if (_activeStreamingChatId == null) return;
+    _isBackgroundStreaming = true;
+    _typingTimer?.cancel();
+    _flushBuffersToSnapshot();
+    currentStreamingContent = '';
+    currentStreamingReasoning = '';
+    _accumulatedContent = '';
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
+    _thinkingSteps = [];
+    _toolCallStatuses = [];
+    _documentChanges = [];
     state = ChatState.idle;
     notify();
   }
@@ -260,11 +395,32 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _reasoningBuffer.clear();
   }
 
-  String get fullStreamingContent => _accumulatedContent + currentStreamingContent;
+  String get fullStreamingContent =>
+      _accumulatedContent + currentStreamingContent;
 
   void processToken(String token) => _processToken(token);
   void flushBuffers() => _flushBuffers();
   void startTypingAnimation() => _startTypingAnimation();
+
+  void setActiveStreamingChatId(String chatId) {
+    _activeStreamingChatId = chatId;
+  }
+
+  void clearActiveStreamingChatId() {
+    _activeStreamingChatId = null;
+  }
+
+  void setBackgroundStreaming(bool value) {
+    _isBackgroundStreaming = value;
+  }
+
+  void flushBuffersAndSaveSnapshot() {
+    _flushBuffersToSnapshot();
+  }
+
+  void markAllReasoningDone() {
+    _markReasoningDone();
+  }
 
   void onToolCallsStarted(List<CompletedToolCall> toolCalls) {
     _toolCallStatuses = toolCalls
@@ -298,7 +454,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
         ),
       ];
     }
-    notify();
+    _saveStreamingSnapshot();
+    if (!_isBackgroundStreaming) {
+      notify();
+    }
   }
 
   void onToolCallCompleted(String toolCallId, String summary,
@@ -338,7 +497,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
     if (documentChange != null) {
       _documentChanges.add(documentChange);
     }
-    notify();
+    _saveStreamingSnapshot();
+    if (!_isBackgroundStreaming) {
+      notify();
+    }
   }
 
   List<QuestionOption> questionOptionsFromStatuses() {

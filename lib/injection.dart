@@ -145,6 +145,7 @@ Future<void> configureDependencies() async {
     () => ChatProvider(
       repository: getIt<ChatRepository>(),
       memoryService: getIt<MemoryService>(),
+      ttsProvider: getIt<TtsProvider>(),
     ),
   );
 

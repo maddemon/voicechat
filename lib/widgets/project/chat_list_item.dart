@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/chat.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/navigation_stack_provider.dart';
 import '../../utils/time_formatter.dart';
 import '../app_dialogs.dart';
 
@@ -95,14 +97,20 @@ class ChatListItem extends StatelessWidget {
   }
 
   Future<void> _deleteChat(BuildContext context) async {
+    final chatProvider = context.read<ChatProvider>();
+    final isCurrentChat = chatProvider.currentChat?.id == chat.id;
     final confirmed = await AppConfirmDialog.show(
       context: context,
       title: '删除聊天',
       message: '确定要删除"${chat.title}"吗？此操作不可恢复。',
     );
     if (confirmed && context.mounted) {
-      await context.read<ChatProvider>().deleteChat(chat.id);
+      await chatProvider.deleteChat(chat.id);
       onRefresh?.call();
+      if (isCurrentChat && context.mounted) {
+        context.read<NavigationStackProvider>().navigate('/chat');
+        context.go('/chat');
+      }
     }
   }
 }
