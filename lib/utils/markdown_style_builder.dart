@@ -8,21 +8,28 @@ enum MarkdownStyleVariant {
 }
 
 class MarkdownStyleBuilder {
+  static final _cache =
+      <(Brightness, MarkdownStyleVariant), MarkdownStyleSheet>{};
+
   static MarkdownStyleSheet build(
     ThemeData theme, {
     MarkdownStyleVariant variant = MarkdownStyleVariant.chat,
   }) {
-    final isDark = theme.brightness == Brightness.dark;
-
-    switch (variant) {
-      case MarkdownStyleVariant.chat:
-        return _buildChatStyle(theme, isDark);
-      case MarkdownStyleVariant.document:
-        return _buildDocumentStyle(theme, isDark);
-      case MarkdownStyleVariant.reasoning:
-        return _buildReasoningStyle(theme);
-    }
+    final key = (theme.brightness, variant);
+    return _cache.putIfAbsent(key, () {
+      final isDark = theme.brightness == Brightness.dark;
+      switch (variant) {
+        case MarkdownStyleVariant.chat:
+          return _buildChatStyle(theme, isDark);
+        case MarkdownStyleVariant.document:
+          return _buildDocumentStyle(theme, isDark);
+        case MarkdownStyleVariant.reasoning:
+          return _buildReasoningStyle(theme);
+      }
+    });
   }
+
+  static void clearCache() => _cache.clear();
 
   static MarkdownStyleSheet _buildChatStyle(ThemeData theme, bool isDark) {
     final baseTextStyle = TextStyle(

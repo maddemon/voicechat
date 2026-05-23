@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
@@ -12,8 +11,10 @@ import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
 import '../../utils/markdown_style_builder.dart';
+import '../../widgets/deferred_markdown_body.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
+import '../../widgets/optimized_chat_list.dart';
 import '../../widgets/project_home_view.dart';
 import '../../widgets/thinking_panel.dart';
 import '../../widgets/welcome_view.dart';
@@ -93,11 +94,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
           theme: ChatTheme.fromThemeData(theme),
           builders: Builders(
             chatAnimatedListBuilder: (context, itemBuilder) {
-              return ChatAnimatedList(
+              return OptimizedChatList(
                 scrollController: widget.scrollController,
                 itemBuilder: itemBuilder,
-                insertAnimationDuration: Duration.zero,
-                removeAnimationDuration: Duration.zero,
                 physics: const AlwaysScrollableScrollPhysics(),
               );
             },
@@ -145,7 +144,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     theme,
                     variant: MarkdownStyleVariant.chat,
                   );
-                  contentWidget = MarkdownBody(
+                  contentWidget = DeferredMarkdownBody(
                     data: displayText,
                     styleSheet: markdownStyle,
                     selectable: true,
