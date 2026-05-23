@@ -25,6 +25,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   String get streamingMessageId;
 
   StreamSubscription<ChatProvider>? _providerSubscription;
+  bool _wasPendingAudio = false;
 
   void initStreamListener() {
     final context = this.context;
@@ -34,10 +35,18 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
     if (chatProvider.state == ChatState.streaming) {
       onLoadCurrentMessages();
     }
+    _wasPendingAudio = chatProvider.isPendingAudio;
 
     _providerSubscription =
         context.read<ChatProvider>().stream.listen((provider) {
       if (!mounted) return;
+
+      final isPendingAudio = provider.isPendingAudio;
+      if (isPendingAudio != _wasPendingAudio) {
+        _wasPendingAudio = isPendingAudio;
+        onLoadCurrentMessages();
+        setState(() {});
+      }
 
       if (previousState == ChatState.loading &&
           provider.state == ChatState.idle) {

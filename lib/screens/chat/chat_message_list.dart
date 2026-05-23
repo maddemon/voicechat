@@ -24,7 +24,6 @@ class ChatMessageList extends StatefulWidget {
   final User currentUser;
   final User agent;
   final String streamingMessageId;
-  final String pendingAudioMessageId;
   final VoidCallback onNewChat;
   final VoidCallback onLoadCurrentMessages;
   final void Function(String optionLabel)? onOptionSelected;
@@ -36,7 +35,6 @@ class ChatMessageList extends StatefulWidget {
     required this.currentUser,
     required this.agent,
     required this.streamingMessageId,
-    required this.pendingAudioMessageId,
     required this.onNewChat,
     required this.onLoadCurrentMessages,
     this.onOptionSelected,
@@ -113,6 +111,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
             }) {
               final isStreamingMessage =
                   message.id == widget.streamingMessageId;
+              final isPendingAudioMessage =
+                  message.id == chatProvider.pendingAudioMessageId;
 
               Widget buildMessageContent({
                 required BuildContext context,
@@ -241,6 +241,18 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       thinkingSteps: thinkingSteps,
                     );
                   },
+                );
+              }
+
+              if (isPendingAudioMessage) {
+                return buildMessageContent(
+                  context: context,
+                  theme: theme,
+                  isSentByMe: isSentByMe,
+                  reasoningText: null,
+                  displayText: message.text,
+                  isStreaming: true,
+                  messageId: message.id,
                 );
               }
 

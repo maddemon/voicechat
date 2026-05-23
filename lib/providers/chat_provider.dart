@@ -31,6 +31,7 @@ class ChatProvider extends ChangeNotifier
   Chat? _currentChat;
   List<Chat> _chats = [];
   String? _focusDocument;
+  String? _pendingAudioMessageId;
   String? _pendingAudioPath;
 
   ChatProvider({
@@ -45,14 +46,38 @@ class ChatProvider extends ChangeNotifier
 
   String? get pendingAudioPath => _pendingAudioPath;
 
+  String? get pendingAudioMessageId => _pendingAudioMessageId;
+
+  bool get isPendingAudio => _pendingAudioMessageId != null;
+
   void setPendingAudioState(String audioPath) {
     _pendingAudioPath = audioPath;
-    notifyListeners();
+    if (_currentChat == null) return;
+    final placeholder = ChatMessage(
+      chatId: _currentChat!.id,
+      role: MessageRole.user,
+      content: '🎙️ 语音识别中…',
+    );
+    _pendingAudioMessageId = placeholder.id;
+    _messages.add(placeholder);
+    notify();
+  }
+
+  void updatePendingAudioContent(String content) {
+    if (_pendingAudioMessageId == null) return;
+    final index = _messages.indexWhere((m) => m.id == _pendingAudioMessageId);
+    if (index < 0) return;
+    _messages[index] = _messages[index].copyWith(content: content);
+    notify();
   }
 
   void clearPendingAudioState() {
+    if (_pendingAudioMessageId != null) {
+      _messages.removeWhere((m) => m.id == _pendingAudioMessageId);
+      _pendingAudioMessageId = null;
+    }
     _pendingAudioPath = null;
-    notifyListeners();
+    notify();
   }
 
   void setFocusDocument(String? filename) {

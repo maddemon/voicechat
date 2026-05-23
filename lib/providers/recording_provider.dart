@@ -87,47 +87,43 @@ class RecordingProvider extends ChangeNotifier {
   }
 
   Future<String?> stopRecording() async {
-    _isStarting = false; // 取消任何待处理的启动
+    _isStarting = false;
     if (_state != RecordingState.recording) return null;
 
+    _stopAmplitudeMonitoring();
+    _state = RecordingState.idle;
+    _isCancelling = false;
+    amplitudeNotifier.value = 0.0;
+    notifyListeners();
+
     try {
-      _stopAmplitudeMonitoring();
       final path = await _recorder.stop();
-      _state = RecordingState.idle;
-      _isCancelling = false;
-      amplitudeNotifier.value = 0.0;
       _audioFilePath = path;
-      notifyListeners();
       return path;
     } catch (e) {
       debugPrint('录音停止失败: $e');
-      _state = RecordingState.idle;
-      _isCancelling = false;
-      amplitudeNotifier.value = 0.0;
       _audioFilePath = null;
-      notifyListeners();
       return null;
     }
   }
 
   Future<void> cancelRecording() async {
-    _isStarting = false; // 取消任何待处理的启动
+    _isStarting = false;
     _stopAmplitudeMonitoring();
-    if (_state == RecordingState.recording) {
-      _recorder.cancel();
-    }
     _state = RecordingState.idle;
     _isCancelling = false;
     amplitudeNotifier.value = 0.0;
+    notifyListeners();
+
     if (_audioFilePath != null) {
       try {
+        await _recorder.cancel();
+      } catch (_) {}
+      try {
         await File(_audioFilePath!).delete();
-      } catch (_) {
-        // 临时文件删除失败可忽略
-      }
+      } catch (_) {}
     }
     _audioFilePath = null;
-    notifyListeners();
   }
 
   void setCancelling(bool value) {

@@ -46,7 +46,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   bool deepThinkingEnabled = false;
 
   static const _streamingMessageId = '_streaming_';
-  static const _pendingAudioMessageId = '_pending_audio_';
 
   @override
   String get streamingMessageId => _streamingMessageId;
@@ -83,15 +82,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     final isStreaming = chatProvider.state == ChatState.streaming;
 
     final uiMessages = chatProvider.messages.map(toChatUiMessage).toList();
-
-    if (chatProvider.pendingAudioPath != null) {
-      uiMessages.add(TextMessage(
-        id: _pendingAudioMessageId,
-        authorId: _currentUser.id,
-        createdAt: DateTime.now().toUtc(),
-        text: '🎙️ 语音识别中…',
-      ));
-    }
 
     if (isStreaming) {
       final hasStreamingMsg =
@@ -174,8 +164,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
   }
 
-  static const _minPendingVisibleDuration = Duration(milliseconds: 600);
-
   Future<void> _handleVoiceSend() async {
     final recordingProvider = context.read<RecordingProvider>();
     if (!recordingProvider.isRecording) return;
@@ -195,31 +183,29 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     chatProvider.setPendingAudioState(audioPath);
     loadCurrentMessages();
-
-    final pendingStart = DateTime.now();
+    setState(() {});
 
     String recognizedText;
     try {
       recognizedText =
           await context.read<VoiceChatOrchestrator>().recognizeFile(audioPath);
     } catch (e) {
-      await _ensurePendingMinVisible(pendingStart);
       if (!mounted) return;
       chatProvider.clearPendingAudioState();
       loadCurrentMessages();
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('语音识别失败: $e')),
       );
       return;
     }
 
-    await _ensurePendingMinVisible(pendingStart);
-
     if (!mounted) return;
 
     if (recognizedText.trim().isEmpty) {
       chatProvider.clearPendingAudioState();
       loadCurrentMessages();
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('未识别到语音内容')),
       );
@@ -227,14 +213,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
 
     chatProvider.clearPendingAudioState();
+    loadCurrentMessages();
+    setState(() {});
     await sendMessage(recognizedText.trim());
-  }
-
-  Future<void> _ensurePendingMinVisible(DateTime pendingStart) async {
-    final elapsed = DateTime.now().difference(pendingStart);
-    if (elapsed < _minPendingVisibleDuration) {
-      await Future.delayed(_minPendingVisibleDuration - elapsed);
-    }
   }
 
   void _speakLastAssistantMessage(ChatProvider provider) {}
@@ -282,7 +263,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
                 currentUser: _currentUser,
                 agent: _agent,
                 streamingMessageId: _streamingMessageId,
-                pendingAudioMessageId: _pendingAudioMessageId,
                 onNewChat: _handleNewChat,
                 onLoadCurrentMessages: loadCurrentMessages,
                 onOptionSelected: (label) => sendMessage(label),
