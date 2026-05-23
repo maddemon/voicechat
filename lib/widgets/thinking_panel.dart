@@ -237,7 +237,6 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
       ),
     );
   }
-
 }
 
 class ThinkingPanelOptions extends StatelessWidget {

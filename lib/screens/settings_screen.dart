@@ -10,6 +10,7 @@ import '../providers/chat_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/tts_provider.dart';
 import '../services/memory_service.dart';
+import '../widgets/slider_config_card.dart';
 import 'favorites_screen.dart';
 import 'settings/about_card.dart';
 import 'settings/asr_config_card.dart';
@@ -190,191 +191,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildVadConfigCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.hearing, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('VAD 静音检测时长', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Text(
-                  '${_vadMinSilenceDuration.toStringAsFixed(1)} 秒',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '用户说话停顿超过此时长后结束录音，范围 3~5 秒',
-              style:
-                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            Slider(
-              value: _vadMinSilenceDuration,
-              min: 3.0,
-              max: 5.0,
-              divisions: 4,
-              label: '${_vadMinSilenceDuration.toStringAsFixed(1)} 秒',
-              onChanged: (value) {
-                setState(() => _vadMinSilenceDuration = value);
-                _scheduleAutoSave();
-              },
-            ),
-          ],
-        ),
-      ),
+    return SliderConfigCard(
+      icon: Icons.hearing,
+      title: 'VAD 静音检测时长',
+      description: '用户说话停顿超过此时长后结束录音，范围 3~5 秒',
+      value: _vadMinSilenceDuration,
+      min: 3.0,
+      max: 5.0,
+      divisions: 4,
+      labelBuilder: (v) => '${v.toStringAsFixed(1)} 秒',
+      displayValueBuilder: (v) => '${v.toStringAsFixed(1)} 秒',
+      onChanged: (value) {
+        setState(() => _vadMinSilenceDuration = value);
+        _scheduleAutoSave();
+      },
     );
   }
 
   Widget _buildInterruptDelayCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.timer, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('打断延迟', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Text(
-                  '${_interruptDelayMs}ms',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '检测到用户说话后延迟开始打断的时间，范围 100~1000ms',
-              style:
-                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            Slider(
-              value: _interruptDelayMs.toDouble(),
-              min: 100,
-              max: 1000,
-              divisions: 9,
-              label: '${_interruptDelayMs}ms',
-              onChanged: (value) {
-                setState(() => _interruptDelayMs = value.toInt());
-                _scheduleAutoSave();
-              },
-            ),
-          ],
-        ),
-      ),
+    return SliderConfigCard(
+      icon: Icons.timer,
+      title: '打断延迟',
+      description: '检测到用户说话后延迟开始打断的时间，范围 100~1000ms',
+      value: _interruptDelayMs.toDouble(),
+      min: 100,
+      max: 1000,
+      divisions: 9,
+      labelBuilder: (v) => '${v.toInt()}ms',
+      displayValueBuilder: (v) => '${v.toInt()}ms',
+      onChanged: (value) {
+        setState(() => _interruptDelayMs = value.toInt());
+        _scheduleAutoSave();
+      },
     );
   }
 
   Widget _buildAudioDetectionCard() {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.graphic_eq, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('音频检测阈值', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Text(
-                  _audioDetectionThreshold.toStringAsFixed(2),
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '音频信号检测灵敏度，值越小越容易检测到声音',
-              style:
-                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            Slider(
-              value: _audioDetectionThreshold,
-              min: 0.0,
-              max: 1.0,
-              divisions: 10,
-              label: _audioDetectionThreshold.toStringAsFixed(2),
-              onChanged: (value) {
-                setState(() => _audioDetectionThreshold = value);
-                _scheduleAutoSave();
-              },
-            ),
-          ],
-        ),
-      ),
+    return SliderConfigCard(
+      icon: Icons.graphic_eq,
+      title: '音频检测阈值',
+      description: '音频信号检测灵敏度，值越小越容易检测到声音',
+      value: _audioDetectionThreshold,
+      min: 0.0,
+      max: 1.0,
+      divisions: 10,
+      labelBuilder: (v) => v.toStringAsFixed(2),
+      displayValueBuilder: (v) => v.toStringAsFixed(2),
+      onChanged: (value) {
+        setState(() => _audioDetectionThreshold = value);
+        _scheduleAutoSave();
+      },
     );
   }
 
   Widget _buildMaxRecordingDurationCard() {
-    final theme = Theme.of(context);
-    final durationSeconds = _maxRecordingDurationMs ~/ 1000;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.mic, color: theme.colorScheme.primary),
-                const SizedBox(width: 8.0),
-                Text('最大录音时长', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                Text(
-                  '$durationSeconds秒',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            Text(
-              '单次录音的最大持续时间，范围 10~120 秒',
-              style:
-                  TextStyle(color: theme.colorScheme.outline, fontSize: 13.0),
-            ),
-            const SizedBox(height: 12.0),
-            Slider(
-              value: _maxRecordingDurationMs.toDouble(),
-              min: 10000,
-              max: 120000,
-              divisions: 11,
-              label: '$durationSeconds秒',
-              onChanged: (value) {
-                setState(() => _maxRecordingDurationMs = value.toInt());
-                _scheduleAutoSave();
-              },
-            ),
-          ],
-        ),
-      ),
+    return SliderConfigCard(
+      icon: Icons.mic,
+      title: '最大录音时长',
+      description: '单次录音的最大持续时间，范围 10~120 秒',
+      value: _maxRecordingDurationMs.toDouble(),
+      min: 10000,
+      max: 120000,
+      divisions: 11,
+      labelBuilder: (v) => '${(v.toInt() ~/ 1000)}秒',
+      displayValueBuilder: (v) => '${(v.toInt() ~/ 1000)}秒',
+      onChanged: (value) {
+        setState(() => _maxRecordingDurationMs = value.toInt());
+        _scheduleAutoSave();
+      },
     );
   }
 

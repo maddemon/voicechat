@@ -9,6 +9,7 @@ import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 import '../services/document_service.dart';
+import '../widgets/empty_state_view.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -170,48 +171,16 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     if (!_hasSearched) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search,
-              size: 64,
-              color: theme.colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '输入关键词搜索聊天和文档',
-              style: TextStyle(
-                fontSize: 16,
-                color: theme.colorScheme.outline,
-              ),
-            ),
-          ],
-        ),
+      return const EmptyStateView(
+        icon: Icons.search,
+        title: '输入关键词搜索聊天和文档',
       );
     }
 
     if (_chatResults.isEmpty && _docResults.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search_off,
-              size: 64,
-              color: theme.colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '未找到匹配结果',
-              style: TextStyle(
-                fontSize: 16,
-                color: theme.colorScheme.outline,
-              ),
-            ),
-          ],
-        ),
+      return const EmptyStateView(
+        icon: Icons.search_off,
+        title: '未找到匹配结果',
       );
     }
 

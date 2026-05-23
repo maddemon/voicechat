@@ -9,7 +9,8 @@ import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
-import '../utils/time_formatter.dart';
+import '../utils/time_group_utils.dart';
+import 'project/chat_list_item.dart';
 
 class AppDrawer extends StatefulWidget {
   const AppDrawer({super.key});
@@ -41,38 +42,6 @@ class _AppDrawerState extends State<AppDrawer> {
     super.dispose();
   }
 
-  String _timeGroupKey(DateTime dt) {
-    final now = DateTime.now();
-    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
-      return '今天';
-    }
-    final diff = now.difference(dt);
-    if (diff.inDays <= 7) return '7天内';
-    if (diff.inDays <= 30) return '30天内';
-    return '${dt.year}年${dt.month}月';
-  }
-
-  Map<String, List<Chat>> _groupChats(List<Chat> chats) {
-    final grouped = <String, List<Chat>>{};
-    for (final chat in chats) {
-      final key = _timeGroupKey(chat.updatedAt);
-      grouped.putIfAbsent(key, () => []).add(chat);
-    }
-    final orderedKeys = ['今天', '7天内', '30天内'];
-    final sorted = <String, List<Chat>>{};
-    for (final key in orderedKeys) {
-      if (grouped.containsKey(key)) {
-        sorted[key] = grouped[key]!;
-      }
-    }
-    final others = grouped.keys.where((k) => !orderedKeys.contains(k)).toList()
-      ..sort((a, b) => b.compareTo(a));
-    for (final key in others) {
-      sorted[key] = grouped[key]!;
-    }
-    return sorted;
-  }
-
   void _onSearchChanged(String query) {
     _debounce?.cancel();
     if (query.trim().isEmpty) {
@@ -95,6 +64,18 @@ class _AppDrawerState extends State<AppDrawer> {
         });
       }
     });
+  }
+
+  void _switchToChat(Chat chat) async {
+    final chatProvider = context.read<ChatProvider>();
+    final navProvider = context.read<NavigationStackProvider>();
+    final router = GoRouter.of(context);
+    await chatProvider.switchChat(chat);
+    if (context.mounted) {
+      dualSidebarKey.currentState?.closeAll();
+      navProvider.navigate('/chat');
+      router.go('/chat');
+    }
   }
 
   @override
@@ -172,7 +153,10 @@ class _AppDrawerState extends State<AppDrawer> {
       return ListView(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         children: _searchResults.map((chat) {
-          return _buildChatItem(chat, colorScheme);
+          return ChatListItem(
+            chat: chat,
+            onTap: () => _switchToChat(chat),
+          );
         }).toList(),
       );
     }
@@ -191,7 +175,7 @@ class _AppDrawerState extends State<AppDrawer> {
       );
     }
 
-    final grouped = _groupChats(allChats);
+    final grouped = groupByTime(allChats, (c) => c.updatedAt);
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       children: grouped.entries.expand((entry) {
@@ -207,37 +191,13 @@ class _AppDrawerState extends State<AppDrawer> {
               ),
             ),
           ),
-          ...entry.value.map((chat) => _buildChatItem(chat, colorScheme)),
+          ...entry.value.map((chat) => ChatListItem(
+                chat: chat,
+                showSubtitle: false,
+                onTap: () => _switchToChat(chat),
+              )),
         ];
       }).toList(),
-    );
-  }
-
-  Widget _buildChatItem(Chat chat, ColorScheme colorScheme) {
-    return ListTile(
-      leading: const Icon(Icons.chat),
-      title: Text(
-        chat.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        formatRelativeTime(chat.updatedAt),
-        style: TextStyle(
-          fontSize: 12,
-          color: colorScheme.outline,
-        ),
-      ),
-      onTap: () async {
-        final chatProvider = context.read<ChatProvider>();
-        await chatProvider.switchChat(chat);
-        if (context.mounted) {
-          dualSidebarKey.currentState?.closeAll();
-          final navStack = context.read<NavigationStackProvider>();
-          navStack.navigate('/chat');
-          context.go('/chat');
-        }
-      },
     );
   }
 }

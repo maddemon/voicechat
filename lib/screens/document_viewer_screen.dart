@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/project_provider.dart';
+import '../widgets/error_retry_view.dart';
 import '../widgets/markdown_viewer.dart';
 
 class DocumentViewerScreen extends StatefulWidget {
@@ -85,19 +86,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('加载失败: $_error'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadContent,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      );
+      return ErrorRetryView(error: _error!, onRetry: _loadContent);
     }
     return MarkdownViewer(
       key: _viewerKey,

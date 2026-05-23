@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/project_provider.dart';
 import '../services/diff_service.dart';
+import '../widgets/error_retry_view.dart';
 
 class DiffViewerScreen extends StatefulWidget {
   final String projectId;
@@ -97,19 +98,7 @@ class _DiffViewerScreenState extends State<DiffViewerScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('加载失败: $_error'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadDiff,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      );
+      return ErrorRetryView(error: _error!, onRetry: _loadDiff);
     }
     if (_diffLines.isEmpty) {
       return const Center(child: Text('无变更'));

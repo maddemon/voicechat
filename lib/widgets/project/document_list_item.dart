@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../database/database.dart';
 import '../../providers/project_provider.dart';
 import '../../utils/time_formatter.dart';
+import '../app_dialogs.dart';
 
 class DocumentListItem extends StatelessWidget {
   final DocumentMetaRow meta;
@@ -90,7 +91,7 @@ class DocumentListItem extends StatelessWidget {
 
   Future<void> _renameDocument(
       BuildContext context, String currentDisplayName) async {
-    final newName = await _showInputDialog(
+    final newName = await AppInputDialog.show(
       context: context,
       title: '修改文档名称',
       initialValue: currentDisplayName,
@@ -117,7 +118,7 @@ class DocumentListItem extends StatelessWidget {
   }
 
   Future<void> _deleteDocument(BuildContext context, String displayName) async {
-    final confirmed = await _showConfirmDialog(
+    final confirmed = await AppConfirmDialog.show(
       context: context,
       title: '删除文档',
       message: '确定要删除"$displayName"吗？此操作不可恢复。',
@@ -147,72 +148,6 @@ class DocumentListItem extends StatelessWidget {
         displayName: displayName,
       ),
     );
-  }
-
-  Future<String?> _showInputDialog({
-    required BuildContext context,
-    required String title,
-    required String initialValue,
-    required String label,
-  }) {
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController(text: initialValue);
-        return AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isEmpty) return;
-                Navigator.of(ctx).pop(value);
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<bool> _showConfirmDialog({
-    required BuildContext context,
-    required String title,
-    required String message,
-  }) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    ).then((v) => v ?? false);
   }
 }
 

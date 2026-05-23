@@ -8,6 +8,7 @@ import '../domain/models/chat.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
+import '../utils/time_group_utils.dart';
 import 'project/chat_list_item.dart';
 import 'project/document_list_item.dart';
 
@@ -65,37 +66,8 @@ class _AppSidebarState extends State<AppSidebar> {
     }
   }
 
-  String _timeGroupKey(DateTime dt) {
-    final now = DateTime.now();
-    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
-      return '今天';
-    }
-    final diff = now.difference(dt);
-    if (diff.inDays <= 7) return '7天内';
-    if (diff.inDays <= 30) return '30天内';
-    return '${dt.year}年${dt.month}月';
-  }
-
-  Map<String, List<Chat>> _groupChats(List<Chat> chats) {
-    final grouped = <String, List<Chat>>{};
-    for (final chat in chats) {
-      final key = _timeGroupKey(chat.updatedAt);
-      grouped.putIfAbsent(key, () => []).add(chat);
-    }
-    final orderedKeys = ['今天', '7天内', '30天内'];
-    final sorted = <String, List<Chat>>{};
-    for (final key in orderedKeys) {
-      if (grouped.containsKey(key)) {
-        sorted[key] = grouped[key]!;
-      }
-    }
-    final others = grouped.keys.where((k) => !orderedKeys.contains(k)).toList()
-      ..sort((a, b) => b.compareTo(a));
-    for (final key in others) {
-      sorted[key] = grouped[key]!;
-    }
-    return sorted;
-  }
+  Map<String, List<Chat>> _groupChats(List<Chat> chats) =>
+      groupByTime(chats, (c) => c.updatedAt);
 
   void _switchToChat(Chat chat) async {
     final chatProvider = context.read<ChatProvider>();

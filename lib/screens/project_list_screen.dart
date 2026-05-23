@@ -6,6 +6,7 @@ import '../config/scene_templates.dart';
 import '../domain/models/project.dart';
 import '../providers/project_provider.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/empty_state_view.dart';
 import 'project_detail_screen.dart';
 
 class ProjectListScreen extends StatelessWidget {
@@ -38,36 +39,10 @@ class ProjectListScreen extends StatelessWidget {
               }
 
               if (provider.projects.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.folder_open,
-                        size: 64.0,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                      const SizedBox(height: 16.0),
-                      Text(
-                        '暂无主题',
-                        style: TextStyle(
-                          fontSize: 18.0,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                      const SizedBox(height: 8.0),
-                      Text(
-                        '点击右下角 + 创建第一个主题',
-                        style: TextStyle(
-                          fontSize: 14.0,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .outline
-                              .withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ],
-                  ),
+                return const EmptyStateView(
+                  icon: Icons.folder_open,
+                  title: '暂无主题',
+                  subtitle: '点击右下角 + 创建第一个主题',
                 );
               }
 

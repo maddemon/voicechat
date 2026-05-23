@@ -6,6 +6,8 @@ import '../app_scaffold.dart';
 import '../providers/chat_provider.dart';
 import '../providers/navigation_stack_provider.dart';
 import '../utils/time_formatter.dart';
+import '../widgets/app_dialogs.dart';
+import '../widgets/empty_state_view.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -31,25 +33,9 @@ class ChatListScreen extends StatelessWidget {
           child: Consumer<ChatProvider>(
             builder: (context, chatProvider, _) {
               if (chatProvider.chats.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.chat_bubble_outline,
-                        size: 64.0,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                      const SizedBox(height: 16.0),
-                      Text(
-                        '暂无聊天记录',
-                        style: TextStyle(
-                          fontSize: 18.0,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ],
-                  ),
+                return const EmptyStateView(
+                  icon: Icons.chat_bubble_outline,
+                  title: '暂无聊天记录',
                 );
               }
 
@@ -97,39 +83,25 @@ class ChatListScreen extends StatelessWidget {
                           Icons.delete_outline,
                           color: Colors.red.shade400,
                         ),
-                        onPressed: () {
-                          showDialog(
+                        onPressed: () async {
+                          final confirmed = await AppConfirmDialog.show(
                             context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('删除对话'),
-                              content: Text('确定要删除"${chat.title}"吗？'),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('取消'),
-                                ),
-                                FilledButton(
-                                  onPressed: () {
-                                    chatProvider.deleteChat(chat.id);
-                                    Navigator.pop(ctx);
-                                  },
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: Colors.red,
-                                  ),
-                                  child: const Text('删除'),
-                                ),
-                              ],
-                            ),
+                            title: '删除对话',
+                            message: '确定要删除"${chat.title}"吗？',
                           );
+                          if (confirmed) {
+                            chatProvider.deleteChat(chat.id);
+                          }
                         },
                       ),
                       onTap: () async {
+                        final navProvider =
+                            context.read<NavigationStackProvider>();
+                        final router = GoRouter.of(context);
                         await chatProvider.switchChat(chat);
                         if (context.mounted) {
-                          context
-                              .read<NavigationStackProvider>()
-                              .navigate('/chat');
-                          context.go('/chat');
+                          navProvider.navigate('/chat');
+                          router.go('/chat');
                         }
                       },
                     ),

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models/chat.dart' as models;
 import '../providers/chat_provider.dart';
-import '../utils/time_formatter.dart';
+import 'project/chat_list_item.dart';
 
 class RecentChatList extends StatefulWidget {
   final void Function(String chatId) onChatTap;
@@ -68,23 +68,8 @@ class _RecentChatListState extends State<RecentChatList> {
 
     return Column(
       children: _recentChats!.map((chat) {
-        final title = chat.title.length > 30
-            ? '${chat.title.substring(0, 30)}...'
-            : chat.title;
-        return ListTile(
-          leading: const Icon(Icons.chat),
-          title: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            formatRelativeTime(chat.updatedAt),
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
+        return ChatListItem(
+          chat: chat,
           onTap: () => widget.onChatTap(chat.id),
         );
       }).toList(),
