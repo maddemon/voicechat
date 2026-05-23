@@ -58,6 +58,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       if (provider.state == ChatState.streaming) {
         if (previousState != ChatState.streaming) {
           onLoadCurrentMessages();
+          _onStreamingStarted(provider);
         }
         _updateStreamingMessage(provider);
         setState(() {});
@@ -66,6 +67,7 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       if (previousState == ChatState.streaming &&
           provider.state == ChatState.idle) {
         onLoadCurrentMessages();
+        _onStreamingEnded(provider);
         onSpeakLastAssistantMessage(provider);
       }
 
@@ -88,6 +90,17 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
         });
       }
     });
+  }
+
+  void _onStreamingStarted(ChatProvider provider) {
+    final settings = context.read<SettingsProvider>();
+    if (settings.settings.ttsEnabled) {
+      provider.enableStreamingTts();
+    }
+  }
+
+  void _onStreamingEnded(ChatProvider provider) {
+    provider.flushStreamingTtsRemainder();
   }
 
   void _updateStreamingMessage(ChatProvider provider) {

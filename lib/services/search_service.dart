@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:xml/xml.dart' as xml;
 
+import '../config/app_config.dart';
 import '../data/models/search_result.dart';
 import '../domain/models/settings.dart';
 
@@ -18,8 +19,10 @@ class SearchService {
     String apiUser = '',
   })  : _dio = dio ??
             Dio(BaseOptions(
-              connectTimeout: const Duration(seconds: 10),
-              receiveTimeout: const Duration(seconds: 15),
+              connectTimeout:
+                  const Duration(milliseconds: AppConfig.searchTimeout),
+              receiveTimeout:
+                  const Duration(milliseconds: AppConfig.searchTimeout),
             )),
         _engine = engine,
         _apiKey = apiKey,

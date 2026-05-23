@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../config/scene_templates.dart';
 import '../domain/models/project.dart';
 import '../providers/chat_provider.dart';
-import '../providers/navigation_stack_provider.dart';
 import '../providers/project_provider.dart';
 
 class WelcomeView extends StatelessWidget {
@@ -24,9 +24,6 @@ class WelcomeView extends StatelessWidget {
     final recentProjects =
         List<Project>.from(projectProvider.projects.where((p) => !p.isDefault))
           ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    final recentProjectsLimited = recentProjects.length > 3
-        ? recentProjects.sublist(0, 3)
-        : recentProjects;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -62,7 +59,7 @@ class WelcomeView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (recentProjectsLimited.isEmpty)
+          if (recentProjects.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(
@@ -73,9 +70,12 @@ class WelcomeView extends StatelessWidget {
               ),
             )
           else
-            ...recentProjectsLimited.map((project) => ListTile(
+            ...recentProjects.map((project) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.folder),
+                  leading: Text(
+                    sceneTemplates[project.sceneType]?.icon ?? '💬',
+                    style: const TextStyle(fontSize: 24.0),
+                  ),
                   title: Text(project.name),
                   subtitle: Text(
                     '文档 ${project.documents.length}',
@@ -90,17 +90,6 @@ class WelcomeView extends StatelessWidget {
                     onChatSelected();
                   },
                 )),
-          if (recentProjects.length > 3)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () {
-                  context.read<NavigationStackProvider>().navigate('/projects');
-                  context.go('/projects');
-                },
-                child: Text('查看全部 (${recentProjects.length})'),
-              ),
-            ),
         ],
       ),
     );

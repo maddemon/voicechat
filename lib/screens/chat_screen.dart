@@ -174,6 +174,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
   }
 
+  static const _minPendingVisibleDuration = Duration(milliseconds: 600);
+
   Future<void> _handleVoiceSend() async {
     final recordingProvider = context.read<RecordingProvider>();
     if (!recordingProvider.isRecording) return;
@@ -194,11 +196,14 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     chatProvider.setPendingAudioState(audioPath);
     loadCurrentMessages();
 
+    final pendingStart = DateTime.now();
+
     String recognizedText;
     try {
       recognizedText =
           await context.read<VoiceChatOrchestrator>().recognizeFile(audioPath);
     } catch (e) {
+      await _ensurePendingMinVisible(pendingStart);
       if (!mounted) return;
       chatProvider.clearPendingAudioState();
       loadCurrentMessages();
@@ -207,6 +212,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       );
       return;
     }
+
+    await _ensurePendingMinVisible(pendingStart);
 
     if (!mounted) return;
 
@@ -223,17 +230,14 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     await sendMessage(recognizedText.trim());
   }
 
-  void _speakLastAssistantMessage(ChatProvider provider) {
-    if (provider.messages.isEmpty) return;
-    final lastMsg = provider.messages.last;
-    if (lastMsg.role != domain.MessageRole.assistant) return;
-    if (lastMsg.content.isEmpty) return;
-
-    final settings = context.read<SettingsProvider>();
-    if (!settings.settings.ttsEnabled) return;
-
-    context.read<TtsProvider>().speak(lastMsg.content);
+  Future<void> _ensurePendingMinVisible(DateTime pendingStart) async {
+    final elapsed = DateTime.now().difference(pendingStart);
+    if (elapsed < _minPendingVisibleDuration) {
+      await Future.delayed(_minPendingVisibleDuration - elapsed);
+    }
   }
+
+  void _speakLastAssistantMessage(ChatProvider provider) {}
 
   Future<void> _handleNewChat() async {
     final chatProvider = context.read<ChatProvider>();

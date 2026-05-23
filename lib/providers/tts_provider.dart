@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../services/streaming_tts_queue.dart';
 import '../services/tts_service.dart';
 
 enum TtsState { idle, speaking }
@@ -8,6 +9,8 @@ class TtsProvider extends ChangeNotifier {
   TtsState _state = TtsState.idle;
   double _speed = 1.0;
   String _currentText = '';
+  StreamingTtsQueue? _streamingQueue;
+  bool _useStreamingQueue = false;
 
   VoidCallback? onCompleteCallback;
 
@@ -22,16 +25,65 @@ class TtsProvider extends ChangeNotifier {
       notifyListeners();
     };
     _tts.onComplete = () {
-      _state = TtsState.idle;
-      notifyListeners();
-      onCompleteCallback?.call();
+      _onTtsComplete();
     };
     _tts.onError = (error) {
       debugPrint('TTS 播放出错: $error');
-      _state = TtsState.idle;
-      notifyListeners();
+      _onTtsError(error);
     };
   }
+
+  void _onTtsComplete() {
+    if (_useStreamingQueue && _streamingQueue != null) {
+      _streamingQueue!.onTtsComplete();
+    } else {
+      _state = TtsState.idle;
+      notifyListeners();
+      onCompleteCallback?.call();
+    }
+  }
+
+  void _onTtsError(String error) {
+    if (_useStreamingQueue && _streamingQueue != null) {
+      _streamingQueue!.onTtsError(error);
+    } else {
+      _state = TtsState.idle;
+      notifyListeners();
+    }
+  }
+
+  StreamingTtsQueue getOrCreateStreamingQueue() {
+    _streamingQueue ??= StreamingTtsQueue(tts: _tts)
+      ..onAllComplete = () {
+        _useStreamingQueue = false;
+        _state = TtsState.idle;
+        notifyListeners();
+        onCompleteCallback?.call();
+      };
+    return _streamingQueue!;
+  }
+
+  void enqueueStreamingText(String newText) {
+    _useStreamingQueue = true;
+    final queue = getOrCreateStreamingQueue();
+    if (_state != TtsState.speaking) {
+      _state = TtsState.speaking;
+      notifyListeners();
+    }
+    queue.onNewText(newText);
+  }
+
+  void resetStreamingQueue() {
+    _streamingQueue?.stop();
+    _streamingQueue = null;
+    _useStreamingQueue = false;
+  }
+
+  void flushStreamingRemainder() {
+    _streamingQueue?.flushRemainder();
+  }
+
+  int get streamingSpokenCharCount => _streamingQueue?.spokenCharCount ?? 0;
 
   Future<double> adjustSpeed(double delta) async {
     final newSpeed = (_speed + delta).clamp(0.5, 2.0);
@@ -48,11 +100,15 @@ class TtsProvider extends ChangeNotifier {
 
   Future<void> speak(String text) async {
     if (text.isEmpty) return;
+    _useStreamingQueue = false;
     _currentText = text;
     await _tts.speak(text);
   }
 
   Future<void> stop() async {
+    await _streamingQueue?.stop();
+    _streamingQueue = null;
+    _useStreamingQueue = false;
     await _tts.stop();
     _state = TtsState.idle;
     notifyListeners();

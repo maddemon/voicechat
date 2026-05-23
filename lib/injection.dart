@@ -104,7 +104,11 @@ Future<void> configureDependencies() async {
     ),
   );
 
-  getIt.registerSingleton<SearchService>(SearchService());
+  final savedSettings = settingsProvider.settings;
+  getIt.registerSingleton<SearchService>(SearchService(
+    engine: savedSettings.searchEngine,
+    apiKey: savedSettings.searchApiKey,
+  ));
 
   getIt.registerSingleton<ToolExecutor>(
     ToolExecutor(

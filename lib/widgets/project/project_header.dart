@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../config/scene_templates.dart';
 import '../../domain/models/project.dart';
 
 class ProjectHeader extends StatelessWidget {
@@ -19,7 +21,10 @@ class ProjectHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.folder, color: theme.colorScheme.primary),
+            Text(
+              sceneTemplates[project.sceneType]?.icon ?? '💬',
+              style: const TextStyle(fontSize: 24.0),
+            ),
             const SizedBox(width: 8),
             Text(
               project.name,

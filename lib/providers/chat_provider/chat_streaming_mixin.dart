@@ -12,6 +12,7 @@ import '../../domain/models/thinking_step.dart';
 import '../../domain/models/tool_call_status.dart';
 import '../../services/llm_client.dart';
 import '../chat_provider.dart' show ChatState;
+import '../tts_provider.dart';
 
 mixin ChatStreamingMixin on ChangeNotifier {
   List<ChatMessage> get messages;
@@ -37,6 +38,39 @@ mixin ChatStreamingMixin on ChangeNotifier {
   Chat? get currentChat;
 
   ChatRepository get repository;
+
+  TtsProvider? get ttsProvider;
+  set ttsProvider(TtsProvider? value);
+
+  int _streamingTtsSentOffset = 0;
+  bool _streamingTtsEnabled = false;
+
+  void enableStreamingTts() {
+    _streamingTtsEnabled = true;
+    _streamingTtsSentOffset = 0;
+    ttsProvider?.resetStreamingQueue();
+  }
+
+  void disableStreamingTts() {
+    _streamingTtsEnabled = false;
+    _streamingTtsSentOffset = 0;
+  }
+
+  void _pushNewTextToStreamingTts(String currentContent) {
+    if (!_streamingTtsEnabled) return;
+    final tts = ttsProvider;
+    if (tts == null) return;
+    if (currentContent.length <= _streamingTtsSentOffset) return;
+    final newText = currentContent.substring(_streamingTtsSentOffset);
+    _streamingTtsSentOffset = currentContent.length;
+    tts.enqueueStreamingText(newText);
+  }
+
+  void flushStreamingTtsRemainder() {
+    final tts = ttsProvider;
+    if (tts == null) return;
+    tts.flushStreamingRemainder();
+  }
 
   final Map<String, ChatStreamingState> _streamingStates = {};
   Map<String, ChatStreamingState> get streamingStates => _streamingStates;
@@ -369,11 +403,25 @@ mixin ChatStreamingMixin on ChangeNotifier {
             ..clear()
             ..write(remaining);
 
+          _pushNewTextToStreamingTts(currentStreamingContent);
           _saveStreamingSnapshot();
           notify();
         },
       );
     }
+  }
+
+  void _flushStreamingTtsFromSnapshot(ChatStreamingState? snapshot) {
+    if (!_streamingTtsEnabled) return;
+    final tts = ttsProvider;
+    if (tts == null) return;
+    final fullContent = snapshot?.fullStreamingContent ?? '';
+    if (fullContent.length > _streamingTtsSentOffset) {
+      final remaining = fullContent.substring(_streamingTtsSentOffset);
+      _streamingTtsSentOffset = fullContent.length;
+      tts.enqueueStreamingText(remaining);
+    }
+    tts.flushStreamingRemainder();
   }
 
   ChatStreamingState? _getSnapshotForFinalize() {
@@ -400,6 +448,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
       _clearStreamingFields();
       return;
     }
+
+    _flushStreamingTtsFromSnapshot(snapshot);
 
     if (snapshot != null &&
         (snapshot.fullStreamingContent.isNotEmpty ||
@@ -462,6 +512,7 @@ mixin ChatStreamingMixin on ChangeNotifier {
     streamSubscription = null;
     clearActiveStreamingChatId();
     setBackgroundStreaming(false);
+    disableStreamingTts();
   }
 
   Future<void> cancelStreaming() async {

@@ -180,6 +180,8 @@ class ChatProvider extends ChangeNotifier
 
   @override
   TtsProvider? get ttsProvider => _ttsProvider;
+  @override
+  set ttsProvider(TtsProvider? value) {}
 
   Stream<ChatProvider> get stream => _stateController.stream;
 

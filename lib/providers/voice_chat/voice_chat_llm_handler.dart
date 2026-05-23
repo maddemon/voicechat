@@ -8,7 +8,6 @@ import '../../domain/models/chat.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/sound_alert_type.dart';
 import '../../domain/models/thinking_step.dart';
-import '../../utils/tts_text_filter.dart';
 import '../chat_provider.dart' show ChatProvider, ChatState;
 import '../settings_provider.dart';
 import '../sound_alert_provider.dart';
@@ -107,6 +106,7 @@ class VoiceChatLlmHandler {
       chatProvider.currentStreamingContent = '';
       chatProvider.currentStreamingReasoning = '';
       chatProvider.resetThinkTag();
+      chatProvider.enableStreamingTts();
       chatProvider.state = ChatState.streaming;
       chatProvider.notify();
 
@@ -180,6 +180,7 @@ class VoiceChatLlmHandler {
     final contentForTts = chatProvider?.currentStreamingContent ?? '';
     final reasoning = chatProvider?.currentStreamingReasoning ?? '';
 
+    chatProvider?.flushStreamingTtsRemainder();
     chatProvider?.currentStreamingContent = '';
     chatProvider?.currentStreamingReasoning = '';
     chatProvider?.state = ChatState.idle;
@@ -187,16 +188,8 @@ class VoiceChatLlmHandler {
 
     onModeChanged(ConversationMode.speaking, '对话模式：AI 回复中...');
 
-    if (contentForTts.isNotEmpty && _ttsProvider != null) {
-      final ttsText = TtsTextFilter.filterForTts(contentForTts);
-      if (ttsText.isNotEmpty) {
-        await updateVadThreshold(vadThresholdDuringTts);
-        _ttsProvider!.speak(ttsText).catchError((e) {
-          debugPrint('TTS 播放失败: $e');
-        });
-      } else {
-        debugPrint('TTS: 过滤后文本为空，跳过播报');
-      }
+    if (contentForTts.isNotEmpty) {
+      await updateVadThreshold(vadThresholdDuringTts);
     }
 
     if (chatProvider != null &&

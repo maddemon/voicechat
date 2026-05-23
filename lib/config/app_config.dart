@@ -37,7 +37,7 @@ class AppConfig {
   static const int ttsTimeout = 30000;
 
   /// 搜索 API 超时时间（毫秒）
-  static const int searchTimeout = 10000;
+  static const int searchTimeout = 3000;
 
   // ==================== 业务配置 ====================
 
