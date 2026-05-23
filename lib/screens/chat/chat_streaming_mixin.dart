@@ -6,47 +6,38 @@ import 'package:provider/provider.dart';
 
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../utils/scroll_utils.dart' as scroll_utils;
 
-/// 抽取自 _ChatScreenState 的流式消息处理逻辑
-/// 使用 mixin 需要在 _ChatScreenState 中把字段改为 public
 mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
   InMemoryChatController get chatController;
   ScrollController get scrollController;
-  bool get isStreaming;
-  set isStreaming(bool v);
+
   ChatState get previousState;
   set previousState(ChatState v);
-  String get streamingPlaceholderId;
-  String get agentId;
+
   String get previousTitle;
   set previousTitle(String v);
-  VoidCallback get onLoadCurrentMessages;
-  Function(ChatProvider) get onSpeakLastAssistantMessage;
 
-  StreamSubscription<ChatProvider>? _providerSubscription;
   bool get deepThinkingEnabled;
   set deepThinkingEnabled(bool v);
+
+  VoidCallback get onLoadCurrentMessages;
+  Function(ChatProvider) get onSpeakLastAssistantMessage;
+  String get streamingMessageId;
+
+  StreamSubscription<ChatProvider>? _providerSubscription;
 
   void initStreamListener() {
     final context = this.context;
     _providerSubscription?.cancel();
 
     final chatProvider = context.read<ChatProvider>();
-    if (chatProvider.currentChat != null &&
-        chatProvider.isChatStreaming(chatProvider.currentChat!.id)) {
-      isStreaming = true;
+    if (chatProvider.state == ChatState.streaming) {
       onLoadCurrentMessages();
-      updateStreamingPlaceholder();
-    } else if (chatProvider.state == ChatState.streaming) {
-      isStreaming = true;
     }
 
     _providerSubscription =
         context.read<ChatProvider>().stream.listen((provider) {
       if (!mounted) return;
-      final wasStreaming = isStreaming;
-      isStreaming = provider.state == ChatState.streaming;
 
       if (previousState == ChatState.loading &&
           provider.state == ChatState.idle) {
@@ -64,16 +55,16 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
         );
       }
 
-      if (isStreaming) {
-        if (!wasStreaming) {
+      if (provider.state == ChatState.streaming) {
+        if (previousState != ChatState.streaming) {
           onLoadCurrentMessages();
         }
-        updateStreamingPlaceholder();
+        _updateStreamingMessage(provider);
         setState(() {});
       }
 
-      if (wasStreaming && !isStreaming) {
-        removeStreamingPlaceholder();
+      if (previousState == ChatState.streaming &&
+          provider.state == ChatState.idle) {
         onLoadCurrentMessages();
         onSpeakLastAssistantMessage(provider);
       }
@@ -87,7 +78,6 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
       previousState = provider.state;
     });
 
-    // 监听 SettingsProvider 的变化，同步深度思考状态
     context.read<SettingsProvider>().addListener(() {
       if (!mounted) return;
       final settingsProvider = context.read<SettingsProvider>();
@@ -100,53 +90,21 @@ mixin ChatStreamingMixin<T extends StatefulWidget> on State<T> {
     });
   }
 
-  void updateStreamingPlaceholder() {
-    if (!isStreaming) return;
-    final context = this.context;
-    final provider = context.read<ChatProvider>();
-    final content = provider.fullStreamingContent;
-    final reasoning = provider.currentStreamingReasoning;
-
-    if (content.isEmpty && reasoning.isEmpty) return;
-
-    final existingIndex = chatController.messages
-        .indexWhere((m) => m.id == streamingPlaceholderId);
-
-    final placeholderMsg = TextMessage(
-      id: streamingPlaceholderId,
-      authorId: agentId,
-      createdAt: DateTime.now().toUtc(),
-      text: content,
-    );
-
+  void _updateStreamingMessage(ChatProvider provider) {
+    final existingIndex =
+        chatController.messages.indexWhere((m) => m.id == streamingMessageId);
     if (existingIndex >= 0) {
       chatController.updateMessage(
         chatController.messages[existingIndex],
-        placeholderMsg,
+        TextMessage(
+          id: streamingMessageId,
+          authorId: 'agent',
+          createdAt: DateTime.now().toUtc(),
+          text: provider.fullStreamingContent,
+        ),
       );
-    } else {
-      chatController.insertMessage(placeholderMsg);
-      _scrollToBottom();
     }
   }
-
-  void removeStreamingPlaceholder() {
-    final existing =
-        chatController.messages.whereType<TextMessage>().firstWhere(
-              (m) => m.id == streamingPlaceholderId,
-              orElse: () => TextMessage(
-                id: '',
-                authorId: '',
-                createdAt: DateTime.now().toUtc(),
-                text: '',
-              ),
-            );
-    if (existing.id.isNotEmpty) {
-      chatController.removeMessage(existing);
-    }
-  }
-
-  void _scrollToBottom() => scroll_utils.scrollToBottom(scrollController);
 
   void disposeStreaming() {
     _providerSubscription?.cancel();

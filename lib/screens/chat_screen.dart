@@ -33,13 +33,10 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   final ScrollController scrollController = ScrollController();
   final _currentUser = const User(id: 'user');
   final _agent = const User(id: 'agent');
-  @override
-  String get agentId => _agent.id;
   final TextEditingController textController = TextEditingController();
   final FocusNode focusNode = FocusNode();
   final GlobalKey composerKey = GlobalKey();
-  @override
-  bool isStreaming = false;
+
   @override
   ChatState previousState = ChatState.idle;
   @override
@@ -48,15 +45,16 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   @override
   bool deepThinkingEnabled = false;
 
-  // 流式响应占位消息 ID，用于在 ChatController 中显示中间内容
+  static const _streamingMessageId = '_streaming_';
+  static const _pendingAudioMessageId = '_pending_audio_';
+
   @override
-  String get streamingPlaceholderId => '_streaming_';
+  String get streamingMessageId => _streamingMessageId;
 
   @override
   void initState() {
     super.initState();
     chatController = InMemoryChatController();
-    // 从设置中加载深度思考状态
     final settingsProvider = context.read<SettingsProvider>();
     deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
     dev.log(
@@ -82,22 +80,33 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
   void loadCurrentMessages() {
     final chatProvider = context.read<ChatProvider>();
+    final isStreaming = chatProvider.state == ChatState.streaming;
 
-    // 如果正在 streaming，排除最后一条 assistant 消息（正在生成的）
-    // 流式内容由 textMessageBuilder 直接通过 ChatProvider 获取并显示
-    List<domain.ChatMessage> messagesToShow;
-    if (isStreaming &&
-        chatProvider.messages.isNotEmpty &&
-        chatProvider.messages.last.role == domain.MessageRole.assistant) {
-      messagesToShow =
-          chatProvider.messages.take(chatProvider.messages.length - 1).toList();
-    } else {
-      messagesToShow = chatProvider.messages;
+    final uiMessages = chatProvider.messages.map(toChatUiMessage).toList();
+
+    if (chatProvider.pendingAudioPath != null) {
+      uiMessages.add(TextMessage(
+        id: _pendingAudioMessageId,
+        authorId: _currentUser.id,
+        createdAt: DateTime.now().toUtc(),
+        text: '🎙️ 语音识别中…',
+      ));
     }
 
-    chatController.setMessages(
-      messagesToShow.map(toChatUiMessage).toList(),
-    );
+    if (isStreaming) {
+      final hasStreamingMsg =
+          uiMessages.any((m) => m.id == _streamingMessageId);
+      if (!hasStreamingMsg) {
+        uiMessages.add(TextMessage(
+          id: _streamingMessageId,
+          authorId: _agent.id,
+          createdAt: DateTime.now().toUtc(),
+          text: '',
+        ));
+      }
+    }
+
+    chatController.setMessages(uiMessages);
     scrollToBottom();
   }
 
@@ -140,8 +149,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
 
     textController.clear();
-    // 不直接插入消息到 chatController，由 loadCurrentMessages 统一加载
-    // 避免消息重复（ChatProvider 也会将消息加入 _messages）
 
     try {
       final settingsProvider = context.read<SettingsProvider>();
@@ -182,16 +189,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
           projectId: projectProvider.currentProject.id);
     }
 
-    final pendingId = 'pending_voice_${DateTime.now().millisecondsSinceEpoch}';
-    await chatController.insertMessage(
-      TextMessage(
-        id: pendingId,
-        authorId: _currentUser.id,
-        createdAt: DateTime.now().toUtc(),
-        text: '🎙️ 语音识别中…',
-      ),
-    );
-    scrollToBottom();
+    chatProvider.setPendingAudioState(audioPath);
+    loadCurrentMessages();
 
     String recognizedText;
     try {
@@ -199,9 +198,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
           await context.read<VoiceChatOrchestrator>().recognizeFile(audioPath);
     } catch (e) {
       if (!mounted) return;
-      final msgs = chatController.messages.toList();
-      msgs.removeWhere((m) => m.id == pendingId);
-      chatController.setMessages(msgs);
+      chatProvider.clearPendingAudioState();
+      loadCurrentMessages();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('语音识别失败: $e')),
       );
@@ -211,26 +209,15 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     if (!mounted) return;
 
     if (recognizedText.trim().isEmpty) {
-      final msgs = chatController.messages.toList();
-      msgs.removeWhere((m) => m.id == pendingId);
-      chatController.setMessages(msgs);
+      chatProvider.clearPendingAudioState();
+      loadCurrentMessages();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('未识别到语音内容')),
       );
       return;
     }
 
-    chatController.updateMessage(
-      chatController.messages.firstWhere((m) => m.id == pendingId),
-      TextMessage(
-        id: pendingId,
-        authorId: _currentUser.id,
-        createdAt: DateTime.now().toUtc(),
-        text: recognizedText.trim(),
-      ),
-    );
-    scrollToBottom();
-
+    chatProvider.clearPendingAudioState();
     await sendMessage(recognizedText.trim());
   }
 
@@ -266,6 +253,9 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
   @override
   Widget build(BuildContext context) {
+    final isStreaming =
+        context.watch<ChatProvider>().state == ChatState.streaming;
+
     return GestureDetector(
       onTap: () {
         focusNode.unfocus();
@@ -285,8 +275,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
                 scrollController: scrollController,
                 currentUser: _currentUser,
                 agent: _agent,
-                isStreaming: isStreaming,
-                streamingPlaceholderId: streamingPlaceholderId,
+                streamingMessageId: _streamingMessageId,
+                pendingAudioMessageId: _pendingAudioMessageId,
                 onNewChat: _handleNewChat,
                 onLoadCurrentMessages: loadCurrentMessages,
                 onOptionSelected: (label) => sendMessage(label),

@@ -44,6 +44,7 @@ class MessageDao {
       thinkingStepsJson: message.thinkingSteps.isNotEmpty
           ? jsonEncode(message.thinkingSteps.map((s) => s.toJson()).toList())
           : null,
+      isIncomplete: message.isIncomplete,
     );
 
     await _db.into(_db.messages).insert(
@@ -65,6 +66,7 @@ class MessageDao {
             thinkingStepsJson: row.thinkingStepsJson != null
                 ? Value(row.thinkingStepsJson!)
                 : const Value.absent(),
+            isIncomplete: Value(row.isIncomplete),
           ),
         );
 
@@ -196,6 +198,7 @@ class MessageDao {
       documentChanges: docChanges,
       questionOptions: questionOptions,
       thinkingSteps: thinkingSteps,
+      isIncomplete: row.isIncomplete,
     );
   }
 

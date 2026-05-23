@@ -74,6 +74,9 @@ class Messages extends Table {
   TextColumn get thinkingStepsJson =>
       text().named('thinking_steps_json').nullable()();
 
+  BoolColumn get isIncomplete =>
+      boolean().named('is_incomplete').withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

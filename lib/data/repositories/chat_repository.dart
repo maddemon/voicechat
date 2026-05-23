@@ -158,6 +158,7 @@ class ChatRepository {
     List<DocumentChange> documentChanges = const [],
     List<QuestionOption> questionOptions = const [],
     List<ThinkingStep> thinkingSteps = const [],
+    bool isIncomplete = false,
   }) async {
     return await _crudMixin.saveAssistantMessage(
       chatId: chatId,
@@ -165,6 +166,7 @@ class ChatRepository {
       documentChanges: documentChanges,
       questionOptions: questionOptions,
       thinkingSteps: thinkingSteps,
+      isIncomplete: isIncomplete,
     );
   }
 

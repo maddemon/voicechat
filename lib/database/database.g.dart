@@ -636,6 +636,16 @@ class $MessagesTable extends Messages
   late final GeneratedColumn<String> thinkingStepsJson =
       GeneratedColumn<String>('thinking_steps_json', aliasedName, true,
           type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _isIncompleteMeta =
+      const VerificationMeta('isIncomplete');
+  @override
+  late final GeneratedColumn<bool> isIncomplete = GeneratedColumn<bool>(
+      'is_incomplete', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_incomplete" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -646,7 +656,8 @@ class $MessagesTable extends Messages
         audioPath,
         documentChangesJson,
         questionOptionsJson,
-        thinkingStepsJson
+        thinkingStepsJson,
+        isIncomplete
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -709,6 +720,12 @@ class $MessagesTable extends Messages
           thinkingStepsJson.isAcceptableOrUnknown(
               data['thinking_steps_json']!, _thinkingStepsJsonMeta));
     }
+    if (data.containsKey('is_incomplete')) {
+      context.handle(
+          _isIncompleteMeta,
+          isIncomplete.isAcceptableOrUnknown(
+              data['is_incomplete']!, _isIncompleteMeta));
+    }
     return context;
   }
 
@@ -736,6 +753,8 @@ class $MessagesTable extends Messages
           DriftSqlType.string, data['${effectivePrefix}question_options_json']),
       thinkingStepsJson: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}thinking_steps_json']),
+      isIncomplete: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_incomplete'])!,
     );
   }
 
@@ -755,6 +774,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String? documentChangesJson;
   final String? questionOptionsJson;
   final String? thinkingStepsJson;
+  final bool isIncomplete;
   const MessageRow(
       {required this.id,
       required this.chatId,
@@ -764,7 +784,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       this.audioPath,
       this.documentChangesJson,
       this.questionOptionsJson,
-      this.thinkingStepsJson});
+      this.thinkingStepsJson,
+      required this.isIncomplete});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -785,6 +806,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     if (!nullToAbsent || thinkingStepsJson != null) {
       map['thinking_steps_json'] = Variable<String>(thinkingStepsJson);
     }
+    map['is_incomplete'] = Variable<bool>(isIncomplete);
     return map;
   }
 
@@ -807,6 +829,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       thinkingStepsJson: thinkingStepsJson == null && nullToAbsent
           ? const Value.absent()
           : Value(thinkingStepsJson),
+      isIncomplete: Value(isIncomplete),
     );
   }
 
@@ -826,6 +849,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           serializer.fromJson<String?>(json['questionOptionsJson']),
       thinkingStepsJson:
           serializer.fromJson<String?>(json['thinkingStepsJson']),
+      isIncomplete: serializer.fromJson<bool>(json['isIncomplete']),
     );
   }
   @override
@@ -841,6 +865,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'documentChangesJson': serializer.toJson<String?>(documentChangesJson),
       'questionOptionsJson': serializer.toJson<String?>(questionOptionsJson),
       'thinkingStepsJson': serializer.toJson<String?>(thinkingStepsJson),
+      'isIncomplete': serializer.toJson<bool>(isIncomplete),
     };
   }
 
@@ -853,7 +878,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           Value<String?> audioPath = const Value.absent(),
           Value<String?> documentChangesJson = const Value.absent(),
           Value<String?> questionOptionsJson = const Value.absent(),
-          Value<String?> thinkingStepsJson = const Value.absent()}) =>
+          Value<String?> thinkingStepsJson = const Value.absent(),
+          bool? isIncomplete}) =>
       MessageRow(
         id: id ?? this.id,
         chatId: chatId ?? this.chatId,
@@ -870,6 +896,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
         thinkingStepsJson: thinkingStepsJson.present
             ? thinkingStepsJson.value
             : this.thinkingStepsJson,
+        isIncomplete: isIncomplete ?? this.isIncomplete,
       );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -888,6 +915,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       thinkingStepsJson: data.thinkingStepsJson.present
           ? data.thinkingStepsJson.value
           : this.thinkingStepsJson,
+      isIncomplete: data.isIncomplete.present
+          ? data.isIncomplete.value
+          : this.isIncomplete,
     );
   }
 
@@ -902,14 +932,24 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('audioPath: $audioPath, ')
           ..write('documentChangesJson: $documentChangesJson, ')
           ..write('questionOptionsJson: $questionOptionsJson, ')
-          ..write('thinkingStepsJson: $thinkingStepsJson')
+          ..write('thinkingStepsJson: $thinkingStepsJson, ')
+          ..write('isIncomplete: $isIncomplete')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, chatId, role, content, timestamp,
-      audioPath, documentChangesJson, questionOptionsJson, thinkingStepsJson);
+  int get hashCode => Object.hash(
+      id,
+      chatId,
+      role,
+      content,
+      timestamp,
+      audioPath,
+      documentChangesJson,
+      questionOptionsJson,
+      thinkingStepsJson,
+      isIncomplete);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -922,7 +962,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.audioPath == this.audioPath &&
           other.documentChangesJson == this.documentChangesJson &&
           other.questionOptionsJson == this.questionOptionsJson &&
-          other.thinkingStepsJson == this.thinkingStepsJson);
+          other.thinkingStepsJson == this.thinkingStepsJson &&
+          other.isIncomplete == this.isIncomplete);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -935,6 +976,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<String?> documentChangesJson;
   final Value<String?> questionOptionsJson;
   final Value<String?> thinkingStepsJson;
+  final Value<bool> isIncomplete;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -946,6 +988,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.documentChangesJson = const Value.absent(),
     this.questionOptionsJson = const Value.absent(),
     this.thinkingStepsJson = const Value.absent(),
+    this.isIncomplete = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -958,6 +1001,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.documentChangesJson = const Value.absent(),
     this.questionOptionsJson = const Value.absent(),
     this.thinkingStepsJson = const Value.absent(),
+    this.isIncomplete = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         chatId = Value(chatId),
@@ -974,6 +1018,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? documentChangesJson,
     Expression<String>? questionOptionsJson,
     Expression<String>? thinkingStepsJson,
+    Expression<bool>? isIncomplete,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -988,6 +1033,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (questionOptionsJson != null)
         'question_options_json': questionOptionsJson,
       if (thinkingStepsJson != null) 'thinking_steps_json': thinkingStepsJson,
+      if (isIncomplete != null) 'is_incomplete': isIncomplete,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1002,6 +1048,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       Value<String?>? documentChangesJson,
       Value<String?>? questionOptionsJson,
       Value<String?>? thinkingStepsJson,
+      Value<bool>? isIncomplete,
       Value<int>? rowid}) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -1013,6 +1060,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       documentChangesJson: documentChangesJson ?? this.documentChangesJson,
       questionOptionsJson: questionOptionsJson ?? this.questionOptionsJson,
       thinkingStepsJson: thinkingStepsJson ?? this.thinkingStepsJson,
+      isIncomplete: isIncomplete ?? this.isIncomplete,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1049,6 +1097,9 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (thinkingStepsJson.present) {
       map['thinking_steps_json'] = Variable<String>(thinkingStepsJson.value);
     }
+    if (isIncomplete.present) {
+      map['is_incomplete'] = Variable<bool>(isIncomplete.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1067,6 +1118,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('documentChangesJson: $documentChangesJson, ')
           ..write('questionOptionsJson: $questionOptionsJson, ')
           ..write('thinkingStepsJson: $thinkingStepsJson, ')
+          ..write('isIncomplete: $isIncomplete, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3011,6 +3063,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   Value<String?> documentChangesJson,
   Value<String?> questionOptionsJson,
   Value<String?> thinkingStepsJson,
+  Value<bool> isIncomplete,
   Value<int> rowid,
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
@@ -3023,6 +3076,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<String?> documentChangesJson,
   Value<String?> questionOptionsJson,
   Value<String?> thinkingStepsJson,
+  Value<bool> isIncomplete,
   Value<int> rowid,
 });
 
@@ -3064,6 +3118,9 @@ class $$MessagesTableFilterComposer
   ColumnFilters<String> get thinkingStepsJson => $composableBuilder(
       column: $table.thinkingStepsJson,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isIncomplete => $composableBuilder(
+      column: $table.isIncomplete, builder: (column) => ColumnFilters(column));
 }
 
 class $$MessagesTableOrderingComposer
@@ -3104,6 +3161,10 @@ class $$MessagesTableOrderingComposer
   ColumnOrderings<String> get thinkingStepsJson => $composableBuilder(
       column: $table.thinkingStepsJson,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isIncomplete => $composableBuilder(
+      column: $table.isIncomplete,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$MessagesTableAnnotationComposer
@@ -3141,6 +3202,9 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<String> get thinkingStepsJson => $composableBuilder(
       column: $table.thinkingStepsJson, builder: (column) => column);
+
+  GeneratedColumn<bool> get isIncomplete => $composableBuilder(
+      column: $table.isIncomplete, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager extends RootTableManager<
@@ -3175,6 +3239,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<String?> documentChangesJson = const Value.absent(),
             Value<String?> questionOptionsJson = const Value.absent(),
             Value<String?> thinkingStepsJson = const Value.absent(),
+            Value<bool> isIncomplete = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion(
@@ -3187,6 +3252,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             documentChangesJson: documentChangesJson,
             questionOptionsJson: questionOptionsJson,
             thinkingStepsJson: thinkingStepsJson,
+            isIncomplete: isIncomplete,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3199,6 +3265,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<String?> documentChangesJson = const Value.absent(),
             Value<String?> questionOptionsJson = const Value.absent(),
             Value<String?> thinkingStepsJson = const Value.absent(),
+            Value<bool> isIncomplete = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion.insert(
@@ -3211,6 +3278,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             documentChangesJson: documentChangesJson,
             questionOptionsJson: questionOptionsJson,
             thinkingStepsJson: thinkingStepsJson,
+            isIncomplete: isIncomplete,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

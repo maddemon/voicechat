@@ -40,6 +40,7 @@ class ChatCrudMixin {
     List<DocumentChange> documentChanges = const [],
     List<QuestionOption> questionOptions = const [],
     List<ThinkingStep> thinkingSteps = const [],
+    bool isIncomplete = false,
   }) async {
     final message = ChatMessage(
       chatId: chatId,
@@ -48,6 +49,7 @@ class ChatCrudMixin {
       documentChanges: documentChanges,
       questionOptions: questionOptions,
       thinkingSteps: thinkingSteps,
+      isIncomplete: isIncomplete,
     );
     return await _messageDao.insert(message);
   }

@@ -54,6 +54,7 @@ class ChatMessage {
   final List<DocumentChange> documentChanges;
   final List<QuestionOption> questionOptions;
   final List<ThinkingStep> thinkingSteps;
+  final bool isIncomplete;
 
   ChatMessage({
     String? id,
@@ -66,6 +67,7 @@ class ChatMessage {
     this.documentChanges = const [],
     this.questionOptions = const [],
     this.thinkingSteps = const [],
+    this.isIncomplete = false,
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -87,6 +89,7 @@ class ChatMessage {
     List<DocumentChange>? documentChanges,
     List<QuestionOption>? questionOptions,
     List<ThinkingStep>? thinkingSteps,
+    bool? isIncomplete,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -99,6 +102,7 @@ class ChatMessage {
       documentChanges: documentChanges ?? this.documentChanges,
       questionOptions: questionOptions ?? this.questionOptions,
       thinkingSteps: thinkingSteps ?? this.thinkingSteps,
+      isIncomplete: isIncomplete ?? this.isIncomplete,
     );
   }
 }

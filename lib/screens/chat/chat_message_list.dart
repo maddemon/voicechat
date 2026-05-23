@@ -18,15 +18,13 @@ import '../../widgets/project_home_view.dart';
 import '../../widgets/thinking_panel.dart';
 import '../../widgets/welcome_view.dart';
 
-/// Chat 消息列表 UI 组件
-/// 提取自 chat_screen.dart 的 build() 方法
 class ChatMessageList extends StatefulWidget {
   final InMemoryChatController chatController;
   final ScrollController scrollController;
   final User currentUser;
   final User agent;
-  final bool isStreaming;
-  final String streamingPlaceholderId;
+  final String streamingMessageId;
+  final String pendingAudioMessageId;
   final VoidCallback onNewChat;
   final VoidCallback onLoadCurrentMessages;
   final void Function(String optionLabel)? onOptionSelected;
@@ -37,8 +35,8 @@ class ChatMessageList extends StatefulWidget {
     required this.scrollController,
     required this.currentUser,
     required this.agent,
-    required this.isStreaming,
-    required this.streamingPlaceholderId,
+    required this.streamingMessageId,
+    required this.pendingAudioMessageId,
     required this.onNewChat,
     required this.onLoadCurrentMessages,
     this.onOptionSelected,
@@ -60,8 +58,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        if (chatProvider.messages.isEmpty &&
-            chatProvider.fullStreamingContent.isEmpty) {
+        final isStreaming = chatProvider.state == ChatState.streaming;
+
+        if (chatProvider.messages.isEmpty && !isStreaming) {
           if (chatProvider.currentChat == null) {
             final project = context.watch<ProjectProvider>().currentProject;
             if (!project.isDefault) {
@@ -113,14 +112,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
               groupStatus,
             }) {
               final isStreamingMessage =
-                  message.id == widget.streamingPlaceholderId;
+                  message.id == widget.streamingMessageId;
 
-              // 如果是流式消息但不在 streaming 状态，说明已经结束，不应该显示
-              if (isStreamingMessage && !widget.isStreaming) {
-                return const SizedBox.shrink();
-              }
-
-              // ─── 构建消息内容的内联函数 ───
               Widget buildMessageContent({
                 required BuildContext context,
                 required ThemeData theme,
@@ -132,6 +125,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 List<ToolCallStatus> toolCallStatuses = const [],
                 List<domain.DocumentChange> documentChanges = const [],
                 List<ThinkingStep> thinkingSteps = const [],
+                bool isIncomplete = false,
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -186,6 +180,16 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         onOptionSelected: widget.onOptionSelected,
                       ),
                       contentWidget,
+                      if (isIncomplete && !isStreaming)
+                        Text(
+                          '（回复被中断）',
+                          style: TextStyle(
+                            fontSize: 12.0,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.5),
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
                       if (thinkingSteps.isNotEmpty)
                         ThinkingPanelOptions(
                           steps: thinkingSteps,
@@ -207,7 +211,6 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 );
               }
 
-              // ─── 流式消息：用 Consumer 实时响应 ChatProvider 变化 ───
               if (isStreamingMessage) {
                 return Consumer<ChatProvider>(
                   builder: (context, provider, _) {
@@ -227,7 +230,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         ? ''
                         : provider.fullStreamingContent;
 
-                    final messageContent = buildMessageContent(
+                    return buildMessageContent(
                       context: context,
                       theme: theme,
                       isSentByMe: isSentByMe,
@@ -239,32 +242,25 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       documentChanges: docChanges,
                       thinkingSteps: thinkingSteps,
                     );
-
-                    return messageContent;
                   },
                 );
               }
 
-              // ─── 历史消息：从 ChatProvider.messages 中获取 reasoningContent ───
-              final chatProvider = context.read<ChatProvider>();
               final domainMsg = chatProvider.messages
                   .where((m) => m.id == message.id)
                   .firstOrNull;
-              final reasoningText = domainMsg?.reasoningContent;
-              final displayText = message.text;
-              final documentChanges = domainMsg?.documentChanges ?? [];
-              final historyThinkingSteps = domainMsg?.thinkingSteps ?? [];
 
               return buildMessageContent(
                 context: context,
                 theme: theme,
                 isSentByMe: isSentByMe,
-                reasoningText: reasoningText,
-                displayText: displayText,
+                reasoningText: domainMsg?.reasoningContent,
+                displayText: message.text,
                 isStreaming: false,
                 messageId: message.id,
-                documentChanges: documentChanges,
-                thinkingSteps: historyThinkingSteps,
+                documentChanges: domainMsg?.documentChanges ?? [],
+                thinkingSteps: domainMsg?.thinkingSteps ?? [],
+                isIncomplete: domainMsg?.isIncomplete ?? false,
               );
             },
           ),

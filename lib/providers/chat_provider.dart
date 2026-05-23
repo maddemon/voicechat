@@ -31,6 +31,7 @@ class ChatProvider extends ChangeNotifier
   Chat? _currentChat;
   List<Chat> _chats = [];
   String? _focusDocument;
+  String? _pendingAudioPath;
 
   ChatProvider({
     required ChatRepository repository,
@@ -42,11 +43,24 @@ class ChatProvider extends ChangeNotifier
 
   String? get focusDocument => _focusDocument;
 
+  String? get pendingAudioPath => _pendingAudioPath;
+
+  void setPendingAudioState(String audioPath) {
+    _pendingAudioPath = audioPath;
+    notifyListeners();
+  }
+
+  void clearPendingAudioState() {
+    _pendingAudioPath = null;
+    notifyListeners();
+  }
+
   void setFocusDocument(String? filename) {
     _focusDocument = filename;
     notifyListeners();
   }
 
+  @override
   ChatRepository get repository => _repository;
 
   // ─── 封装方法：替代 View 层直接访问 Repository ───

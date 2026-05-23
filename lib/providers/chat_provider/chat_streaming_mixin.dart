@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:voicechat_app/config/app_config.dart';
 
+import '../../data/repositories/chat_repository.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/chat_streaming_state.dart';
 import '../../domain/models/message.dart';
@@ -34,6 +35,8 @@ mixin ChatStreamingMixin on ChangeNotifier {
   void notify();
 
   Chat? get currentChat;
+
+  ChatRepository get repository;
 
   final Map<String, ChatStreamingState> _streamingStates = {};
   Map<String, ChatStreamingState> get streamingStates => _streamingStates;
@@ -92,6 +95,21 @@ mixin ChatStreamingMixin on ChangeNotifier {
   void _saveStreamingSnapshot() {
     final chatId = _activeStreamingChatId;
     if (chatId == null) return;
+
+    if (_isBackgroundStreaming) {
+      final existing = _streamingStates[chatId];
+      if (existing != null) {
+        _streamingStates[chatId] = existing.copyWith(
+          thinkingSteps: List.from(_thinkingSteps),
+          toolCallStatuses: List.from(_toolCallStatuses),
+          documentChanges: List.from(_documentChanges),
+          isReasoningActive: _isReasoningActive,
+          isInThinkTag: _isInThinkTag,
+        );
+      }
+      return;
+    }
+
     _streamingStates[chatId] = ChatStreamingState(
       chatId: chatId,
       streamingContent: currentStreamingContent,
@@ -193,16 +211,64 @@ mixin ChatStreamingMixin on ChangeNotifier {
   }
 
   void _flushBuffersToSnapshot() {
+    final chatId = _activeStreamingChatId;
+    if (chatId == null) {
+      _tokenBuffer.clear();
+      _reasoningBuffer.clear();
+      return;
+    }
+
+    final saved = _streamingStates[chatId];
+    String baseContent = saved?.fullStreamingContent ?? '';
+    String baseReasoning = saved?.streamingReasoning ?? '';
+    List<ThinkingStep> baseThinkingSteps =
+        saved != null ? List.from(saved.thinkingSteps) : [];
+    List<ToolCallStatus> baseToolCallStatuses =
+        saved != null ? List.from(saved.toolCallStatuses) : [];
+    List<DocumentChange> baseDocumentChanges =
+        saved != null ? List.from(saved.documentChanges) : [];
+
     if (_tokenBuffer.isNotEmpty) {
-      currentStreamingContent += _tokenBuffer.toString();
+      baseContent += _tokenBuffer.toString();
       _tokenBuffer.clear();
     }
     if (_reasoningBuffer.isNotEmpty) {
-      currentStreamingReasoning += _reasoningBuffer.toString();
+      baseReasoning += _reasoningBuffer.toString();
       _reasoningBuffer.clear();
-      _appendReasoning(currentStreamingReasoning);
+      final lastStep = baseThinkingSteps.lastOrNull;
+      if (lastStep is ReasoningStep) {
+        baseThinkingSteps = [
+          ...baseThinkingSteps.sublist(0, baseThinkingSteps.length - 1),
+          ReasoningStep(text: baseReasoning, isStreaming: true),
+        ];
+      } else {
+        baseThinkingSteps = [
+          ...baseThinkingSteps,
+          ReasoningStep(text: baseReasoning, isStreaming: true),
+        ];
+      }
     }
-    _saveStreamingSnapshot();
+
+    if (!_isBackgroundStreaming) {
+      currentStreamingContent = baseContent;
+      currentStreamingReasoning = baseReasoning;
+      _accumulatedContent = '';
+      _thinkingSteps = baseThinkingSteps;
+      _toolCallStatuses = baseToolCallStatuses;
+      _documentChanges = baseDocumentChanges;
+    }
+
+    _streamingStates[chatId] = ChatStreamingState(
+      chatId: chatId,
+      streamingContent: baseContent,
+      streamingReasoning: baseReasoning,
+      accumulatedContent: '',
+      thinkingSteps: baseThinkingSteps,
+      toolCallStatuses: baseToolCallStatuses,
+      documentChanges: baseDocumentChanges,
+      isReasoningActive: _isReasoningActive,
+      isInThinkTag: _isInThinkTag,
+    );
   }
 
   void _flushBuffers() {
@@ -311,24 +377,110 @@ mixin ChatStreamingMixin on ChangeNotifier {
     );
   }
 
-  void cancelStreaming() {
-    _streamSubscription?.cancel();
-    _streamSubscription = null;
-    _typingTimer?.cancel();
-    _tokenBuffer.clear();
-    _reasoningBuffer.clear();
-    _accumulatedContent = '';
-    _isReasoningActive = false;
+  ChatStreamingState? _getSnapshotForFinalize() {
+    final chatId = _activeStreamingChatId;
+    if (chatId == null) return null;
+
+    if (hasBufferedContent) {
+      _flushBuffersToSnapshot();
+    }
+    _markReasoningDone();
+    if (!_isBackgroundStreaming) {
+      _saveStreamingSnapshot();
+    }
+
+    return _streamingStates[chatId];
+  }
+
+  Future<void> finalizeStreaming({bool isIncomplete = false}) async {
+    cancelTypingAnimation();
+    final snapshot = _getSnapshotForFinalize();
+    final chatId = _activeStreamingChatId;
+
+    if (chatId == null) {
+      _clearStreamingFields();
+      return;
+    }
+
+    if (snapshot != null &&
+        (snapshot.fullStreamingContent.isNotEmpty ||
+            snapshot.streamingReasoning.isNotEmpty)) {
+      final fullContent = snapshot.streamingReasoning.isNotEmpty
+          ? '${AppConfig.thinkTag}${snapshot.streamingReasoning}${AppConfig.thinkEndTag}\n\n${snapshot.fullStreamingContent}'
+          : snapshot.fullStreamingContent;
+      final docChanges = List<DocumentChange>.from(snapshot.documentChanges);
+      final qOptions = <QuestionOption>[];
+      for (final s in snapshot.toolCallStatuses) {
+        if (s.toolName == 'ask_question' && s.options != null) {
+          qOptions.addAll(s.options!);
+        }
+      }
+      final tSteps = List<ThinkingStep>.from(snapshot.thinkingSteps);
+      final cleanContent = snapshot.streamingReasoning.isNotEmpty
+          ? snapshot.fullStreamingContent
+          : fullContent;
+      final reasoning = snapshot.streamingReasoning.isNotEmpty
+          ? snapshot.streamingReasoning
+          : null;
+
+      final assistantMessage = await repository.saveAssistantMessage(
+        chatId: chatId,
+        content: fullContent,
+        documentChanges: docChanges,
+        questionOptions: qOptions,
+        thinkingSteps: tSteps,
+        isIncomplete: isIncomplete,
+      );
+
+      if (currentChat?.id == chatId) {
+        messages.add(assistantMessage.copyWith(
+          content: cleanContent,
+          reasoningContent: reasoning,
+        ));
+      }
+    }
+
+    _clearStreamingFields();
+    removeStreamingState(chatId);
+
+    if (currentChat?.id == chatId) {
+      state = ChatState.idle;
+      notify();
+    }
+  }
+
+  void _clearStreamingFields() {
     currentStreamingContent = '';
     currentStreamingReasoning = '';
-    _toolCallStatuses = [];
+    _accumulatedContent = '';
+    _isReasoningActive = false;
+    _tokenBuffer.clear();
+    _reasoningBuffer.clear();
     _thinkingSteps = [];
+    _toolCallStatuses = [];
     _documentChanges = [];
+    clearDocumentChanges();
+    streamSubscription = null;
+    clearActiveStreamingChatId();
+    setBackgroundStreaming(false);
+  }
+
+  Future<void> cancelStreaming() async {
+    _streamSubscription?.cancel();
+    _typingTimer?.cancel();
+
     final chatId = _activeStreamingChatId;
-    _activeStreamingChatId = null;
-    _isBackgroundStreaming = false;
+    final snapshot = chatId != null ? _streamingStates[chatId] : null;
+    if (chatId != null &&
+        snapshot != null &&
+        snapshot.fullStreamingContent.isNotEmpty) {
+      await finalizeStreaming(isIncomplete: true);
+      return;
+    }
+
+    _clearStreamingFields();
     if (chatId != null) {
-      _streamingStates.remove(chatId);
+      removeStreamingState(chatId);
     }
     state = ChatState.idle;
     notify();

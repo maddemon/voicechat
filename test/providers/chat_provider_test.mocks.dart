@@ -14,12 +14,13 @@ import 'package:voicechat_app/data/repositories/chat_repository/chat_stream.dart
 import 'package:voicechat_app/database/daos/message_dao.dart' as _i12;
 import 'package:voicechat_app/database/database.dart' as _i4;
 import 'package:voicechat_app/domain/models/chat.dart' as _i3;
-import 'package:voicechat_app/domain/models/memory.dart' as _i16;
+import 'package:voicechat_app/domain/models/memory.dart' as _i17;
 import 'package:voicechat_app/domain/models/message.dart' as _i2;
 import 'package:voicechat_app/domain/models/project.dart' as _i9;
 import 'package:voicechat_app/domain/models/question_option.dart' as _i10;
 import 'package:voicechat_app/domain/models/settings.dart' as _i6;
 import 'package:voicechat_app/domain/models/thinking_step.dart' as _i11;
+import 'package:voicechat_app/services/embedding_service.dart' as _i16;
 import 'package:voicechat_app/services/memory_service.dart' as _i15;
 
 // ignore_for_file: type=lint
@@ -74,6 +75,12 @@ class MockChatRepository extends _i1.Mock implements _i5.ChatRepository {
   MockChatRepository() {
     _i1.throwOnMissingStub(this);
   }
+
+  @override
+  bool get isLlmAvailable => (super.noSuchMethod(
+        Invocation.getter(#isLlmAvailable),
+        returnValue: false,
+      ) as bool);
 
   @override
   void setApiKey(String? apiKey) => super.noSuchMethod(
@@ -227,6 +234,7 @@ class MockChatRepository extends _i1.Mock implements _i5.ChatRepository {
     List<_i2.DocumentChange>? documentChanges = const [],
     List<_i10.QuestionOption>? questionOptions = const [],
     List<_i11.ThinkingStep>? thinkingSteps = const [],
+    bool? isIncomplete = false,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -238,6 +246,7 @@ class MockChatRepository extends _i1.Mock implements _i5.ChatRepository {
             #documentChanges: documentChanges,
             #questionOptions: questionOptions,
             #thinkingSteps: thinkingSteps,
+            #isIncomplete: isIncomplete,
           },
         ),
         returnValue: _i7.Future<_i2.ChatMessage>.value(_FakeChatMessage_0(
@@ -251,6 +260,7 @@ class MockChatRepository extends _i1.Mock implements _i5.ChatRepository {
               #documentChanges: documentChanges,
               #questionOptions: questionOptions,
               #thinkingSteps: thinkingSteps,
+              #isIncomplete: isIncomplete,
             },
           ),
         )),
@@ -541,6 +551,16 @@ class MockMemoryService extends _i1.Mock implements _i15.MemoryService {
       );
 
   @override
+  void updateEmbeddingService(_i16.EmbeddingService? embeddingService) =>
+      super.noSuchMethod(
+        Invocation.method(
+          #updateEmbeddingService,
+          [embeddingService],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   _i7.Future<void> generateMemory({
     required String? chatId,
     required String? chatSummary,
@@ -565,8 +585,8 @@ class MockMemoryService extends _i1.Mock implements _i15.MemoryService {
   @override
   _i7.Future<void> storeMemories({
     required String? projectId,
-    required List<_i16.Memory>? memories,
-    required _i16.MemorySource? source,
+    required List<_i17.Memory>? memories,
+    required _i17.MemorySource? source,
     String? sourceId,
   }) =>
       (super.noSuchMethod(

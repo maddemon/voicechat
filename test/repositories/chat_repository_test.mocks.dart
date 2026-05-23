@@ -12,11 +12,12 @@ import 'package:voicechat_app/database/daos/message_dao.dart' as _i10;
 import 'package:voicechat_app/database/daos/project_dao.dart' as _i11;
 import 'package:voicechat_app/database/database.dart' as _i5;
 import 'package:voicechat_app/domain/models/chat.dart' as _i2;
-import 'package:voicechat_app/domain/models/memory.dart' as _i14;
+import 'package:voicechat_app/domain/models/memory.dart' as _i15;
 import 'package:voicechat_app/domain/models/message.dart' as _i3;
 import 'package:voicechat_app/domain/models/project.dart' as _i4;
 import 'package:voicechat_app/domain/models/scene_template.dart' as _i12;
 import 'package:voicechat_app/services/asr_service.dart' as _i6;
+import 'package:voicechat_app/services/embedding_service.dart' as _i14;
 import 'package:voicechat_app/services/memory_service.dart' as _i13;
 
 // ignore_for_file: type=lint
@@ -524,6 +525,16 @@ class MockMemoryService extends _i1.Mock implements _i13.MemoryService {
       );
 
   @override
+  void updateEmbeddingService(_i14.EmbeddingService? embeddingService) =>
+      super.noSuchMethod(
+        Invocation.method(
+          #updateEmbeddingService,
+          [embeddingService],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   _i7.Future<void> generateMemory({
     required String? chatId,
     required String? chatSummary,
@@ -548,8 +559,8 @@ class MockMemoryService extends _i1.Mock implements _i13.MemoryService {
   @override
   _i7.Future<void> storeMemories({
     required String? projectId,
-    required List<_i14.Memory>? memories,
-    required _i14.MemorySource? source,
+    required List<_i15.Memory>? memories,
+    required _i15.MemorySource? source,
     String? sourceId,
   }) =>
       (super.noSuchMethod(

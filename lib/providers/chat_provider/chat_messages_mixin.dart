@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:developer' as dev;
 
-import 'package:voicechat_app/config/app_config.dart';
-
-import '../../data/repositories/chat_repository.dart';
 import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
-import '../../domain/models/thinking_step.dart';
 import '../../domain/models/settings.dart';
 import '../../providers/tts_provider.dart';
 import '../../utils/error_handler.dart';
@@ -16,8 +12,6 @@ import '../chat_provider.dart' show ChatState;
 import 'chat_streaming_mixin.dart';
 
 mixin ChatMessagesMixin on ChatStreamingMixin {
-  ChatRepository get repository;
-
   @override
   List<ChatMessage> get messages;
   @override
@@ -237,56 +231,8 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         },
         onDone: () async {
           if (streamSubscription == null) return;
-          cancelTypingAnimation();
-          if (hasBufferedContent) {
-            flushBuffersAndSaveSnapshot();
-          }
-          markAllReasoningDone();
-
-          if (fullStreamingContent.isNotEmpty ||
-              currentStreamingReasoning.isNotEmpty) {
-            final fullContent = currentStreamingReasoning.isNotEmpty
-                ? '${AppConfig.thinkTag}$currentStreamingReasoning${AppConfig.thinkEndTag}\n\n$fullStreamingContent'
-                : fullStreamingContent;
-            final docChanges = List<DocumentChange>.from(documentChanges);
-            clearDocumentChanges();
-            final qOptions = questionOptionsFromStatuses();
-            final tSteps = List<ThinkingStep>.from(thinkingSteps);
-            final assistantMessage = await repository.saveAssistantMessage(
-              chatId: chatId,
-              content: fullContent,
-              documentChanges: docChanges,
-              questionOptions: qOptions,
-              thinkingSteps: tSteps,
-            );
-            final cleanContent = currentStreamingReasoning.isNotEmpty
-                ? fullStreamingContent
-                : fullContent;
-            final reasoning = currentStreamingReasoning.isNotEmpty
-                ? currentStreamingReasoning
-                : null;
-
-            if (currentChat?.id == chatId) {
-              messages.add(assistantMessage.copyWith(
-                content: cleanContent,
-                reasoningContent: reasoning,
-              ));
-            }
-          }
           final savedContent = fullStreamingContent;
-          currentStreamingContent = '';
-          currentStreamingReasoning = '';
-          clearThinkingSteps();
-          clearToolCallStatuses();
-          streamSubscription = null;
-          clearActiveStreamingChatId();
-          setBackgroundStreaming(false);
-          removeStreamingState(chatId);
-
-          if (currentChat?.id == chatId) {
-            state = ChatState.idle;
-            notify();
-          }
+          await finalizeStreaming(isIncomplete: false);
 
           if (isFirstMessage && savedContent.isNotEmpty) {
             final titleContext = '$content\n$savedContent';
@@ -309,18 +255,13 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
 
           unawaited(repository.updateChatSummary(chatId));
         },
-        onError: (error, stackTrace) {
-          streamSubscription = null;
-          cancelTypingAnimation();
-          clearBuffers();
-          removeStreamingState(chatId);
-          clearActiveStreamingChatId();
-          setBackgroundStreaming(false);
+        onError: (error, stackTrace) async {
+          await finalizeStreaming(isIncomplete: true);
           if (currentChat?.id == chatId) {
             errorMessage = ErrorHandler.handleError(error, stackTrace);
             state = ChatState.error;
+            notify();
           }
-          notify();
         },
       );
     } catch (e, stackTrace) {

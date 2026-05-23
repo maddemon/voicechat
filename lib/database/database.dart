@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration {
@@ -136,6 +136,13 @@ class AppDatabase extends _$AppDatabase {
           try {
             await customStatement(
               'ALTER TABLE messages ADD COLUMN thinking_steps_json TEXT',
+            );
+          } catch (_) {}
+        }
+        if (from <= 12) {
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN is_incomplete INTEGER NOT NULL DEFAULT 0',
             );
           } catch (_) {}
         }
