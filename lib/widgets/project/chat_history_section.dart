@@ -35,7 +35,7 @@ class ChatHistorySection extends StatelessWidget {
             ),
           )
         else
-          ...chats.map((chat) => ChatListItem(
+          ...chats.take(3).map((chat) => ChatListItem(
                 chat: chat,
                 dense: true,
                 onTap: () => onChatSelected(chat),

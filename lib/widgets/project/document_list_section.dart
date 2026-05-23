@@ -115,7 +115,7 @@ class _DocumentListSectionState extends State<DocumentListSection> {
             ),
           )
         else
-          ...widget.project.documents.map((docId) {
+          ...widget.project.documents.take(3).map((docId) {
             final meta = metaMap[docId];
             if (meta != null) {
               return DocumentListItem(
