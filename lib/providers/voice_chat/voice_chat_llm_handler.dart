@@ -215,8 +215,7 @@ class VoiceChatLlmHandler {
   }
 
   Future<void> onLlmStreamComplete({
-    required double vadThresholdDuringTts,
-    required Future<void> Function(double) updateVadThreshold,
+    required void Function() onSwitchToTtsMode,
     required void Function(ConversationMode, String) onModeChanged,
     required Future<void> Function() startVadListening,
     required void Function() scheduleMemoryGeneration,
@@ -309,7 +308,7 @@ class VoiceChatLlmHandler {
     }
 
     if (contentForTts.isNotEmpty) {
-      await updateVadThreshold(vadThresholdDuringTts);
+      onSwitchToTtsMode();
       onModeChanged(ConversationMode.speaking, '对话模式：AI 回复中...');
     } else {
       debugPrint('[LlmHandler] 无TTS内容，直接回到listening');

@@ -31,7 +31,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _apiKeyController;
   bool _obscureApiKey = true;
   double _ttsSpeed = 1.0;
-  double _vadMinSilenceDuration = 3.0;
   int _interruptDelayMs = 1000;
   double _audioDetectionThreshold = 0.5;
   int _maxRecordingDurationMs = 60000;
@@ -49,7 +48,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settings = context.read<SettingsProvider>().settings;
     _apiKeyController = TextEditingController(text: settings.deepseekApiKey);
     _ttsSpeed = settings.ttsSpeed;
-    _vadMinSilenceDuration = settings.vadMinSilenceDuration;
     _interruptDelayMs = settings.interruptDelayMs;
     _audioDetectionThreshold = settings.audioDetectionThreshold;
     _maxRecordingDurationMs = settings.maxRecordingDurationMs;
@@ -89,7 +87,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         settingsProvider.settings.copyWith(
           deepseekApiKey: _apiKeyController.text.trim(),
           ttsSpeed: _ttsSpeed,
-          vadMinSilenceDuration: _vadMinSilenceDuration,
           searchEngine: _searchEngine,
           searchApiKey: _searchApiKeyController.text.trim(),
           interruptDelayMs: _interruptDelayMs,
@@ -142,8 +139,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16.0),
           AsrConfigCard(onScheduleSave: _scheduleAutoSave),
           const SizedBox(height: 16.0),
-          _buildVadConfigCard(),
-          const SizedBox(height: 16.0),
           _buildInterruptDelayCard(),
           const SizedBox(height: 16.0),
           _buildAudioDetectionCard(),
@@ -184,24 +179,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const AboutCard(),
         ],
       ),
-    );
-  }
-
-  Widget _buildVadConfigCard() {
-    return SliderConfigCard(
-      icon: Icons.hearing,
-      title: 'VAD 静音检测时长',
-      description: '用户说话停顿超过此时长后结束录音，范围 3~5 秒',
-      value: _vadMinSilenceDuration,
-      min: 3.0,
-      max: 5.0,
-      divisions: 4,
-      labelBuilder: (v) => '${v.toStringAsFixed(1)} 秒',
-      displayValueBuilder: (v) => '${v.toStringAsFixed(1)} 秒',
-      onChanged: (value) {
-        setState(() => _vadMinSilenceDuration = value);
-        _scheduleAutoSave();
-      },
     );
   }
 

@@ -14,6 +14,11 @@ enum VadEvent {
   speechEnd,
 }
 
+enum VadMode {
+  normal,
+  tts,
+}
+
 class SherpaOnnxVadAsrService {
   final SherpaOnnxModelManager _modelManager = SherpaOnnxModelManager();
   final AecRecorderService _aecRecorder = AecRecorderService();
@@ -24,7 +29,7 @@ class SherpaOnnxVadAsrService {
   bool _isInitialized = false;
   bool _isListening = false;
   bool _isSpeechDetected = false;
-  double _currentMinSilenceDuration = 3.0;
+  double _currentMinSilenceDuration = 1.5;
   double _currentThreshold = 0.5;
   int _maxRecordingDurationMs = 60000;
   Timer? _maxRecordingTimer;
@@ -35,6 +40,26 @@ class SherpaOnnxVadAsrService {
 
   final List<Float32List> _recentAudioWindows = [];
   static const int _recentAudioWindowsMax = 50;
+
+  // 自适应静音检测
+  final Stopwatch _speechSegmentStopwatch = Stopwatch();
+  int _currentSpeechSegmentDurationMs = 0;
+  final List<double> _recentSpeechSegmentDurations = [];
+  static const int _maxRecentDurations = 5;
+  final List<double> _recentEnergyLevels = [];
+  static const int _energyWindowSize = 15;
+
+  // 自适应VAD阈值
+  VadMode _vadMode = VadMode.normal;
+  double _ambientNoiseFloor = 0;
+  bool _noiseFloorInitialized = false;
+  double _lastComputedIdealThreshold = 0.5;
+  int _lastAutoThresholdCheckMs = 0;
+  static const int _autoThresholdCheckIntervalMs = 30000;
+  static const double _ttsThresholdOffset = 0.1;
+  static const double _thresholdAdjustDelta = 0.05;
+  int _lastVadRecreateMs = 0;
+  static const int _vadRecreateCooldownMs = 15000;
 
   List<Float32List> flushRecentAudioWindows() {
     final result = List<Float32List>.from(_recentAudioWindows);
@@ -67,7 +92,7 @@ class SherpaOnnxVadAsrService {
   }
 
   Future<bool> initialize(
-      {double minSilenceDuration = 3.0, String language = 'auto'}) async {
+      {double minSilenceDuration = 1.5, String language = 'auto'}) async {
     if (_isInitialized) return true;
 
     if (!await _modelManager.isAllModelsReady()) {
@@ -114,6 +139,7 @@ class SherpaOnnxVadAsrService {
       _isInitialized = true;
       _currentMinSilenceDuration = minSilenceDuration;
       _currentThreshold = 0.5;
+      _rebuildNoiseFloor();
       _currentLanguageCode = language;
       debugPrint('sherpa_onnx VAD+ASR 初始化成功 (language=$language)');
       return true;
@@ -129,6 +155,10 @@ class SherpaOnnxVadAsrService {
     _audioBuffer.clear();
     _ringBuffer.clear();
     _recentAudioWindows.clear();
+    _recentEnergyLevels.clear();
+    _speechSegmentStopwatch.stop();
+    _speechSegmentStopwatch.reset();
+    _currentSpeechSegmentDurationMs = 0;
     _vad?.reset();
 
     await _ensureAecRecorderRunning();
@@ -144,6 +174,9 @@ class SherpaOnnxVadAsrService {
 
     await _ensureAecRecorderRunning();
     _isSpeechDetected = false;
+    _speechSegmentStopwatch.stop();
+    _speechSegmentStopwatch.reset();
+    _currentSpeechSegmentDurationMs = 0;
     if (!_isListening) {
       _isListening = true;
     }
@@ -200,10 +233,160 @@ class SherpaOnnxVadAsrService {
     }
   }
 
+  double _calculateRmsEnergy(Float32List samples) {
+    double sumSquares = 0;
+    for (final s in samples) {
+      sumSquares += s * s;
+    }
+    return sqrt(sumSquares / samples.length);
+  }
+
+  double _getAdaptiveSilenceTimeout() {
+    double timeout = _currentMinSilenceDuration;
+
+    // --- 能量趋势分析（双超时策略核心） ---
+    if (_recentEnergyLevels.length >= 8) {
+      final recent =
+          _recentEnergyLevels.sublist(_recentEnergyLevels.length - 8);
+      double first4Avg = 0, last4Avg = 0;
+      for (int i = 0; i < 4; i++) {
+        first4Avg += recent[i];
+      }
+      for (int i = 4; i < 8; i++) {
+        last4Avg += recent[i];
+      }
+      first4Avg /= 4;
+      last4Avg /= 4;
+
+      if (first4Avg > 0.001) {
+        final decayRatio = last4Avg / first4Avg;
+        if (decayRatio < 0.5) {
+          // 能量明显衰减 → 快速轨道：语音可能结束
+          timeout *= 0.5;
+        } else if (decayRatio < 0.75) {
+          // 中度衰减 → 略快轨道
+          timeout *= 0.7;
+        } else if (decayRatio > 1.2) {
+          // 能量上升 → 稳定轨道：话还没说完
+          timeout *= 1.3;
+        }
+      }
+    }
+
+    // --- 说话时长因子 ---
+    if (_currentSpeechSegmentDurationMs > 10000) {
+      timeout *= 1.2;
+    } else if (_currentSpeechSegmentDurationMs > 0 &&
+        _currentSpeechSegmentDurationMs < 2000) {
+      timeout *= 0.8;
+    }
+
+    // --- 说话模式因子 ---
+    if (_recentSpeechSegmentDurations.isNotEmpty) {
+      double total = 0;
+      for (final d in _recentSpeechSegmentDurations) {
+        total += d;
+      }
+      final avgDuration = total / _recentSpeechSegmentDurations.length;
+      if (avgDuration < 1.5) {
+        timeout *= 1.3;
+      } else if (avgDuration > 5.0) {
+        timeout *= 0.9;
+      }
+    }
+
+    return timeout.clamp(0.5, 5.0);
+  }
+
+  void _updateNoiseFloor(Float32List samples) {
+    if (_isSpeechDetected) return;
+
+    final energy = _calculateRmsEnergy(samples);
+    if (energy <= 0) return;
+
+    if (!_noiseFloorInitialized) {
+      _ambientNoiseFloor = energy;
+      _noiseFloorInitialized = true;
+    } else {
+      _ambientNoiseFloor = _ambientNoiseFloor * 0.98 + energy * 0.02;
+    }
+  }
+
+  static double _mapNoiseFloorToThreshold(double noiseFloor) {
+    if (noiseFloor < 0.0005) {
+      return 0.15 + (noiseFloor / 0.0005) * 0.05;
+    }
+    if (noiseFloor < 0.001) {
+      return 0.20 + ((noiseFloor - 0.0005) / 0.0005) * 0.05;
+    }
+    if (noiseFloor < 0.002) {
+      return 0.25 + ((noiseFloor - 0.001) / 0.001) * 0.05;
+    }
+    if (noiseFloor < 0.004) {
+      return 0.30 + ((noiseFloor - 0.002) / 0.002) * 0.05;
+    }
+    if (noiseFloor < 0.006) {
+      return 0.35 + ((noiseFloor - 0.004) / 0.002) * 0.05;
+    }
+    if (noiseFloor < 0.01) {
+      return 0.40 + ((noiseFloor - 0.006) / 0.004) * 0.10;
+    }
+    if (noiseFloor < 0.02) {
+      return 0.50 + ((noiseFloor - 0.01) / 0.01) * 0.10;
+    }
+    return 0.60;
+  }
+
+  void setVadMode(VadMode mode) {
+    if (_vadMode == mode) return;
+    _vadMode = mode;
+    _syncThreshold();
+  }
+
+  Future<void> _syncThreshold() async {
+    double target;
+    if (_vadMode == VadMode.tts) {
+      target =
+          (_lastComputedIdealThreshold - _ttsThresholdOffset).clamp(0.1, 0.3);
+    } else {
+      target = _lastComputedIdealThreshold;
+    }
+    if ((target - _currentThreshold).abs() > _thresholdAdjustDelta) {
+      await updateVadThresholdAsync(target);
+    }
+  }
+
+  void _rebuildNoiseFloor() {
+    _ambientNoiseFloor = 0;
+    _noiseFloorInitialized = false;
+    _lastComputedIdealThreshold = 0.5;
+    _vadMode = VadMode.normal;
+  }
+
+  Future<void> _autoAdjustThreshold() async {
+    if (!_noiseFloorInitialized) return;
+    if (_isSpeechDetected) return;
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (nowMs - _lastVadRecreateMs < _vadRecreateCooldownMs) return;
+
+    final ideal = _mapNoiseFloorToThreshold(_ambientNoiseFloor);
+    _lastComputedIdealThreshold = ideal;
+
+    await _syncThreshold();
+  }
+
   int _feedVadCount = 0;
 
   void _feedVadWindow(Float32List window) {
     _vad!.acceptWaveform(window);
+
+    // 计算并记录能量
+    final energy = _calculateRmsEnergy(window);
+    _recentEnergyLevels.add(energy);
+    while (_recentEnergyLevels.length > _energyWindowSize) {
+      _recentEnergyLevels.removeAt(0);
+    }
 
     _recentAudioWindows.add(window);
     while (_recentAudioWindows.length > _recentAudioWindowsMax) {
@@ -216,9 +399,18 @@ class SherpaOnnxVadAsrService {
 
     final isDetected = _vad!.isDetected();
 
+    // 环境噪声采样（仅在静音时）
+    if (!isDetected && !_isSpeechDetected) {
+      _updateNoiseFloor(window);
+    }
+
     if (isDetected && !_isSpeechDetected) {
       _isSpeechDetected = true;
       _ringBuffer.clear();
+      // 开始计时当前说话段
+      _speechSegmentStopwatch.reset();
+      _speechSegmentStopwatch.start();
+      _currentSpeechSegmentDurationMs = 0;
 
       // 用户开始说话，启动最大录音时长定时器
       _maxRecordingTimer?.cancel();
@@ -232,6 +424,11 @@ class SherpaOnnxVadAsrService {
       }
     }
 
+    if (_isSpeechDetected && isDetected) {
+      _currentSpeechSegmentDurationMs =
+          _speechSegmentStopwatch.elapsedMilliseconds;
+    }
+
     while (!_vad!.isEmpty()) {
       final segment = _vad!.front();
       _vad!.pop();
@@ -240,6 +437,9 @@ class SherpaOnnxVadAsrService {
         _vadEventController.add(VadEvent.speechEnd);
       }
       _isSpeechDetected = false;
+
+      // 记录本次说话段时长
+      _recordSpeechSegmentDuration();
 
       _maxRecordingTimer?.cancel();
       _noSpeechTimer?.cancel();
@@ -252,8 +452,9 @@ class SherpaOnnxVadAsrService {
 
     if (_isSpeechDetected && !isDetected) {
       if (_noSpeechTimer == null || !_noSpeechTimer!.isActive) {
+        final adaptiveTimeout = _getAdaptiveSilenceTimeout();
         _noSpeechTimer = Timer(
-          Duration(milliseconds: (_currentMinSilenceDuration * 1000).round()),
+          Duration(milliseconds: (adaptiveTimeout * 1000).round()),
           _onNoSpeechTimeout,
         );
       }
@@ -261,6 +462,25 @@ class SherpaOnnxVadAsrService {
       _noSpeechTimer?.cancel();
       _noSpeechTimer = null;
     }
+
+    // 定期自动调整VAD阈值
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (nowMs - _lastAutoThresholdCheckMs > _autoThresholdCheckIntervalMs) {
+      _lastAutoThresholdCheckMs = nowMs;
+      _autoAdjustThreshold();
+    }
+  }
+
+  void _recordSpeechSegmentDuration() {
+    if (_speechSegmentStopwatch.isRunning) {
+      _speechSegmentStopwatch.stop();
+      final durationSec = _speechSegmentStopwatch.elapsedMilliseconds / 1000.0;
+      _recentSpeechSegmentDurations.add(durationSec);
+      while (_recentSpeechSegmentDurations.length > _maxRecentDurations) {
+        _recentSpeechSegmentDurations.removeAt(0);
+      }
+    }
+    _currentSpeechSegmentDurationMs = 0;
   }
 
   Future<void> _recognizeBufferedAudio(List<Float32List> audioChunks) async {
@@ -334,6 +554,9 @@ class SherpaOnnxVadAsrService {
 
   Future<void> stopListening() async {
     _isListening = false;
+    _speechSegmentStopwatch.stop();
+    _speechSegmentStopwatch.reset();
+    _currentSpeechSegmentDurationMs = 0;
     _maxRecordingTimer?.cancel();
     _maxRecordingTimer = null;
     _noSpeechTimer?.cancel();
@@ -369,7 +592,7 @@ class SherpaOnnxVadAsrService {
   }
 
   Future<bool> forceReinitialize(
-      {double minSilenceDuration = 3.0, String? language}) async {
+      {double minSilenceDuration = 1.5, String? language}) async {
     final targetLanguage = language ?? _currentLanguageCode;
     debugPrint(
         'VAD强制重新初始化: minSilenceDuration=$minSilenceDuration, language=$targetLanguage');
@@ -428,6 +651,7 @@ class SherpaOnnxVadAsrService {
       );
       _isSpeechDetected = false;
       _vad?.reset();
+      _lastVadRecreateMs = DateTime.now().millisecondsSinceEpoch;
       debugPrint(
           'VAD实例重建成功: threshold=$threshold, minSilenceDuration=$_currentMinSilenceDuration');
       return true;
@@ -452,6 +676,7 @@ class SherpaOnnxVadAsrService {
           bufferSizeInSeconds: 60,
         );
         _isSpeechDetected = false;
+        _lastVadRecreateMs = DateTime.now().millisecondsSinceEpoch;
         debugPrint('VAD实例回退重建成功: threshold=0.5');
       } catch (e2) {
         debugPrint('VAD实例回退重建也失败: $e2');
@@ -481,6 +706,9 @@ class SherpaOnnxVadAsrService {
     if (!_isListening || !_isSpeechDetected) return;
     debugPrint('VAD+ASR 检测到说话结束（无语音超时）');
     _isSpeechDetected = false;
+
+    _recordSpeechSegmentDuration();
+
     _maxRecordingTimer?.cancel();
     _maxRecordingTimer = null;
     _noSpeechTimer = null;

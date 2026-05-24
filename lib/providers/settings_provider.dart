@@ -54,10 +54,6 @@ class SettingsProvider extends ChangeNotifier {
         _settings.copyWith(audioDetectionThreshold: threshold.clamp(0.0, 1.0)),
       );
 
-  Future<void> updateVadMinSilenceDuration(double value) async => _updateField(
-        _settings.copyWith(vadMinSilenceDuration: value.clamp(0.8, 3.0)),
-      );
-
   Future<void> updateMaxRecordingDuration(int ms) async => _updateField(
         _settings.copyWith(maxRecordingDurationMs: ms.clamp(10000, 120000)),
       );

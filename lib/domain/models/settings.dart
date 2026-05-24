@@ -61,7 +61,6 @@ class AppSettings {
   final String searchApiKey;
   final bool deepThinkingEnabled;
   final AsrEngine asrEngine;
-  final double vadMinSilenceDuration;
   final String asrLanguageCode;
   final bool asrMultiLangEnabled;
   final int interruptDelayMs;
@@ -88,7 +87,6 @@ class AppSettings {
     this.searchApiKey = '',
     this.deepThinkingEnabled = false,
     this.asrEngine = AsrEngine.sherpaOnnx,
-    this.vadMinSilenceDuration = 3.0,
     this.asrLanguageCode = 'zh',
     this.asrMultiLangEnabled = false,
     this.interruptDelayMs = 1000,
@@ -116,7 +114,6 @@ class AppSettings {
     String? searchApiKey,
     bool? deepThinkingEnabled,
     AsrEngine? asrEngine,
-    double? vadMinSilenceDuration,
     String? asrLanguageCode,
     bool? asrMultiLangEnabled,
     int? interruptDelayMs,
@@ -143,8 +140,6 @@ class AppSettings {
       searchApiKey: searchApiKey ?? this.searchApiKey,
       deepThinkingEnabled: deepThinkingEnabled ?? this.deepThinkingEnabled,
       asrEngine: asrEngine ?? this.asrEngine,
-      vadMinSilenceDuration:
-          vadMinSilenceDuration ?? this.vadMinSilenceDuration,
       asrLanguageCode: asrLanguageCode ?? this.asrLanguageCode,
       asrMultiLangEnabled: asrMultiLangEnabled ?? this.asrMultiLangEnabled,
       interruptDelayMs: interruptDelayMs ?? this.interruptDelayMs,
@@ -177,7 +172,6 @@ class AppSettings {
       'searchApiKey': searchApiKey,
       'deepThinkingEnabled': deepThinkingEnabled.toString(),
       'asrEngine': asrEngine.name,
-      'vadMinSilenceDuration': vadMinSilenceDuration.toString(),
       'asrLanguageCode': asrLanguageCode,
       'asrMultiLangEnabled': asrMultiLangEnabled.toString(),
       'interruptDelayMs': interruptDelayMs.toString(),
@@ -216,8 +210,6 @@ class AppSettings {
         (e) => e.name == map['asrEngine'],
         orElse: () => AsrEngine.sherpaOnnx,
       ),
-      vadMinSilenceDuration:
-          double.tryParse(map['vadMinSilenceDuration'] ?? '') ?? 3.0,
       asrLanguageCode: map['asrLanguageCode'] ?? 'zh',
       asrMultiLangEnabled: map['asrMultiLangEnabled'] == 'true',
       interruptDelayMs: int.tryParse(map['interruptDelayMs'] ?? '') ?? 1000,

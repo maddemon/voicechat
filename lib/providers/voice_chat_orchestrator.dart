@@ -116,9 +116,6 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   double _downloadProgress = 0;
   String _downloadStatus = '';
 
-  final double _vadThresholdNormal = 0.5;
-  final double _vadThresholdDuringTts = 0.3;
-
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
   StreamSubscription? _bargeInConfirmationSubscription;
@@ -235,15 +232,9 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
     if (!_vadAsrService.isInitialized) {
       debugPrint('[Orchestrator] 初始化 VAD+ASR...');
-      final silenceDuration =
-          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
       final language = _settingsProvider?.settings.asrLanguageCode ?? 'zh';
-      debugPrint(
-          '[Orchestrator] VAD初始化: minSilenceDuration=$silenceDuration, language=$language');
-      final ok = await _vadAsrService.initialize(
-        minSilenceDuration: silenceDuration,
-        language: language,
-      );
+      debugPrint('[Orchestrator] VAD初始化: language=$language');
+      final ok = await _vadAsrService.initialize(language: language);
       if (!ok) {
         debugPrint('[Orchestrator] VAD+ASR 初始化失败');
         _statusText = 'VAD+ASR 初始化失败';
@@ -251,17 +242,11 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         return;
       }
     } else {
-      final silenceDuration =
-          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
       final language = _settingsProvider?.settings.asrLanguageCode ?? 'zh';
-      if (_vadAsrService.currentMinSilenceDuration != silenceDuration ||
-          _vadAsrService.currentLanguageCode != language) {
+      if (_vadAsrService.currentLanguageCode != language) {
         debugPrint(
-            '[Orchestrator] VAD设置变更，重建实例: minSilenceDuration ${_vadAsrService.currentMinSilenceDuration}→$silenceDuration, language ${_vadAsrService.currentLanguageCode}→$language');
-        final ok = await _vadAsrService.forceReinitialize(
-          minSilenceDuration: silenceDuration,
-          language: language,
-        );
+            '[Orchestrator] VAD语言变更，重建实例: ${_vadAsrService.currentLanguageCode}→$language');
+        final ok = await _vadAsrService.forceReinitialize(language: language);
         if (!ok) {
           debugPrint('[Orchestrator] VAD重建失败');
           _statusText = 'VAD重建失败';
@@ -532,8 +517,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     }
 
     await _llmHandler.onLlmStreamComplete(
-      vadThresholdDuringTts: _vadThresholdDuringTts,
-      updateVadThreshold: _vadAsrService.updateVadThresholdAsync,
+      onSwitchToTtsMode: () => _vadAsrService.setVadMode(VadMode.tts),
       onModeChanged: (mode, status) {
         debugPrint('[Orchestrator] onModeChanged: $mode, state=$_state');
         switch (mode) {
@@ -790,7 +774,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         await _startVadIfNotSuspended();
         break;
       case ConvState.speaking:
-        await _vadAsrService.updateVadThresholdAsync(_vadThresholdDuringTts);
+        _vadAsrService.setVadMode(VadMode.tts);
         await _startVadIfNotSuspended();
         break;
     }
@@ -810,7 +794,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
         break;
       case ConvState.speaking:
         if (expectedNext != ConvState.confirmingBargeIn) {
-          await _vadAsrService.updateVadThresholdAsync(_vadThresholdNormal);
+          _vadAsrService.setVadMode(VadMode.normal);
         }
         break;
     }
@@ -900,9 +884,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   Future<String> recognizeFile(String audioPath) async {
     if (!_vadAsrService.isInitialized) {
-      final silenceDuration =
-          _settingsProvider?.settings.vadMinSilenceDuration ?? 3.0;
-      await _vadAsrService.initialize(minSilenceDuration: silenceDuration);
+      await _vadAsrService.initialize();
     }
     return _vadAsrService.recognizeFile(audioPath);
   }
