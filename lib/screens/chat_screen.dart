@@ -162,7 +162,10 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
   Future<void> _handleVoiceSend() async {
     final recordingProvider = context.read<RecordingProvider>();
-    if (!recordingProvider.isRecording) return;
+    if (!recordingProvider.isRecording) {
+      recordingProvider.hideRecordingUI();
+      return;
+    }
 
     final audioPath = await recordingProvider.stopRecording();
     if (audioPath == null || !mounted) return;

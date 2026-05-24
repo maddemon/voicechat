@@ -16,12 +16,25 @@ class RecordingProvider extends ChangeNotifier {
   bool _isCancelling = false;
   Timer? _amplitudeTimer;
   bool _isStarting = false;
+  bool _isRecordingUI = false;
 
   RecordingState get state => _state;
   String? get audioFilePath => _audioFilePath;
   bool get isRecording => _state == RecordingState.recording;
+  bool get isRecordingUI => _isRecordingUI;
   double get currentAmplitude => amplitudeNotifier.value;
   bool get isCancelling => _isCancelling;
+
+  void showRecordingUI() {
+    _isRecordingUI = true;
+    amplitudeNotifier.value = -20.0;
+    notifyListeners();
+  }
+
+  void hideRecordingUI() {
+    _isRecordingUI = false;
+    notifyListeners();
+  }
 
   Future<bool> startRecording() async {
     if (_state == RecordingState.recording || _isStarting) return false;
@@ -39,14 +52,16 @@ class RecordingProvider extends ChangeNotifier {
             return false;
           }
           if (result.isGranted) {
-            // 权限已授予，但不自动开始录音
-            // 用户需要再次按住才会开始
             debugPrint('麦克风权限已授予，用户需再次按住开始录音');
             _isStarting = false;
+            _isRecordingUI = false;
+            notifyListeners();
             return false;
           }
           debugPrint('麦克风权限未授予');
           _isStarting = false;
+          _isRecordingUI = false;
+          notifyListeners();
           return false;
         }
       }
@@ -81,6 +96,7 @@ class RecordingProvider extends ChangeNotifier {
       _state = RecordingState.idle;
       _audioFilePath = null;
       _isStarting = false;
+      _isRecordingUI = false;
       notifyListeners();
       return false;
     }
@@ -88,11 +104,16 @@ class RecordingProvider extends ChangeNotifier {
 
   Future<String?> stopRecording() async {
     _isStarting = false;
-    if (_state != RecordingState.recording) return null;
+    if (_state != RecordingState.recording) {
+      _isRecordingUI = false;
+      notifyListeners();
+      return null;
+    }
 
     _stopAmplitudeMonitoring();
     _state = RecordingState.idle;
     _isCancelling = false;
+    _isRecordingUI = false;
     amplitudeNotifier.value = 0.0;
     notifyListeners();
 
@@ -112,6 +133,7 @@ class RecordingProvider extends ChangeNotifier {
     _stopAmplitudeMonitoring();
     _state = RecordingState.idle;
     _isCancelling = false;
+    _isRecordingUI = false;
     amplitudeNotifier.value = 0.0;
     notifyListeners();
 

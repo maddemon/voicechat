@@ -67,8 +67,8 @@ class _VoiceComposerState extends State<VoiceComposer>
   @override
   void didChangeMetrics() {
     super.didChangeMetrics();
-    final keyboardHeight =
-        WidgetsBinding.instance.platformDispatcher.views.first.viewInsets.bottom;
+    final keyboardHeight = WidgetsBinding
+        .instance.platformDispatcher.views.first.viewInsets.bottom;
     if (_previousKeyboardHeight > 0 && keyboardHeight == 0) {
       _onKeyboardClosed();
     }
@@ -154,11 +154,9 @@ class _VoiceComposerState extends State<VoiceComposer>
         onVoiceEnd: widget.onVoiceEnd,
         isStreaming: widget.isStreaming,
       );
-      child = GestureDetector(
+      child = RawGestureDetector(
+        gestures: gestureController.gestures,
         behavior: HitTestBehavior.translucent,
-        onLongPressStart: gestureController.onLongPressStart,
-        onLongPressMoveUpdate: gestureController.onLongPressMoveUpdate,
-        onLongPressEnd: gestureController.onLongPressEnd,
         child: _buildNormalMode(),
       );
     }
@@ -167,27 +165,27 @@ class _VoiceComposerState extends State<VoiceComposer>
   }
 
   Widget _buildNormalMode() {
-    final isRecording = context.select<RecordingProvider, bool>(
-      (p) => p.isRecording,
+    final isRecordingUI = context.select<RecordingProvider, bool>(
+      (p) => p.isRecordingUI,
     );
 
     final theme = Theme.of(context);
     final borderColor = theme.colorScheme.outlineVariant;
 
     return Container(
-      padding: isRecording
+      padding: isRecordingUI
           ? EdgeInsets.zero
           : EdgeInsets.only(
               bottom: MediaQuery.of(context).padding.bottom,
             ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
-      height: isRecording ? 0 : null,
+      height: isRecordingUI ? 0 : null,
       child: Stack(
         children: [
           // 层级 1: 语音模式 - 空闲
           Opacity(
-            opacity: (!isRecording && _isVoiceMode) ? 1.0 : 0.0,
+            opacity: (!isRecordingUI && _isVoiceMode) ? 1.0 : 0.0,
             child: IgnorePointer(
-              ignoring: isRecording || !_isVoiceMode,
+              ignoring: isRecordingUI || !_isVoiceMode,
               child: VoiceButton(
                 isMaximized: _isMaximized,
                 onMaximizeChanged: widget.onMaximizeChanged,
@@ -198,9 +196,9 @@ class _VoiceComposerState extends State<VoiceComposer>
           ),
           // 层级 2: 文字模式 - 空闲
           Opacity(
-            opacity: (!isRecording && !_isVoiceMode) ? 1.0 : 0.0,
+            opacity: (!isRecordingUI && !_isVoiceMode) ? 1.0 : 0.0,
             child: IgnorePointer(
-              ignoring: isRecording || _isVoiceMode,
+              ignoring: isRecordingUI || _isVoiceMode,
               child: _isTextFieldActive
                   ? TextInputWidget(
                       theme: theme,

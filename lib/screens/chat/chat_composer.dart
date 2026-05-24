@@ -73,6 +73,7 @@ class _ChatComposerState extends State<ChatComposer> {
             widget.onVoiceStart();
           },
           onVoiceEnd: () async {
+            _syncInputMode(false);
             widget.onVoiceEnd();
           },
           onMaximizeChanged: (maximized) {
@@ -87,10 +88,21 @@ class _ChatComposerState extends State<ChatComposer> {
         ),
         Consumer<RecordingProvider>(
           builder: (context, recordingProvider, _) {
-            if (recordingProvider.isRecording) {
-              return const VoiceRecordingOverlay();
-            }
-            return const SizedBox.shrink();
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              reverseDuration: const Duration(milliseconds: 100),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: recordingProvider.isRecordingUI
+                  ? const KeyedSubtree(
+                      key: ValueKey('overlay'),
+                      child: VoiceRecordingOverlay(),
+                    )
+                  : const KeyedSubtree(
+                      key: ValueKey('empty'),
+                      child: SizedBox.shrink(),
+                    ),
+            );
           },
         ),
       ],
