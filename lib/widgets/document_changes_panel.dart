@@ -20,11 +20,16 @@ class DocumentChangesPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final projectId = context.read<ProjectProvider>().currentProject.id;
 
+    final merged = <String, DocumentChange>{};
+    for (final dc in documentChanges) {
+      merged[dc.documentId] = dc;
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: documentChanges.map((dc) {
+        children: merged.values.map((dc) {
           return _DocumentChangeItem(
             documentChange: dc,
             projectId: projectId,

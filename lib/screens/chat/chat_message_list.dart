@@ -184,6 +184,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         onOptionSelected: widget.onOptionSelected,
                       ),
                       contentWidget,
+                      if (!isStreaming && documentChanges.isNotEmpty)
+                        DocumentChangesPanel(documentChanges: documentChanges),
                       if (isIncomplete && !isStreaming)
                         Text(
                           '（回复被中断）',
@@ -208,8 +210,6 @@ class _ChatMessageListState extends State<ChatMessageList> {
                               .currentProject
                               .id,
                         ),
-                      if (!isStreaming && documentChanges.isNotEmpty)
-                        DocumentChangesPanel(documentChanges: documentChanges),
                     ],
                   ),
                 );
