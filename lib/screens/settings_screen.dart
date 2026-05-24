@@ -12,6 +12,7 @@ import '../providers/tts_provider.dart';
 import '../services/memory_service.dart';
 import '../widgets/slider_config_card.dart';
 import 'favorites_screen.dart';
+import 'memory_list_screen.dart';
 import 'settings/about_card.dart';
 import 'settings/asr_config_card.dart';
 import 'settings/deepseek_config_card.dart';
@@ -120,73 +121,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.go('/chat'),
-          ),
-          title: const Text('设置'),
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/chat'),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              DeepseekConfigCard(
-                apiKeyController: _apiKeyController,
-                obscureApiKey: _obscureApiKey,
-                onToggleObscure: () =>
-                    setState(() => _obscureApiKey = !_obscureApiKey),
-                onScheduleSave: _scheduleAutoSave,
-              ),
-              const SizedBox(height: 16.0),
-              AsrConfigCard(onScheduleSave: _scheduleAutoSave),
-              const SizedBox(height: 16.0),
-              _buildVadConfigCard(),
-              const SizedBox(height: 16.0),
-              _buildInterruptDelayCard(),
-              const SizedBox(height: 16.0),
-              _buildAudioDetectionCard(),
-              const SizedBox(height: 16.0),
-              _buildMaxRecordingDurationCard(),
-              const SizedBox(height: 16.0),
-              SearchConfigCard(
-                searchEngine: _searchEngine,
-                apiKeyController: _searchApiKeyController,
-                onSearchEngineChanged: (value) =>
-                    setState(() => _searchEngine = value),
-                onScheduleSave: _scheduleAutoSave,
-              ),
-              const SizedBox(height: 16.0),
-              EmbeddingConfigCard(
-                provider: _embeddingProvider,
-                apiKeyController: _embeddingApiKeyController,
-                baseUrlController: _embeddingBaseUrlController,
-                modelController: _embeddingModelController,
-                onProviderChanged: (value) {
-                  setState(() {
-                    _embeddingProvider = value;
-                    _embeddingBaseUrlController.text = value.defaultBaseUrl;
-                    _embeddingModelController.text = value.defaultModel;
-                  });
-                },
-                onScheduleSave: _scheduleAutoSave,
-              ),
-              const SizedBox(height: 16.0),
-              TtsConfigCard(
-                ttsSpeed: _ttsSpeed,
-                onTtsSpeedChanged: (value) => setState(() => _ttsSpeed = value),
-                onScheduleSave: _scheduleAutoSave,
-              ),
-              const SizedBox(height: 16.0),
-              const AboutCard(),
-              const SizedBox(height: 16.0),
-              _buildMemoryManagementCard(),
-            ],
+        title: const Text('设置'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          DeepseekConfigCard(
+            apiKeyController: _apiKeyController,
+            obscureApiKey: _obscureApiKey,
+            onToggleObscure: () =>
+                setState(() => _obscureApiKey = !_obscureApiKey),
+            onScheduleSave: _scheduleAutoSave,
           ),
-        ),
-      ],
+          const SizedBox(height: 16.0),
+          AsrConfigCard(onScheduleSave: _scheduleAutoSave),
+          const SizedBox(height: 16.0),
+          _buildVadConfigCard(),
+          const SizedBox(height: 16.0),
+          _buildInterruptDelayCard(),
+          const SizedBox(height: 16.0),
+          _buildAudioDetectionCard(),
+          const SizedBox(height: 16.0),
+          _buildMaxRecordingDurationCard(),
+          const SizedBox(height: 16.0),
+          SearchConfigCard(
+            searchEngine: _searchEngine,
+            apiKeyController: _searchApiKeyController,
+            onSearchEngineChanged: (value) =>
+                setState(() => _searchEngine = value),
+            onScheduleSave: _scheduleAutoSave,
+          ),
+          const SizedBox(height: 16.0),
+          EmbeddingConfigCard(
+            provider: _embeddingProvider,
+            apiKeyController: _embeddingApiKeyController,
+            baseUrlController: _embeddingBaseUrlController,
+            modelController: _embeddingModelController,
+            onProviderChanged: (value) {
+              setState(() {
+                _embeddingProvider = value;
+                _embeddingBaseUrlController.text = value.defaultBaseUrl;
+                _embeddingModelController.text = value.defaultModel;
+              });
+            },
+            onScheduleSave: _scheduleAutoSave,
+          ),
+          const SizedBox(height: 16.0),
+          TtsConfigCard(
+            ttsSpeed: _ttsSpeed,
+            onTtsSpeedChanged: (value) => setState(() => _ttsSpeed = value),
+            onScheduleSave: _scheduleAutoSave,
+          ),
+          const SizedBox(height: 16.0),
+          _buildMemoryManagementCard(),
+          const SizedBox(height: 16.0),
+          const AboutCard(),
+        ],
+      ),
     );
   }
 
@@ -288,6 +285,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
+                    icon: const Icon(Icons.list_alt, size: 18),
+                    label: const Text('全部记忆'),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MemoryListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+                Expanded(
+                  child: OutlinedButton.icon(
                     icon: const Icon(Icons.star_outline, size: 18),
                     label: const Text('收藏夹'),
                     onPressed: () {
@@ -300,28 +312,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ),
-                const SizedBox(width: 8.0),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                    label: const Text('衰减过期'),
-                    onPressed: () async {
-                      try {
-                        final memoryService = getIt<MemoryService>();
-                        await memoryService.decayStaleMemories();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已衰减30天未访问的记忆'),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                        }
-                      } catch (_) {}
-                    },
-                  ),
-                ),
               ],
+            ),
+            const SizedBox(height: 8.0),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
+                label: const Text('衰减过期'),
+                onPressed: () async {
+                  try {
+                    final memoryService = getIt<MemoryService>();
+                    await memoryService.decayStaleMemories();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('已衰减30天未访问的记忆'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    }
+                  } catch (_) {}
+                },
+              ),
             ),
           ],
         ),

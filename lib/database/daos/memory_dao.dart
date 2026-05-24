@@ -147,6 +147,21 @@ class MemoryDao {
         .get();
   }
 
+  Future<List<MemoryRow>> getAll() async {
+    return await (_db.select(_db.memories)
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc)
+          ]))
+        .get();
+  }
+
+  Future<void> updateContent(String id, String content) async {
+    await (_db.update(_db.memories)..where((t) => t.id.equals(id))).write(
+      MemoriesCompanion(content: Value(content)),
+    );
+  }
+
   Future<List<MemoryRow>> selectWithoutEmbedding() async {
     return await (_db.select(_db.memories)
           ..where((t) => t.embeddingJson.isNull()))

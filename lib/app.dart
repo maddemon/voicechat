@@ -196,7 +196,8 @@ class _AppShellState extends State<_AppShell> {
     );
 
     if (!needsDecompress) {
-      debugPrint('模型已就绪且版本匹配，跳过解压提示');
+      debugPrint('资源版本匹配，静默检查模型文件...');
+      await orchestrator.ensureModelsReady();
       return;
     }
 

@@ -356,6 +356,14 @@ class MemoryService {
     await _dao.deleteById(id);
   }
 
+  Future<List<MemoryRow>> getAll() async {
+    return await _dao.getAll();
+  }
+
+  Future<void> updateContent(String id, String content) async {
+    await _dao.updateContent(id, content);
+  }
+
   Future<List<MemoryRow>> getRecent(String? projectId, {int limit = 10}) async {
     return await _dao.getRecent(projectId, limit: limit);
   }
