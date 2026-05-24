@@ -28,6 +28,8 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
 
   final _showScrollToBottom = ValueNotifier<bool>(false);
   late bool _reverse;
+  double _cacheExtent = 800;
+  bool _prebuildScheduled = false;
 
   @override
   void initState() {
@@ -37,6 +39,7 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
     _reverse = _shouldReverse(_messages);
     _subscription = _chatController.operationsStream.listen(_handleOperation);
     widget.scrollController.addListener(_onScroll);
+    if (_messages.isNotEmpty) _schedulePrebuild();
   }
 
   void _handleOperation(ChatOperation op) {
@@ -52,17 +55,43 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
       case ChatOperationType.set:
         _messages = List.of(op.messages!);
         _reverse = _shouldReverse(_messages);
+        _prebuildScheduled = false;
+        _cacheExtent = 800;
+        if (_messages.isNotEmpty) _schedulePrebuild();
     }
     if (mounted) setState(() {});
   }
 
+  void _schedulePrebuild() {
+    if (_prebuildScheduled) return;
+    _prebuildScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_prebuildScheduled) return;
+      _cacheExtent = 3000;
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_prebuildScheduled) return;
+        _cacheExtent = 15000;
+        setState(() {});
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_prebuildScheduled) return;
+          _cacheExtent = 50000;
+          setState(() {});
+          _prebuildScheduled = false;
+        });
+      });
+    });
+  }
+
   static bool _shouldReverse(List<Message> messages) {
-    if (messages.length > 8) return true;
-    int totalChars = 0;
+    if (messages.length > 5) return true;
+    var estimatedHeight = messages.length * 80.0;
     for (final msg in messages) {
-      if (msg is TextMessage) totalChars += msg.text.length;
+      if (msg is TextMessage) {
+        estimatedHeight += (msg.text.length / 45).ceil() * 22.0;
+      }
     }
-    return totalChars > 2000;
+    return estimatedHeight > 700;
   }
 
   void _onScroll() {
@@ -78,6 +107,7 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
 
   @override
   void dispose() {
+    _prebuildScheduled = false;
     widget.scrollController.removeListener(_onScroll);
     _subscription.cancel();
     _showScrollToBottom.dispose();
@@ -91,7 +121,7 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
         ListView.builder(
           controller: widget.scrollController,
           reverse: _reverse,
-          cacheExtent: 800,
+          cacheExtent: _cacheExtent,
           physics: widget.physics,
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: _messages.length,
