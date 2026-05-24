@@ -17,7 +17,6 @@ import 'chat/chat_app_bar.dart';
 import 'chat/chat_composer.dart';
 import 'chat/chat_message_list.dart';
 import 'chat/chat_streaming_mixin.dart';
-import '../utils/scroll_utils.dart' as scroll_utils;
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -97,7 +96,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     }
 
     chatController.setMessages(uiMessages);
-    scrollToBottom();
   }
 
   TextMessage toChatUiMessage(domain.ChatMessage msg) {
@@ -109,8 +107,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       text: msg.content,
     );
   }
-
-  void scrollToBottom() => scroll_utils.scrollToBottom(scrollController);
 
   bool _ensureApiKey() {
     final settingsProvider = context.read<SettingsProvider>();

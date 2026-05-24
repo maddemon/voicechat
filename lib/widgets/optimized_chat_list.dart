@@ -24,15 +24,17 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
   late final ChatController _chatController;
   late List<Message> _messages;
   late final StreamSubscription<ChatOperation> _subscription;
-  static final _completedAnimation = AlwaysStoppedAnimation(1.0);
+  static const _completedAnimation = AlwaysStoppedAnimation(1.0);
 
   final _showScrollToBottom = ValueNotifier<bool>(false);
+  late bool _reverse;
 
   @override
   void initState() {
     super.initState();
     _chatController = context.read<ChatController>();
     _messages = List.of(_chatController.messages);
+    _reverse = _shouldReverse(_messages);
     _subscription = _chatController.operationsStream.listen(_handleOperation);
     widget.scrollController.addListener(_onScroll);
   }
@@ -49,15 +51,29 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
         _messages[op.index!] = op.message!;
       case ChatOperationType.set:
         _messages = List.of(op.messages!);
+        _reverse = _shouldReverse(_messages);
     }
     if (mounted) setState(() {});
+  }
+
+  static bool _shouldReverse(List<Message> messages) {
+    if (messages.length > 8) return true;
+    int totalChars = 0;
+    for (final msg in messages) {
+      if (msg is TextMessage) totalChars += msg.text.length;
+    }
+    return totalChars > 2000;
   }
 
   void _onScroll() {
     if (!widget.scrollController.hasClients) return;
     final maxScroll = widget.scrollController.position.maxScrollExtent;
     final offset = widget.scrollController.offset;
-    _showScrollToBottom.value = offset < maxScroll - 50;
+    if (_reverse) {
+      _showScrollToBottom.value = offset > 50;
+    } else {
+      _showScrollToBottom.value = maxScroll > 0 && offset < maxScroll - 50;
+    }
   }
 
   @override
@@ -72,38 +88,32 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        CustomScrollView(
+        ListView.builder(
           controller: widget.scrollController,
+          reverse: _reverse,
           cacheExtent: 800,
           physics: widget.physics,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.only(top: 8, bottom: 20),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  _buildItem,
-                  childCount: _messages.length,
-                ),
-              ),
-            ),
-          ],
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          itemCount: _messages.length,
+          itemBuilder: (context, index) {
+            final message = _reverse
+                ? _messages[_messages.length - 1 - index]
+                : _messages[index];
+            return _KeepAliveItem(
+              key: ValueKey(message.id),
+              index: index,
+              message: message,
+              itemBuilder: widget.itemBuilder,
+              animation: _completedAnimation,
+            );
+          },
         ),
         _ScrollToBottomButton(
           scrollController: widget.scrollController,
           showNotifier: _showScrollToBottom,
+          reverse: _reverse,
         ),
       ],
-    );
-  }
-
-  Widget _buildItem(BuildContext context, int index) {
-    final message = _messages[index];
-    return _KeepAliveItem(
-      key: ValueKey(message.id),
-      index: index,
-      message: message,
-      itemBuilder: widget.itemBuilder,
-      animation: _completedAnimation,
     );
   }
 }
@@ -146,10 +156,12 @@ class _KeepAliveItemState extends State<_KeepAliveItem>
 class _ScrollToBottomButton extends StatelessWidget {
   final ScrollController scrollController;
   final ValueNotifier<bool> showNotifier;
+  final bool reverse;
 
   const _ScrollToBottomButton({
     required this.scrollController,
     required this.showNotifier,
+    required this.reverse,
   });
 
   @override
@@ -166,11 +178,17 @@ class _ScrollToBottomButton extends StatelessWidget {
             elevation: 4,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
-              onTap: () => scrollController.animateTo(
-                scrollController.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-              ),
+              onTap: () {
+                if (!scrollController.hasClients) return;
+                final target = reverse
+                    ? 0.0
+                    : scrollController.position.maxScrollExtent;
+                scrollController.animateTo(
+                  target,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                );
+              },
               borderRadius: BorderRadius.circular(16),
               child: Padding(
                 padding: const EdgeInsets.all(8),

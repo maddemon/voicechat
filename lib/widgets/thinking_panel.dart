@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../domain/models/thinking_step.dart';
 import '../domain/models/tool_call_status.dart';
 import '../utils/markdown_style_builder.dart';
-import 'deferred_markdown_body.dart';
 
 class ThinkingPanel extends StatefulWidget {
   final List<ThinkingStep> steps;
@@ -184,7 +184,7 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: DeferredMarkdownBody(
+      child: MarkdownBody(
         data: step.text,
         styleSheet: styleSheet,
       ),

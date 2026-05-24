@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
@@ -11,7 +12,6 @@ import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
 import '../../utils/markdown_style_builder.dart';
-import '../../widgets/deferred_markdown_body.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/optimized_chat_list.dart';
@@ -46,6 +46,11 @@ class ChatMessageList extends StatefulWidget {
 }
 
 class _ChatMessageListState extends State<ChatMessageList> {
+  @override
+  void initState() {
+    super.initState();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -85,7 +90,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
           );
         }
 
-        return Chat(
+        final chatWidget = Chat(
           currentUserId: widget.currentUser.id,
           chatController: widget.chatController,
           resolveUser: (id) => Future.value(
@@ -144,7 +149,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     theme,
                     variant: MarkdownStyleVariant.chat,
                   );
-                  contentWidget = DeferredMarkdownBody(
+                  contentWidget = MarkdownBody(
                     data: displayText,
                     styleSheet: markdownStyle,
                     selectable: true,
@@ -274,6 +279,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
             },
           ),
         );
+
+        return chatWidget;
       },
     );
   }
