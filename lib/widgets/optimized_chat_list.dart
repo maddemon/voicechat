@@ -30,6 +30,7 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
   late bool _reverse;
   double _cacheExtent = 800;
   bool _prebuildScheduled = false;
+  bool _needsScroll = false;
 
   @override
   void initState() {
@@ -39,7 +40,10 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
     _reverse = _shouldReverse(_messages);
     _subscription = _chatController.operationsStream.listen(_handleOperation);
     widget.scrollController.addListener(_onScroll);
-    if (_messages.isNotEmpty) _schedulePrebuild();
+    if (_messages.isNotEmpty) {
+      _needsScroll = !_reverse;
+      _schedulePrebuild();
+    }
   }
 
   void _handleOperation(ChatOperation op) {
@@ -57,9 +61,23 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
         _reverse = _shouldReverse(_messages);
         _prebuildScheduled = false;
         _cacheExtent = 800;
-        if (_messages.isNotEmpty) _schedulePrebuild();
+        if (_messages.isNotEmpty) {
+          _needsScroll = !_reverse;
+          _schedulePrebuild();
+        }
     }
     if (mounted) setState(() {});
+  }
+
+  static bool _shouldReverse(List<Message> messages) {
+    if (messages.length > 15) return true;
+    var estimatedHeight = messages.length * 80.0;
+    for (final msg in messages) {
+      if (msg is TextMessage) {
+        estimatedHeight += (msg.text.length / 45).ceil() * 22.0;
+      }
+    }
+    return estimatedHeight > 1200;
   }
 
   void _schedulePrebuild() {
@@ -83,15 +101,16 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
     });
   }
 
-  static bool _shouldReverse(List<Message> messages) {
-    if (messages.length > 5) return true;
-    var estimatedHeight = messages.length * 80.0;
-    for (final msg in messages) {
-      if (msg is TextMessage) {
-        estimatedHeight += (msg.text.length / 45).ceil() * 22.0;
+  void _scrollToBottomIfNeeded() {
+    if (!_needsScroll) return;
+    _needsScroll = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!widget.scrollController.hasClients || !mounted) return;
+      final maxScroll = widget.scrollController.position.maxScrollExtent;
+      if (maxScroll > 0) {
+        widget.scrollController.jumpTo(maxScroll);
       }
-    }
-    return estimatedHeight > 700;
+    });
   }
 
   void _onScroll() {
@@ -116,6 +135,8 @@ class _OptimizedChatListState extends State<OptimizedChatList> {
 
   @override
   Widget build(BuildContext context) {
+    _scrollToBottomIfNeeded();
+
     return Stack(
       children: [
         ListView.builder(
