@@ -28,9 +28,19 @@ class SherpaOnnxVadAsrService {
   double _currentThreshold = 0.5;
   int _maxRecordingDurationMs = 60000;
   Timer? _maxRecordingTimer;
+  Timer? _noSpeechTimer;
   final List<Float32List> _audioBuffer = [];
   final int _preRecordingFramesMs = 300;
   final List<Float32List> _ringBuffer = [];
+
+  final List<Float32List> _recentAudioWindows = [];
+  static const int _recentAudioWindowsMax = 50;
+
+  List<Float32List> flushRecentAudioWindows() {
+    final result = List<Float32List>.from(_recentAudioWindows);
+    _recentAudioWindows.clear();
+    return result;
+  }
 
   final StreamController<VadEvent> _vadEventController =
       StreamController.broadcast();
@@ -118,40 +128,39 @@ class SherpaOnnxVadAsrService {
 
     _audioBuffer.clear();
     _ringBuffer.clear();
+    _recentAudioWindows.clear();
     _vad?.reset();
 
-    await _aecRecorder.start((samples) {
-      _processInt16Samples(samples);
-    });
-
-    if (!_aecRecorder.isRecording) {
-      debugPrint('VAD+ASR 录音启动失败，无法开始监听');
-      return;
-    }
+    await _ensureAecRecorderRunning();
 
     _isListening = true;
     _isSpeechDetected = false;
 
-    // 不在启动时启动最大录音时长定时器
-    // 定时器将在检测到 speechStart 时启动，speechEnd 时取消
     debugPrint('VAD+ASR 开始监听 (AEC=${_aecRecorder.aecEnabled})');
   }
 
   Future<void> restartListening() async {
     if (!_isInitialized) return;
 
-    // 只保持VAD状态，不启动最大录音时长定时器
-    // 定时器由 speechStart/speechEnd 控制
-
-    if (!_aecRecorder.isRecording) {
-      debugPrint('VAD+ASR 录音不在运行，重新启动');
-      await _aecRecorder.start((samples) {
-        _processInt16Samples(samples);
-      });
+    await _ensureAecRecorderRunning();
+    _isSpeechDetected = false;
+    if (!_isListening) {
       _isListening = true;
     }
 
     debugPrint('VAD+ASR 重新开始监听（保持VAD状态）');
+  }
+
+  Future<void> _ensureAecRecorderRunning() async {
+    if (!_aecRecorder.isRecording) {
+      debugPrint('[VAD+ASR] AEC录音器未运行，重新启动');
+      await _aecRecorder.start((samples) {
+        _processInt16Samples(samples);
+      });
+      if (!_aecRecorder.isRecording) {
+        debugPrint('[VAD+ASR] AEC录音启动失败');
+      }
+    }
   }
 
   static const int _windowSize = 512;
@@ -166,7 +175,11 @@ class SherpaOnnxVadAsrService {
   }
 
   void processAudioChunk(Float32List samples) {
-    if (!_isListening || _vad == null) return;
+    double maxAbs = 0;
+    for (int i = 0; i < samples.length; i++) {
+      final abs = samples[i].abs();
+      if (abs > maxAbs) maxAbs = abs;
+    }
 
     for (int i = 0; i < samples.length; i += _windowSize) {
       final end =
@@ -187,18 +200,24 @@ class SherpaOnnxVadAsrService {
     }
   }
 
+  int _feedVadCount = 0;
+
   void _feedVadWindow(Float32List window) {
     _vad!.acceptWaveform(window);
+
+    _recentAudioWindows.add(window);
+    while (_recentAudioWindows.length > _recentAudioWindowsMax) {
+      _recentAudioWindows.removeAt(0);
+    }
 
     if (!_audioChunkController.isClosed) {
       _audioChunkController.add(window);
     }
 
-    if (_vad!.isDetected() && !_isSpeechDetected) {
+    final isDetected = _vad!.isDetected();
+
+    if (isDetected && !_isSpeechDetected) {
       _isSpeechDetected = true;
-      for (final chunk in _ringBuffer) {
-        _audioBuffer.add(chunk);
-      }
       _ringBuffer.clear();
 
       // 用户开始说话，启动最大录音时长定时器
@@ -222,12 +241,25 @@ class SherpaOnnxVadAsrService {
       }
       _isSpeechDetected = false;
 
-      // 用户说话结束，取消最大录音时长定时器
       _maxRecordingTimer?.cancel();
+      _noSpeechTimer?.cancel();
+      _noSpeechTimer = null;
 
       final audioToRecognize = List<Float32List>.from(_audioBuffer);
       _audioBuffer.clear();
       _recognizeBufferedAudio(audioToRecognize);
+    }
+
+    if (_isSpeechDetected && !isDetected) {
+      if (_noSpeechTimer == null || !_noSpeechTimer!.isActive) {
+        _noSpeechTimer = Timer(
+          Duration(milliseconds: (_currentMinSilenceDuration * 1000).round()),
+          _onNoSpeechTimeout,
+        );
+      }
+    } else if (_isSpeechDetected && isDetected) {
+      _noSpeechTimer?.cancel();
+      _noSpeechTimer = null;
     }
   }
 
@@ -304,6 +336,8 @@ class SherpaOnnxVadAsrService {
     _isListening = false;
     _maxRecordingTimer?.cancel();
     _maxRecordingTimer = null;
+    _noSpeechTimer?.cancel();
+    _noSpeechTimer = null;
 
     if (_vad != null) {
       _vad!.flush();
@@ -320,6 +354,13 @@ class SherpaOnnxVadAsrService {
       _recognizeBufferedAudio(audioToRecognize);
     }
 
+    debugPrint('VAD+ASR 停止监听（AEC录音器保持运行）');
+  }
+
+  Future<void> stopAecRecorder() async {
+    if (_isListening) {
+      await stopListening();
+    }
     await _aecRecorder.stop();
   }
 
@@ -436,9 +477,38 @@ class SherpaOnnxVadAsrService {
     stopListening();
   }
 
+  void _onNoSpeechTimeout() {
+    if (!_isListening || !_isSpeechDetected) return;
+    debugPrint('VAD+ASR 检测到说话结束（无语音超时）');
+    _isSpeechDetected = false;
+    _maxRecordingTimer?.cancel();
+    _maxRecordingTimer = null;
+    _noSpeechTimer = null;
+
+    if (_vad != null) {
+      _vad!.flush();
+      while (!_vad!.isEmpty()) {
+        final segment = _vad!.front();
+        _vad!.pop();
+        _audioBuffer.add(Float32List.fromList(segment.samples));
+      }
+    }
+
+    if (!_vadEventController.isClosed) {
+      _vadEventController.add(VadEvent.speechEnd);
+    }
+
+    if (_audioBuffer.isNotEmpty) {
+      final audioToRecognize = List<Float32List>.from(_audioBuffer);
+      _audioBuffer.clear();
+      _recognizeBufferedAudio(audioToRecognize);
+    }
+  }
+
   void dispose() {
     _isListening = false;
     _maxRecordingTimer?.cancel();
+    _noSpeechTimer?.cancel();
     _vadEventController.close();
     _asrResultController.close();
     _audioChunkController.close();

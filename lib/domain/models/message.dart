@@ -261,6 +261,11 @@ List<oai.ChatMessage> buildApiContextMessages({
       messages.add(oai.ChatMessage.assistant(content: msg.content));
     }
   }
-  messages.add(oai.ChatMessage.user(currentUserMessage));
+  final lastUserMsg = truncatedHistory.reversed
+      .cast<ChatMessage?>()
+      .firstWhere((m) => m!.role == MessageRole.user, orElse: () => null);
+  if (lastUserMsg?.content != currentUserMessage) {
+    messages.add(oai.ChatMessage.user(currentUserMessage));
+  }
   return messages;
 }

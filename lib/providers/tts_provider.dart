@@ -34,6 +34,8 @@ class TtsProvider extends ChangeNotifier {
   }
 
   void _onTtsComplete() {
+    debugPrint(
+        '[TtsProvider] _onTtsComplete: useStreamingQueue=$_useStreamingQueue, onCompleteCallback=${onCompleteCallback != null}');
     if (_useStreamingQueue && _streamingQueue != null) {
       _streamingQueue!.onTtsComplete();
     } else {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:voicechat_app/config/app_config.dart';
 
+import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../data/repositories/project_repository.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/project.dart';
@@ -57,7 +58,9 @@ class VoiceChatLlmHandler {
 
     _ttsProvider?.stop();
     cancelLlmSubscription();
-    _chatProvider?.cancelStreaming();
+    if (_chatProvider != null) {
+      await _chatProvider!.cancelStreaming();
+    }
 
     onModeChanged(ConversationMode.processing, '对话模式：AI 思考中...');
 
@@ -79,7 +82,7 @@ class VoiceChatLlmHandler {
       final currentChat = chatProvider.currentChat!;
 
       final repo = chatProvider.repository;
-      await repo.saveUserMessage(
+      final savedUserMessage = await repo.saveUserMessage(
         chatId: currentChat.id,
         content: userText,
       );
@@ -90,17 +93,24 @@ class VoiceChatLlmHandler {
 
       final isFirstMessage = chatProvider.messages.length <= 1;
 
-      final history = await repo.getHistory(currentChat.id);
+      final fullHistory = await repo.getHistory(currentChat.id);
+      final history =
+          fullHistory.where((m) => m.id != savedUserMessage.id).toList();
       final chat = await repo.getChat(currentChat.id);
       Project? project;
       if (chat?.projectId != null && _projectRepository != null) {
         project = await _projectRepository!.getById(chat!.projectId!);
       }
 
-      final stream = repo.chatStream(
+      final stream = repo.chatStreamWithTools(
         project: project ?? Project(id: '', name: '默认'),
         history: history,
         userMessage: userText,
+        chatSummary: chat?.summary,
+        projectSummary: project?.summary,
+        deepThinkingEnabled:
+            _settingsProvider?.settings.deepThinkingEnabled ?? false,
+        defaultModel: _settingsProvider?.settings.model,
       );
 
       chatProvider.currentStreamingContent = '';
@@ -113,15 +123,50 @@ class VoiceChatLlmHandler {
       await startVadListening();
 
       _llmSubscription = stream.listen(
-        (token) {
-          if (chatProvider.currentStreamingContent.isEmpty &&
-              chatProvider.currentStreamingReasoning.isEmpty) {
-            _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmStart);
+        (event) {
+          switch (event) {
+            case ChatTextEvent(:final token, :final isReasoning):
+              if (chatProvider.currentStreamingContent.isEmpty &&
+                  chatProvider.currentStreamingReasoning.isEmpty) {
+                _soundAlertProvider?.onSoundTrigger(SoundAlertType.llmStart);
+              }
+              if (isReasoning) {
+                chatProvider.writeReasoningToBuffer(token);
+              } else {
+                chatProvider.processToken(token);
+              }
+              chatProvider.startTypingAnimation();
+            case ChatUsageEvent(
+                :final promptTokens,
+                :final completionTokens,
+                :final totalTokens,
+                :final cachedTokens,
+              ):
+              chatProvider.onUsageReceived(
+                  promptTokens, completionTokens, totalTokens,
+                  cachedTokens: cachedTokens);
+            case ChatToolCallsStartedEvent(:final toolCalls):
+              chatProvider.onToolCallsStarted(toolCalls);
+            case ChatToolCallCompletedEvent(
+                :final toolCallId,
+                :final summary,
+                :final detail,
+                :final documentChange,
+                :final options,
+              ):
+              String? questionText;
+              if (detail != null && detail.startsWith('已向用户提问：')) {
+                questionText = detail.substring('已向用户提问：'.length);
+              }
+              chatProvider.onToolCallCompleted(toolCallId, summary,
+                  detail: detail,
+                  documentChange: documentChange,
+                  questionText: questionText,
+                  options: options);
           }
-          chatProvider.processToken(token);
-          chatProvider.startTypingAnimation();
         },
         onDone: () {
+          debugPrint('[LlmHandler] LLM stream onDone');
           chatProvider.cancelTypingAnimation();
           if (chatProvider.hasBufferedContent) {
             chatProvider.flushBuffers();
@@ -176,62 +221,102 @@ class VoiceChatLlmHandler {
     required Future<void> Function() startVadListening,
     required void Function() scheduleMemoryGeneration,
   }) async {
+    debugPrint('[LlmHandler] onLlmStreamComplete 开始');
     final chatProvider = _chatProvider;
-    final contentForTts = chatProvider?.currentStreamingContent ?? '';
-    final reasoning = chatProvider?.currentStreamingReasoning ?? '';
-
-    chatProvider?.flushStreamingTtsRemainder();
-    chatProvider?.currentStreamingContent = '';
-    chatProvider?.currentStreamingReasoning = '';
-    chatProvider?.state = ChatState.idle;
-    chatProvider?.notify();
-
-    onModeChanged(ConversationMode.speaking, '对话模式：AI 回复中...');
-
-    if (contentForTts.isNotEmpty) {
-      await updateVadThreshold(vadThresholdDuringTts);
+    if (chatProvider == null) {
+      onModeChanged(ConversationMode.listening, '对话模式：监听中...');
+      await startVadListening();
+      return;
     }
 
-    if (chatProvider != null &&
-        (contentForTts.isNotEmpty || reasoning.isNotEmpty)) {
+    chatProvider.cancelTypingAnimation();
+    if (chatProvider.hasBufferedContent) {
+      chatProvider.flushBuffers();
+    }
+
+    final contentForTts = chatProvider.currentStreamingContent;
+    final reasoning = chatProvider.currentStreamingReasoning;
+    final savedCompletionTokens = chatProvider.completionTokens;
+    final savedContextTokens = chatProvider.contextTokens;
+    final savedCachedTokens = chatProvider.cachedTokens;
+    final savedTotalPromptTokens = chatProvider.totalPromptTokens;
+    final tSteps = chatProvider.thinkingSteps.map((s) {
+      if (s is ReasoningStep && s.isStreaming) {
+        return ReasoningStep(text: s.text, isStreaming: false);
+      }
+      return s;
+    }).toList();
+
+    debugPrint(
+        '[LlmHandler] contentForTts长度=${contentForTts.length}, reasoning长度=${reasoning.length}, completionTokens=$savedCompletionTokens, promptTokens=$savedContextTokens');
+
+    chatProvider.flushStreamingTtsRemainder();
+
+    final hasContent = contentForTts.isNotEmpty || reasoning.isNotEmpty;
+    if (hasContent) {
       final chat = chatProvider.currentChat;
       if (chat != null) {
         final fullContent = reasoning.isNotEmpty
             ? '${AppConfig.thinkTag}$reasoning${AppConfig.thinkEndTag}\n\n$contentForTts'
             : contentForTts;
-        final tSteps = chatProvider.thinkingSteps.map((s) {
-          if (s is ReasoningStep && s.isStreaming) {
-            return ReasoningStep(text: s.text, isStreaming: false);
-          }
-          return s;
-        }).toList();
-        unawaited(_saveAssistantMessage(chatProvider, fullContent,
-                thinkingSteps: tSteps)
-            .then((_) => chatProvider.loadMessages()));
+        final cleanContent = reasoning.isNotEmpty ? contentForTts : fullContent;
+        final reasoningContent = reasoning.isNotEmpty ? reasoning : null;
+
+        final assistantMessage =
+            await chatProvider.repository.saveAssistantMessage(
+          chatId: chat.id,
+          content: fullContent,
+          thinkingSteps: tSteps,
+        );
+
+        if (savedCompletionTokens > 0 || savedContextTokens > 0) {
+          await chatProvider.repository.updateMessageTokenUsage(
+            messageId: assistantMessage.id,
+            completionTokens: savedCompletionTokens,
+            promptTokens: savedContextTokens,
+            cachedTokens: savedCachedTokens,
+            totalPromptTokens: savedTotalPromptTokens,
+          );
+        }
+
+        final savedMessage = assistantMessage.copyWith(
+          content: cleanContent,
+          reasoningContent: reasoningContent,
+          completionTokens: savedCompletionTokens,
+          promptTokens: savedContextTokens,
+          cachedTokens: savedCachedTokens,
+          totalPromptTokens: savedTotalPromptTokens,
+        );
+
+        chatProvider.currentStreamingContent = '';
+        chatProvider.currentStreamingReasoning = '';
+        chatProvider.state = ChatState.idle;
+
+        final idx =
+            chatProvider.messages.indexWhere((m) => m.id == savedMessage.id);
+        if (idx >= 0) {
+          chatProvider.messages[idx] = savedMessage;
+        } else {
+          chatProvider.messages.add(savedMessage);
+        }
+        chatProvider.notify();
       }
+    } else {
+      chatProvider.currentStreamingContent = '';
+      chatProvider.currentStreamingReasoning = '';
+      chatProvider.state = ChatState.idle;
+      chatProvider.notify();
     }
 
-    await startVadListening();
+    if (contentForTts.isNotEmpty) {
+      await updateVadThreshold(vadThresholdDuringTts);
+      onModeChanged(ConversationMode.speaking, '对话模式：AI 回复中...');
+    } else {
+      debugPrint('[LlmHandler] 无TTS内容，直接回到listening');
+      onModeChanged(ConversationMode.listening, '对话模式：监听中...');
+    }
+
     scheduleMemoryGeneration();
-  }
-
-  Future<void> _saveAssistantMessage(
-    ChatProvider chatProvider,
-    String text, {
-    List<ThinkingStep> thinkingSteps = const [],
-  }) async {
-    if (text.isEmpty) return;
-    final chat = chatProvider.currentChat;
-    if (chat == null) return;
-    try {
-      await chatProvider.repository.saveAssistantMessage(
-        chatId: chat.id,
-        content: text,
-        thinkingSteps: thinkingSteps,
-      );
-    } catch (e) {
-      debugPrint('保存助手消息失败: $e');
-    }
   }
 }
 

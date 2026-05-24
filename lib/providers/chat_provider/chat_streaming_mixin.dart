@@ -69,6 +69,14 @@ mixin ChatStreamingMixin on ChangeNotifier {
   void flushStreamingTtsRemainder() {
     final tts = ttsProvider;
     if (tts == null) return;
+    if (_streamingTtsEnabled) {
+      final currentContent = currentStreamingContent;
+      if (currentContent.length > _streamingTtsSentOffset) {
+        final remaining = currentContent.substring(_streamingTtsSentOffset);
+        _streamingTtsSentOffset = currentContent.length;
+        tts.enqueueStreamingText(remaining);
+      }
+    }
     tts.flushStreamingRemainder();
   }
 
