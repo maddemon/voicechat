@@ -62,6 +62,10 @@ class ChatCrudMixin {
     return _chatDao.create(projectId: projectId, title: '新对话');
   }
 
+  Future<void> touchUpdatedAt(String chatId) {
+    return _chatDao.touchUpdatedAt(chatId);
+  }
+
   Future<void> updateChatTitle(String chatId, String title) {
     return _chatDao.updateTitle(chatId, title);
   }

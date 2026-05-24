@@ -109,6 +109,14 @@ class ChatDao {
         .toList();
   }
 
+  Future<void> touchUpdatedAt(String id) async {
+    await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
+      ChatsCompanion(
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
   Future<void> updateTitle(String id, String title) async {
     await (_db.update(_db.chats)..where((t) => t.id.equals(id))).write(
       ChatsCompanion(

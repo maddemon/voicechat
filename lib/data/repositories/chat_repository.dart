@@ -182,6 +182,10 @@ class ChatRepository {
     return _crudMixin.updateChatTitle(chatId, title);
   }
 
+  Future<void> touchUpdatedAt(String chatId) {
+    return _crudMixin.touchUpdatedAt(chatId);
+  }
+
   Future<Chat?> getChat(String chatId) {
     return _crudMixin.getChat(chatId);
   }

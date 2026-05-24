@@ -50,6 +50,20 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     notify();
   }
 
+  void _moveChatToTop(String chatId) {
+    final index = chats.indexWhere((c) => c.id == chatId);
+    if (index <= 0) return;
+    final chat = chats[index].copyWith(updatedAt: DateTime.now());
+    final updatedChats = List<Chat>.from(chats);
+    updatedChats.removeAt(index);
+    updatedChats.insert(0, chat);
+    chats = updatedChats;
+    if (currentChat?.id == chatId) {
+      currentChat = chat;
+    }
+    notify();
+  }
+
   Future<void> loadChats(String? projectId) async {
     try {
       chats = await repository.getChats(projectId);
@@ -192,6 +206,9 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
       content: content.trim(),
       audioPath: audioPath,
     );
+
+    unawaited(repository.touchUpdatedAt(chatId));
+    _moveChatToTop(chatId);
 
     final isFirstMessage = messages.isEmpty;
     messages.add(userMessage);
