@@ -7,17 +7,6 @@ import '../../../services/document_service.dart';
 import '../../../services/memory_service.dart';
 import '../../../utils/context_budget.dart';
 
-class ContextInjectionResult {
-  final String? documentIndex;
-  final String? memoryContext;
-  final String? otherChatSummaries;
-  const ContextInjectionResult({
-    this.documentIndex,
-    this.memoryContext,
-    this.otherChatSummaries,
-  });
-}
-
 class ConversationContextBuilder {
   final DocumentService _documentService;
   final MemoryService _memoryService;
@@ -93,15 +82,15 @@ class ConversationContextBuilder {
         otherChatSummaries: otherChatSummaries ?? '',
         historyTokens: history.length * 50,
       );
-      documentIndex = result.documentIndex;
-      memoryContext = result.memoryContext;
-      otherChatSummaries = result.otherChatSummaries;
+      return result;
     }
 
     return ContextInjectionResult(
-      documentIndex: documentIndex,
-      memoryContext: memoryContext,
-      otherChatSummaries: otherChatSummaries,
+      documentIndex: documentIndex ?? '',
+      memoryContext: memoryContext ?? '',
+      otherChatSummaries: otherChatSummaries ?? '',
+      maxHistoryTokens: 0,
+      truncated: false,
     );
   }
 }

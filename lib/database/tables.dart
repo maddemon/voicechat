@@ -77,6 +77,17 @@ class Messages extends Table {
   BoolColumn get isIncomplete =>
       boolean().named('is_incomplete').withDefault(const Constant(false))();
 
+  IntColumn get completionTokens =>
+      integer().named('completion_tokens').withDefault(const Constant(0))();
+
+  IntColumn get promptTokens =>
+      integer().named('prompt_tokens').withDefault(const Constant(0))();
+
+  IntColumn get cachedTokens => integer().named('cached_tokens').nullable()();
+
+  IntColumn get totalPromptTokens =>
+      integer().named('total_prompt_tokens').withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -71,7 +71,8 @@ class _AnimatedTextFieldState extends State<AnimatedTextField> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final maxLines = widget.isMaximized ? null : (widget.maxLines);
-    final hintText = _hasFocus ? widget.focusedHintText : widget.unfocusedHintText;
+    final hintText =
+        _hasFocus ? widget.focusedHintText : widget.unfocusedHintText;
 
     return Stack(
       children: [

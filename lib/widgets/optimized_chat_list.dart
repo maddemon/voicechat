@@ -231,9 +231,8 @@ class _ScrollToBottomButton extends StatelessWidget {
             child: InkWell(
               onTap: () {
                 if (!scrollController.hasClients) return;
-                final target = reverse
-                    ? 0.0
-                    : scrollController.position.maxScrollExtent;
+                final target =
+                    reverse ? 0.0 : scrollController.position.maxScrollExtent;
                 scrollController.animateTo(
                   target,
                   duration: const Duration(milliseconds: 200),

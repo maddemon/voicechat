@@ -229,7 +229,8 @@ class ChatProvider extends ChangeNotifier
 
   Future<void> updateLastUserMessage(String mergedContent) async {
     if (_messages.isEmpty) return;
-    final lastUserIdx = _messages.lastIndexWhere((m) => m.role == 'user');
+    final lastUserIdx =
+        _messages.lastIndexWhere((m) => m.role == MessageRole.user);
     if (lastUserIdx < 0) return;
     final lastMsg = _messages[lastUserIdx];
     final updatedMsg = ChatMessage(

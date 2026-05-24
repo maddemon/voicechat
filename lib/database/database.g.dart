@@ -646,6 +646,36 @@ class $MessagesTable extends Messages
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_incomplete" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _completionTokensMeta =
+      const VerificationMeta('completionTokens');
+  @override
+  late final GeneratedColumn<int> completionTokens = GeneratedColumn<int>(
+      'completion_tokens', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _promptTokensMeta =
+      const VerificationMeta('promptTokens');
+  @override
+  late final GeneratedColumn<int> promptTokens = GeneratedColumn<int>(
+      'prompt_tokens', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _cachedTokensMeta =
+      const VerificationMeta('cachedTokens');
+  @override
+  late final GeneratedColumn<int> cachedTokens = GeneratedColumn<int>(
+      'cached_tokens', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _totalPromptTokensMeta =
+      const VerificationMeta('totalPromptTokens');
+  @override
+  late final GeneratedColumn<int> totalPromptTokens = GeneratedColumn<int>(
+      'total_prompt_tokens', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -657,7 +687,11 @@ class $MessagesTable extends Messages
         documentChangesJson,
         questionOptionsJson,
         thinkingStepsJson,
-        isIncomplete
+        isIncomplete,
+        completionTokens,
+        promptTokens,
+        cachedTokens,
+        totalPromptTokens
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -726,6 +760,30 @@ class $MessagesTable extends Messages
           isIncomplete.isAcceptableOrUnknown(
               data['is_incomplete']!, _isIncompleteMeta));
     }
+    if (data.containsKey('completion_tokens')) {
+      context.handle(
+          _completionTokensMeta,
+          completionTokens.isAcceptableOrUnknown(
+              data['completion_tokens']!, _completionTokensMeta));
+    }
+    if (data.containsKey('prompt_tokens')) {
+      context.handle(
+          _promptTokensMeta,
+          promptTokens.isAcceptableOrUnknown(
+              data['prompt_tokens']!, _promptTokensMeta));
+    }
+    if (data.containsKey('cached_tokens')) {
+      context.handle(
+          _cachedTokensMeta,
+          cachedTokens.isAcceptableOrUnknown(
+              data['cached_tokens']!, _cachedTokensMeta));
+    }
+    if (data.containsKey('total_prompt_tokens')) {
+      context.handle(
+          _totalPromptTokensMeta,
+          totalPromptTokens.isAcceptableOrUnknown(
+              data['total_prompt_tokens']!, _totalPromptTokensMeta));
+    }
     return context;
   }
 
@@ -755,6 +813,14 @@ class $MessagesTable extends Messages
           DriftSqlType.string, data['${effectivePrefix}thinking_steps_json']),
       isIncomplete: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_incomplete'])!,
+      completionTokens: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}completion_tokens'])!,
+      promptTokens: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}prompt_tokens'])!,
+      cachedTokens: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cached_tokens']),
+      totalPromptTokens: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}total_prompt_tokens'])!,
     );
   }
 
@@ -775,6 +841,10 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String? questionOptionsJson;
   final String? thinkingStepsJson;
   final bool isIncomplete;
+  final int completionTokens;
+  final int promptTokens;
+  final int? cachedTokens;
+  final int totalPromptTokens;
   const MessageRow(
       {required this.id,
       required this.chatId,
@@ -785,7 +855,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       this.documentChangesJson,
       this.questionOptionsJson,
       this.thinkingStepsJson,
-      required this.isIncomplete});
+      required this.isIncomplete,
+      required this.completionTokens,
+      required this.promptTokens,
+      this.cachedTokens,
+      required this.totalPromptTokens});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -807,6 +881,12 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       map['thinking_steps_json'] = Variable<String>(thinkingStepsJson);
     }
     map['is_incomplete'] = Variable<bool>(isIncomplete);
+    map['completion_tokens'] = Variable<int>(completionTokens);
+    map['prompt_tokens'] = Variable<int>(promptTokens);
+    if (!nullToAbsent || cachedTokens != null) {
+      map['cached_tokens'] = Variable<int>(cachedTokens);
+    }
+    map['total_prompt_tokens'] = Variable<int>(totalPromptTokens);
     return map;
   }
 
@@ -830,6 +910,12 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ? const Value.absent()
           : Value(thinkingStepsJson),
       isIncomplete: Value(isIncomplete),
+      completionTokens: Value(completionTokens),
+      promptTokens: Value(promptTokens),
+      cachedTokens: cachedTokens == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cachedTokens),
+      totalPromptTokens: Value(totalPromptTokens),
     );
   }
 
@@ -850,6 +936,10 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       thinkingStepsJson:
           serializer.fromJson<String?>(json['thinkingStepsJson']),
       isIncomplete: serializer.fromJson<bool>(json['isIncomplete']),
+      completionTokens: serializer.fromJson<int>(json['completionTokens']),
+      promptTokens: serializer.fromJson<int>(json['promptTokens']),
+      cachedTokens: serializer.fromJson<int?>(json['cachedTokens']),
+      totalPromptTokens: serializer.fromJson<int>(json['totalPromptTokens']),
     );
   }
   @override
@@ -866,6 +956,10 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'questionOptionsJson': serializer.toJson<String?>(questionOptionsJson),
       'thinkingStepsJson': serializer.toJson<String?>(thinkingStepsJson),
       'isIncomplete': serializer.toJson<bool>(isIncomplete),
+      'completionTokens': serializer.toJson<int>(completionTokens),
+      'promptTokens': serializer.toJson<int>(promptTokens),
+      'cachedTokens': serializer.toJson<int?>(cachedTokens),
+      'totalPromptTokens': serializer.toJson<int>(totalPromptTokens),
     };
   }
 
@@ -879,7 +973,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           Value<String?> documentChangesJson = const Value.absent(),
           Value<String?> questionOptionsJson = const Value.absent(),
           Value<String?> thinkingStepsJson = const Value.absent(),
-          bool? isIncomplete}) =>
+          bool? isIncomplete,
+          int? completionTokens,
+          int? promptTokens,
+          Value<int?> cachedTokens = const Value.absent(),
+          int? totalPromptTokens}) =>
       MessageRow(
         id: id ?? this.id,
         chatId: chatId ?? this.chatId,
@@ -897,6 +995,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
             ? thinkingStepsJson.value
             : this.thinkingStepsJson,
         isIncomplete: isIncomplete ?? this.isIncomplete,
+        completionTokens: completionTokens ?? this.completionTokens,
+        promptTokens: promptTokens ?? this.promptTokens,
+        cachedTokens:
+            cachedTokens.present ? cachedTokens.value : this.cachedTokens,
+        totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
       );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -918,6 +1021,18 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       isIncomplete: data.isIncomplete.present
           ? data.isIncomplete.value
           : this.isIncomplete,
+      completionTokens: data.completionTokens.present
+          ? data.completionTokens.value
+          : this.completionTokens,
+      promptTokens: data.promptTokens.present
+          ? data.promptTokens.value
+          : this.promptTokens,
+      cachedTokens: data.cachedTokens.present
+          ? data.cachedTokens.value
+          : this.cachedTokens,
+      totalPromptTokens: data.totalPromptTokens.present
+          ? data.totalPromptTokens.value
+          : this.totalPromptTokens,
     );
   }
 
@@ -933,7 +1048,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('documentChangesJson: $documentChangesJson, ')
           ..write('questionOptionsJson: $questionOptionsJson, ')
           ..write('thinkingStepsJson: $thinkingStepsJson, ')
-          ..write('isIncomplete: $isIncomplete')
+          ..write('isIncomplete: $isIncomplete, ')
+          ..write('completionTokens: $completionTokens, ')
+          ..write('promptTokens: $promptTokens, ')
+          ..write('cachedTokens: $cachedTokens, ')
+          ..write('totalPromptTokens: $totalPromptTokens')
           ..write(')'))
         .toString();
   }
@@ -949,7 +1068,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       documentChangesJson,
       questionOptionsJson,
       thinkingStepsJson,
-      isIncomplete);
+      isIncomplete,
+      completionTokens,
+      promptTokens,
+      cachedTokens,
+      totalPromptTokens);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -963,7 +1086,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.documentChangesJson == this.documentChangesJson &&
           other.questionOptionsJson == this.questionOptionsJson &&
           other.thinkingStepsJson == this.thinkingStepsJson &&
-          other.isIncomplete == this.isIncomplete);
+          other.isIncomplete == this.isIncomplete &&
+          other.completionTokens == this.completionTokens &&
+          other.promptTokens == this.promptTokens &&
+          other.cachedTokens == this.cachedTokens &&
+          other.totalPromptTokens == this.totalPromptTokens);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -977,6 +1104,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<String?> questionOptionsJson;
   final Value<String?> thinkingStepsJson;
   final Value<bool> isIncomplete;
+  final Value<int> completionTokens;
+  final Value<int> promptTokens;
+  final Value<int?> cachedTokens;
+  final Value<int> totalPromptTokens;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -989,6 +1120,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.questionOptionsJson = const Value.absent(),
     this.thinkingStepsJson = const Value.absent(),
     this.isIncomplete = const Value.absent(),
+    this.completionTokens = const Value.absent(),
+    this.promptTokens = const Value.absent(),
+    this.cachedTokens = const Value.absent(),
+    this.totalPromptTokens = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -1002,6 +1137,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.questionOptionsJson = const Value.absent(),
     this.thinkingStepsJson = const Value.absent(),
     this.isIncomplete = const Value.absent(),
+    this.completionTokens = const Value.absent(),
+    this.promptTokens = const Value.absent(),
+    this.cachedTokens = const Value.absent(),
+    this.totalPromptTokens = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         chatId = Value(chatId),
@@ -1019,6 +1158,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? questionOptionsJson,
     Expression<String>? thinkingStepsJson,
     Expression<bool>? isIncomplete,
+    Expression<int>? completionTokens,
+    Expression<int>? promptTokens,
+    Expression<int>? cachedTokens,
+    Expression<int>? totalPromptTokens,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1034,6 +1177,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
         'question_options_json': questionOptionsJson,
       if (thinkingStepsJson != null) 'thinking_steps_json': thinkingStepsJson,
       if (isIncomplete != null) 'is_incomplete': isIncomplete,
+      if (completionTokens != null) 'completion_tokens': completionTokens,
+      if (promptTokens != null) 'prompt_tokens': promptTokens,
+      if (cachedTokens != null) 'cached_tokens': cachedTokens,
+      if (totalPromptTokens != null) 'total_prompt_tokens': totalPromptTokens,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1049,6 +1196,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       Value<String?>? questionOptionsJson,
       Value<String?>? thinkingStepsJson,
       Value<bool>? isIncomplete,
+      Value<int>? completionTokens,
+      Value<int>? promptTokens,
+      Value<int?>? cachedTokens,
+      Value<int>? totalPromptTokens,
       Value<int>? rowid}) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -1061,6 +1212,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       questionOptionsJson: questionOptionsJson ?? this.questionOptionsJson,
       thinkingStepsJson: thinkingStepsJson ?? this.thinkingStepsJson,
       isIncomplete: isIncomplete ?? this.isIncomplete,
+      completionTokens: completionTokens ?? this.completionTokens,
+      promptTokens: promptTokens ?? this.promptTokens,
+      cachedTokens: cachedTokens ?? this.cachedTokens,
+      totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1100,6 +1255,18 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (isIncomplete.present) {
       map['is_incomplete'] = Variable<bool>(isIncomplete.value);
     }
+    if (completionTokens.present) {
+      map['completion_tokens'] = Variable<int>(completionTokens.value);
+    }
+    if (promptTokens.present) {
+      map['prompt_tokens'] = Variable<int>(promptTokens.value);
+    }
+    if (cachedTokens.present) {
+      map['cached_tokens'] = Variable<int>(cachedTokens.value);
+    }
+    if (totalPromptTokens.present) {
+      map['total_prompt_tokens'] = Variable<int>(totalPromptTokens.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1119,6 +1286,10 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('questionOptionsJson: $questionOptionsJson, ')
           ..write('thinkingStepsJson: $thinkingStepsJson, ')
           ..write('isIncomplete: $isIncomplete, ')
+          ..write('completionTokens: $completionTokens, ')
+          ..write('promptTokens: $promptTokens, ')
+          ..write('cachedTokens: $cachedTokens, ')
+          ..write('totalPromptTokens: $totalPromptTokens, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3064,6 +3235,10 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   Value<String?> questionOptionsJson,
   Value<String?> thinkingStepsJson,
   Value<bool> isIncomplete,
+  Value<int> completionTokens,
+  Value<int> promptTokens,
+  Value<int?> cachedTokens,
+  Value<int> totalPromptTokens,
   Value<int> rowid,
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
@@ -3077,6 +3252,10 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<String?> questionOptionsJson,
   Value<String?> thinkingStepsJson,
   Value<bool> isIncomplete,
+  Value<int> completionTokens,
+  Value<int> promptTokens,
+  Value<int?> cachedTokens,
+  Value<int> totalPromptTokens,
   Value<int> rowid,
 });
 
@@ -3121,6 +3300,20 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<bool> get isIncomplete => $composableBuilder(
       column: $table.isIncomplete, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get completionTokens => $composableBuilder(
+      column: $table.completionTokens,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get promptTokens => $composableBuilder(
+      column: $table.promptTokens, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get cachedTokens => $composableBuilder(
+      column: $table.cachedTokens, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalPromptTokens => $composableBuilder(
+      column: $table.totalPromptTokens,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$MessagesTableOrderingComposer
@@ -3165,6 +3358,22 @@ class $$MessagesTableOrderingComposer
   ColumnOrderings<bool> get isIncomplete => $composableBuilder(
       column: $table.isIncomplete,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get completionTokens => $composableBuilder(
+      column: $table.completionTokens,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get promptTokens => $composableBuilder(
+      column: $table.promptTokens,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get cachedTokens => $composableBuilder(
+      column: $table.cachedTokens,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalPromptTokens => $composableBuilder(
+      column: $table.totalPromptTokens,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$MessagesTableAnnotationComposer
@@ -3205,6 +3414,18 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<bool> get isIncomplete => $composableBuilder(
       column: $table.isIncomplete, builder: (column) => column);
+
+  GeneratedColumn<int> get completionTokens => $composableBuilder(
+      column: $table.completionTokens, builder: (column) => column);
+
+  GeneratedColumn<int> get promptTokens => $composableBuilder(
+      column: $table.promptTokens, builder: (column) => column);
+
+  GeneratedColumn<int> get cachedTokens => $composableBuilder(
+      column: $table.cachedTokens, builder: (column) => column);
+
+  GeneratedColumn<int> get totalPromptTokens => $composableBuilder(
+      column: $table.totalPromptTokens, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager extends RootTableManager<
@@ -3240,6 +3461,10 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<String?> questionOptionsJson = const Value.absent(),
             Value<String?> thinkingStepsJson = const Value.absent(),
             Value<bool> isIncomplete = const Value.absent(),
+            Value<int> completionTokens = const Value.absent(),
+            Value<int> promptTokens = const Value.absent(),
+            Value<int?> cachedTokens = const Value.absent(),
+            Value<int> totalPromptTokens = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion(
@@ -3253,6 +3478,10 @@ class $$MessagesTableTableManager extends RootTableManager<
             questionOptionsJson: questionOptionsJson,
             thinkingStepsJson: thinkingStepsJson,
             isIncomplete: isIncomplete,
+            completionTokens: completionTokens,
+            promptTokens: promptTokens,
+            cachedTokens: cachedTokens,
+            totalPromptTokens: totalPromptTokens,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3266,6 +3495,10 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<String?> questionOptionsJson = const Value.absent(),
             Value<String?> thinkingStepsJson = const Value.absent(),
             Value<bool> isIncomplete = const Value.absent(),
+            Value<int> completionTokens = const Value.absent(),
+            Value<int> promptTokens = const Value.absent(),
+            Value<int?> cachedTokens = const Value.absent(),
+            Value<int> totalPromptTokens = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion.insert(
@@ -3279,6 +3512,10 @@ class $$MessagesTableTableManager extends RootTableManager<
             questionOptionsJson: questionOptionsJson,
             thinkingStepsJson: thinkingStepsJson,
             isIncomplete: isIncomplete,
+            completionTokens: completionTokens,
+            promptTokens: promptTokens,
+            cachedTokens: cachedTokens,
+            totalPromptTokens: totalPromptTokens,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

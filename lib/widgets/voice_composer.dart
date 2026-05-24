@@ -79,6 +79,11 @@ class _VoiceComposerState extends State<VoiceComposer>
     if (widget.focusNode.hasFocus) {
       widget.focusNode.unfocus();
     }
+    if (_isTextFieldActive && !_isVoiceMode) {
+      setState(() {
+        _isTextFieldActive = false;
+      });
+    }
   }
 
   void _activateTextField() {
@@ -173,12 +178,9 @@ class _VoiceComposerState extends State<VoiceComposer>
     final borderColor = theme.colorScheme.outlineVariant;
 
     return Container(
-      padding: isRecordingUI
-          ? EdgeInsets.zero
-          : EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom,
-            ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
-      height: isRecordingUI ? 0 : null,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom,
+      ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
       child: Stack(
         children: [
           // 层级 1: 语音模式 - 空闲

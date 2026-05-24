@@ -45,6 +45,10 @@ class MessageDao {
           ? jsonEncode(message.thinkingSteps.map((s) => s.toJson()).toList())
           : null,
       isIncomplete: message.isIncomplete,
+      completionTokens: message.completionTokens,
+      promptTokens: message.promptTokens,
+      cachedTokens: message.cachedTokens,
+      totalPromptTokens: message.totalPromptTokens,
     );
 
     await _db.into(_db.messages).insert(
@@ -67,6 +71,12 @@ class MessageDao {
                 ? Value(row.thinkingStepsJson!)
                 : const Value.absent(),
             isIncomplete: Value(row.isIncomplete),
+            completionTokens: Value(message.completionTokens),
+            promptTokens: Value(message.promptTokens),
+            cachedTokens: message.cachedTokens != null
+                ? Value(message.cachedTokens)
+                : const Value.absent(),
+            totalPromptTokens: Value(message.totalPromptTokens),
           ),
         );
 
@@ -111,6 +121,23 @@ class MessageDao {
   Future<void> updateContent(String messageId, String newContent) async {
     await (_db.update(_db.messages)..where((t) => t.id.equals(messageId)))
         .write(MessagesCompanion(content: Value(newContent)));
+  }
+
+  Future<void> updateTokenUsage({
+    required String messageId,
+    required int completionTokens,
+    required int promptTokens,
+    int? cachedTokens,
+    int totalPromptTokens = 0,
+  }) async {
+    await (_db.update(_db.messages)..where((t) => t.id.equals(messageId)))
+        .write(MessagesCompanion(
+      completionTokens: Value(completionTokens),
+      promptTokens: Value(promptTokens),
+      cachedTokens:
+          cachedTokens != null ? Value(cachedTokens) : const Value.absent(),
+      totalPromptTokens: Value(totalPromptTokens),
+    ));
   }
 
   Future<List<MessageSearchResult>> searchMessagesByKeyword({
@@ -199,6 +226,10 @@ class MessageDao {
       questionOptions: questionOptions,
       thinkingSteps: thinkingSteps,
       isIncomplete: row.isIncomplete,
+      completionTokens: row.completionTokens,
+      promptTokens: row.promptTokens,
+      cachedTokens: row.cachedTokens,
+      totalPromptTokens: row.totalPromptTokens,
     );
   }
 

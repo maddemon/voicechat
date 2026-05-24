@@ -56,6 +56,7 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget build(BuildContext context) {
     final inputModeProvider = context.watch<InputModeProvider>();
     final composor = Stack(
+      clipBehavior: Clip.none,
       children: [
         VoiceComposer(
           key: widget.composorKey,
@@ -86,24 +87,29 @@ class _ChatComposerState extends State<ChatComposer> {
           onDeepThinkingChanged: widget.onDeepThinkingChanged,
           initialVoiceMode: inputModeProvider.isVoiceMode,
         ),
-        Consumer<RecordingProvider>(
-          builder: (context, recordingProvider, _) {
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 150),
-              reverseDuration: const Duration(milliseconds: 100),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: recordingProvider.isRecordingUI
-                  ? const KeyedSubtree(
-                      key: ValueKey('overlay'),
-                      child: VoiceRecordingOverlay(),
-                    )
-                  : const KeyedSubtree(
-                      key: ValueKey('empty'),
-                      child: SizedBox.shrink(),
-                    ),
-            );
-          },
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Consumer<RecordingProvider>(
+            builder: (context, recordingProvider, _) {
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 150),
+                reverseDuration: const Duration(milliseconds: 100),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: recordingProvider.isRecordingUI
+                    ? const KeyedSubtree(
+                        key: ValueKey('overlay'),
+                        child: VoiceRecordingOverlay(),
+                      )
+                    : const KeyedSubtree(
+                        key: ValueKey('empty'),
+                        child: SizedBox.shrink(),
+                      ),
+              );
+            },
+          ),
         ),
       ],
     );

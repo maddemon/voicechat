@@ -189,8 +189,7 @@ class TextInputWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildIconRow(
-      BuildContext context, bool showSend, bool showExpand) {
+  Widget _buildIconRow(BuildContext context, bool showSend, bool showExpand) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -198,14 +197,11 @@ class TextInputWidget extends StatelessWidget {
         if (showSend)
           IconButton(
             icon: Icon(
-              isStreaming
-                  ? Icons.stop_circle
-                  : Icons.arrow_circle_up_outlined,
+              isStreaming ? Icons.stop_circle : Icons.arrow_circle_up_outlined,
               color: isStreaming ? Colors.red : theme.colorScheme.primary,
             ),
-            onPressed: isStreaming
-                ? onStop
-                : () => onSubmit(textController.text),
+            onPressed:
+                isStreaming ? onStop : () => onSubmit(textController.text),
             tooltip: isStreaming ? '停止' : '发送',
             padding: const EdgeInsets.all(6),
             constraints: const BoxConstraints(),

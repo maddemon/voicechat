@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:provider/provider.dart';
 
+import '../config/model_registry.dart';
 import '../domain/models/message.dart' as domain;
 import '../providers/chat_provider.dart';
 import '../providers/project_provider.dart';
@@ -62,6 +63,11 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chatProvider = context.read<ChatProvider>();
       final projectProvider = context.read<ProjectProvider>();
+      final settingsProvider = context.read<SettingsProvider>();
+      final model = settingsProvider.settings.model ??
+          projectProvider.currentProject.model;
+      chatProvider
+          .setMaxContextTokens(ModelRegistry.get(model).maxContextTokens);
       chatProvider.loadChats(projectProvider.currentProject.id);
       if (chatProvider.currentChat != null) {
         loadCurrentMessages();
@@ -249,8 +255,6 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
         appBar: ChatAppBar(
-          isStreaming: isStreaming,
-          onStop: () => context.read<ChatProvider>().cancelStreaming(),
           onNewChat: _handleNewChat,
         ),
         body: Column(

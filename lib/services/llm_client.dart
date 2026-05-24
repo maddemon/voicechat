@@ -20,6 +20,19 @@ class ToolCallsEvent extends StreamEvent {
   ToolCallsEvent(this.toolCalls, {this.reasoningContent, this.textContent});
 }
 
+class UsageEvent extends StreamEvent {
+  final int promptTokens;
+  final int completionTokens;
+  final int totalTokens;
+  final int? cachedTokens;
+  UsageEvent({
+    required this.promptTokens,
+    required this.completionTokens,
+    required this.totalTokens,
+    this.cachedTokens,
+  });
+}
+
 class CompletedToolCall {
   final String id;
   final String name;
@@ -102,6 +115,7 @@ class LlmClient implements LlmClientBase {
       tools: hasTools ? tools : null,
       temperature: deepThinkingEnabled ? null : temperature,
       reasoningEffort: deepThinkingEnabled ? oai.ReasoningEffort.high : null,
+      streamOptions: oai.StreamOptions(includeUsage: true),
     );
 
     dev.log(
@@ -111,7 +125,7 @@ class LlmClient implements LlmClientBase {
       name: 'LlmClient',
     );
 
-    oai.ChatStreamAccumulator accumulator;
+    oai.ChatStreamAccumulator? accumulator;
     try {
       final stream = _client.chat.completions.createStream(request);
       accumulator = oai.ChatStreamAccumulator();
@@ -119,6 +133,14 @@ class LlmClient implements LlmClientBase {
 
       await for (final event in stream) {
         accumulator.add(event);
+
+        if (event.usage != null) {
+          dev.log(
+            '[LlmClient] cache: '
+            'cached_tokens=${event.usage?.promptTokensDetails?.cachedTokens}',
+            name: 'TokenDebug',
+          );
+        }
 
         final choices = event.choices;
         final textDelta = (choices != null && choices.isNotEmpty)
@@ -136,23 +158,30 @@ class LlmClient implements LlmClientBase {
         }
       }
     } on oai.ApiException catch (e, stackTrace) {
+      final usageEvent = _buildUsageEvent(accumulator?.usage);
+      if (usageEvent != null) yield usageEvent;
       ErrorHandler.handleError(e, stackTrace);
       rethrow;
     } catch (e, stackTrace) {
+      final usageEvent = _buildUsageEvent(accumulator?.usage);
+      if (usageEvent != null) yield usageEvent;
       ErrorHandler.handleError(e, stackTrace);
       rethrow;
     }
 
-    if (accumulator.hasToolCalls) {
+    final usageEvent = _buildUsageEvent(accumulator?.usage);
+    if (usageEvent != null) yield usageEvent;
+
+    if (accumulator?.hasToolCalls ?? false) {
       yield ToolCallsEvent(
-        accumulator.toolCalls
+        accumulator!.toolCalls
             .map((tc) => CompletedToolCall(
                   id: tc.id,
                   name: tc.function.name,
                   arguments: tc.function.arguments,
                 ))
             .toList(),
-        reasoningContent: accumulator.reasoningContent.isNotEmpty
+        reasoningContent: accumulator!.reasoningContent.isNotEmpty
             ? accumulator.reasoningContent
             : null,
         textContent: accumulator.toChatCompletion().text,
@@ -183,4 +212,14 @@ class LlmClient implements LlmClientBase {
       rethrow;
     }
   }
+}
+
+UsageEvent? _buildUsageEvent(oai.Usage? usage) {
+  if (usage == null) return null;
+  return UsageEvent(
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens ?? 0,
+    totalTokens: usage.totalTokens,
+    cachedTokens: usage.promptTokensDetails?.cachedTokens,
+  );
 }

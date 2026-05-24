@@ -12,6 +12,9 @@ class ChatStreamingState {
   final List<DocumentChange> documentChanges;
   final bool isReasoningActive;
   final bool isInThinkTag;
+  final int contextTokens;
+  final int completionTokens;
+  final int totalPromptTokens;
 
   const ChatStreamingState({
     required this.chatId,
@@ -23,6 +26,9 @@ class ChatStreamingState {
     this.documentChanges = const [],
     this.isReasoningActive = false,
     this.isInThinkTag = false,
+    this.contextTokens = 0,
+    this.completionTokens = 0,
+    this.totalPromptTokens = 0,
   });
 
   ChatStreamingState copyWith({
@@ -34,6 +40,9 @@ class ChatStreamingState {
     List<DocumentChange>? documentChanges,
     bool? isReasoningActive,
     bool? isInThinkTag,
+    int? contextTokens,
+    int? completionTokens,
+    int? totalPromptTokens,
   }) {
     return ChatStreamingState(
       chatId: chatId,
@@ -45,6 +54,9 @@ class ChatStreamingState {
       documentChanges: documentChanges ?? this.documentChanges,
       isReasoningActive: isReasoningActive ?? this.isReasoningActive,
       isInThinkTag: isInThinkTag ?? this.isInThinkTag,
+      contextTokens: contextTokens ?? this.contextTokens,
+      completionTokens: completionTokens ?? this.completionTokens,
+      totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
     );
   }
 

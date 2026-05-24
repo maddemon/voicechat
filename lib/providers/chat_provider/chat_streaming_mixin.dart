@@ -110,6 +110,75 @@ mixin ChatStreamingMixin on ChangeNotifier {
   bool _isBackgroundStreaming = false;
   bool get isBackgroundStreaming => _isBackgroundStreaming;
 
+  int _contextTokens = 0;
+  int _completionTokens = 0;
+  int _maxContextTokens = 0;
+  int? _cachedTokens;
+  int _totalPromptTokens = 0;
+
+  int get contextTokens => _contextTokens;
+  int get completionTokens => _completionTokens;
+  int get maxContextTokens => _maxContextTokens;
+  int? get cachedTokens => _cachedTokens;
+  int get totalPromptTokens => _totalPromptTokens;
+
+  void onUsageReceived(int promptTokens, int completionTokens, int totalTokens,
+      {int? cachedTokens}) {
+    _contextTokens = promptTokens;
+    _completionTokens += completionTokens;
+    _totalPromptTokens += promptTokens;
+    if (cachedTokens != null) {
+      _cachedTokens = (_cachedTokens ?? 0) + cachedTokens;
+    }
+    if (!_isBackgroundStreaming) {
+      _saveStreamingSnapshot();
+      notify();
+    }
+  }
+
+  void resetUsageTokens() {
+    _contextTokens = 0;
+    _completionTokens = 0;
+    _cachedTokens = null;
+    _totalPromptTokens = 0;
+  }
+
+  void setUsageTokensFromHistory({
+    required int promptTokens,
+    required int completionTokens,
+    int? cachedTokens,
+    int totalPromptTokens = 0,
+  }) {
+    _contextTokens = promptTokens;
+    _completionTokens = completionTokens;
+    _cachedTokens = cachedTokens;
+    _totalPromptTokens =
+        totalPromptTokens > 0 ? totalPromptTokens : promptTokens;
+  }
+
+  void setMaxContextTokens(int maxTokens) {
+    final oldMax = _maxContextTokens;
+    _maxContextTokens = maxTokens;
+    if (oldMax > 0 && oldMax != maxTokens) {
+      final oldRatio = _contextTokens / oldMax;
+      _contextTokens = (_maxContextTokens * oldRatio * 0.5).toInt();
+      _completionTokens = 0;
+      _cachedTokens = null;
+      _totalPromptTokens = 0;
+    }
+  }
+
+  double get contextUsageRatio =>
+      _maxContextTokens > 0 ? _contextTokens / _maxContextTokens : 0.0;
+
+  double get cacheHitRate => _cachedTokens != null && _totalPromptTokens > 0
+      ? _cachedTokens! / _totalPromptTokens
+      : 0.0;
+
+  void setContextTokensFromHistory(int tokens) {
+    _contextTokens = tokens;
+  }
+
   void freezeWithoutNotify() {
     if (_activeStreamingChatId == null) return;
     _isBackgroundStreaming = true;
@@ -139,6 +208,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
           documentChanges: List.from(_documentChanges),
           isReasoningActive: _isReasoningActive,
           isInThinkTag: _isInThinkTag,
+          contextTokens: _contextTokens,
+          completionTokens: _completionTokens,
+          totalPromptTokens: _totalPromptTokens,
         );
       }
       return;
@@ -154,6 +226,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
       documentChanges: List.from(_documentChanges),
       isReasoningActive: _isReasoningActive,
       isInThinkTag: _isInThinkTag,
+      contextTokens: _contextTokens,
+      completionTokens: _completionTokens,
+      totalPromptTokens: _totalPromptTokens,
     );
   }
 
@@ -169,6 +244,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
       _thinkingSteps = [];
       _toolCallStatuses = [];
       _documentChanges = [];
+      _contextTokens = 0;
+      _completionTokens = 0;
+      _cachedTokens = null;
+      _totalPromptTokens = 0;
       _activeStreamingChatId = null;
       return;
     }
@@ -180,6 +259,10 @@ mixin ChatStreamingMixin on ChangeNotifier {
     _thinkingSteps = List.from(saved.thinkingSteps);
     _toolCallStatuses = List.from(saved.toolCallStatuses);
     _documentChanges = List.from(saved.documentChanges);
+    _contextTokens = saved.contextTokens;
+    _completionTokens = saved.completionTokens;
+    _cachedTokens = null;
+    _totalPromptTokens = saved.contextTokens;
     _activeStreamingChatId = chatId;
     _tokenBuffer.clear();
     _reasoningBuffer.clear();
@@ -302,6 +385,9 @@ mixin ChatStreamingMixin on ChangeNotifier {
       documentChanges: baseDocumentChanges,
       isReasoningActive: _isReasoningActive,
       isInThinkTag: _isInThinkTag,
+      contextTokens: _contextTokens,
+      completionTokens: _completionTokens,
+      totalPromptTokens: _totalPromptTokens,
     );
   }
 

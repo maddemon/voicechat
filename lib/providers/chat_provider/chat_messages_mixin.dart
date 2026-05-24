@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as dev;
 
+import '../../config/model_registry.dart';
 import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/message.dart';
@@ -137,6 +138,23 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     try {
       messages = await repository.getHistory(currentChat!.id);
       state = ChatState.idle;
+
+      if (maxContextTokens == 0) {
+        setMaxContextTokens(ModelRegistry.get('').maxContextTokens);
+      }
+
+      final lastAssistant =
+          messages.where((m) => m.role == MessageRole.assistant).lastOrNull;
+      if (lastAssistant != null && lastAssistant.promptTokens > 0) {
+        setUsageTokensFromHistory(
+          promptTokens: lastAssistant.promptTokens,
+          completionTokens: lastAssistant.completionTokens,
+          cachedTokens: lastAssistant.cachedTokens,
+          totalPromptTokens: lastAssistant.totalPromptTokens,
+        );
+      } else {
+        resetUsageTokens();
+      }
     } catch (e, stackTrace) {
       errorMessage = ErrorHandler.handleError(e, stackTrace);
       state = ChatState.error;
@@ -163,6 +181,11 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
     final chatId = currentChat!.id;
 
     setActiveStreamingChatId(chatId);
+
+    final model = settings?.model ?? project.model;
+    final modelInfo = ModelRegistry.get(model);
+    setMaxContextTokens(modelInfo.maxContextTokens);
+    resetUsageTokens();
 
     final userMessage = await repository.saveUserMessage(
       chatId: chatId,
@@ -208,6 +231,14 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
               } else {
                 writeTokenToBuffer(token);
               }
+            case ChatUsageEvent(
+                :final promptTokens,
+                :final completionTokens,
+                :final totalTokens,
+                :final cachedTokens,
+              ):
+              onUsageReceived(promptTokens, completionTokens, totalTokens,
+                  cachedTokens: cachedTokens);
             case ChatToolCallsStartedEvent(:final toolCalls):
               onToolCallsStarted(toolCalls);
             case ChatToolCallCompletedEvent(
@@ -232,7 +263,36 @@ mixin ChatMessagesMixin on ChatStreamingMixin {
         onDone: () async {
           if (streamSubscription == null) return;
           final savedContent = fullStreamingContent;
+          final savedCompletionTokens = completionTokens;
+          final savedContextTokens = contextTokens;
+          final savedCachedTokens = cachedTokens;
+          final savedTotalPromptTokens = totalPromptTokens;
           await finalizeStreaming(isIncomplete: false);
+
+          if (savedCompletionTokens > 0 || savedContextTokens > 0) {
+            final lastAssistant = messages
+                .where((m) => m.role == MessageRole.assistant)
+                .lastOrNull;
+            if (lastAssistant != null) {
+              final idx = messages.indexWhere((m) => m.id == lastAssistant.id);
+              if (idx >= 0) {
+                messages[idx] = lastAssistant.copyWith(
+                  completionTokens: savedCompletionTokens,
+                  promptTokens: savedContextTokens,
+                  cachedTokens: savedCachedTokens,
+                  totalPromptTokens: savedTotalPromptTokens,
+                );
+              }
+              await repository.updateMessageTokenUsage(
+                messageId: lastAssistant.id,
+                completionTokens: savedCompletionTokens,
+                promptTokens: savedContextTokens,
+                cachedTokens: savedCachedTokens,
+                totalPromptTokens: savedTotalPromptTokens,
+              );
+              notify();
+            }
+          }
 
           if (isFirstMessage && savedContent.isNotEmpty) {
             final titleContext = '$content\n$savedContent';

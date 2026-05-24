@@ -55,6 +55,10 @@ class ChatMessage {
   final List<QuestionOption> questionOptions;
   final List<ThinkingStep> thinkingSteps;
   final bool isIncomplete;
+  final int completionTokens;
+  final int promptTokens;
+  final int? cachedTokens;
+  final int totalPromptTokens;
 
   ChatMessage({
     String? id,
@@ -68,6 +72,10 @@ class ChatMessage {
     this.questionOptions = const [],
     this.thinkingSteps = const [],
     this.isIncomplete = false,
+    this.completionTokens = 0,
+    this.promptTokens = 0,
+    this.cachedTokens,
+    this.totalPromptTokens = 0,
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -90,6 +98,10 @@ class ChatMessage {
     List<QuestionOption>? questionOptions,
     List<ThinkingStep>? thinkingSteps,
     bool? isIncomplete,
+    int? completionTokens,
+    int? promptTokens,
+    int? cachedTokens,
+    int? totalPromptTokens,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -103,6 +115,10 @@ class ChatMessage {
       questionOptions: questionOptions ?? this.questionOptions,
       thinkingSteps: thinkingSteps ?? this.thinkingSteps,
       isIncomplete: isIncomplete ?? this.isIncomplete,
+      completionTokens: completionTokens ?? this.completionTokens,
+      promptTokens: promptTokens ?? this.promptTokens,
+      cachedTokens: cachedTokens ?? this.cachedTokens,
+      totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
     );
   }
 }
@@ -130,11 +146,25 @@ List<_SystemEntry> _buildContextEntries({
   if (systemPrompt.isNotEmpty) {
     entries.add(_SystemEntry(systemPrompt));
   }
+  if (documents != null && documents.isNotEmpty) {
+    final docNames = documents.join(', ');
+    entries.add(
+      _SystemEntry(
+        '你有以下参考文档可供查阅：$docNames。'
+        '需要详细内容时，请使用 read_document 工具读取文档全文。',
+      ),
+    );
+  }
   if (projectSummary != null && projectSummary.isNotEmpty) {
     entries.add(_SystemEntry('【项目进展】$projectSummary'));
   }
   if (chatSummary != null && chatSummary.isNotEmpty) {
     entries.add(_SystemEntry('【本次对话背景】$chatSummary'));
+  }
+  if (focusDocument != null && focusDocument.isNotEmpty) {
+    entries.add(
+      _SystemEntry('当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。'),
+    );
   }
   if (documentIndex != null && documentIndex.isNotEmpty) {
     entries.add(_SystemEntry('【项目文档】\n$documentIndex'));
@@ -145,20 +175,6 @@ List<_SystemEntry> _buildContextEntries({
   if (otherChatSummaries != null && otherChatSummaries.isNotEmpty) {
     entries.add(_SystemEntry('【其他对话】\n$otherChatSummaries'));
   }
-  if (focusDocument != null && focusDocument.isNotEmpty) {
-    entries.add(
-      _SystemEntry('当前焦点文档：$focusDocument。用户说"修改文档"时默认指此文档。'),
-    );
-  }
-  if (documents != null && documents.isNotEmpty) {
-    final docNames = documents.join(', ');
-    entries.add(
-      _SystemEntry(
-        '你有以下参考文档可供查阅：$docNames。'
-        '需要详细内容时，请使用 read_document 工具读取文档全文。',
-      ),
-    );
-  }
   if (searchEnabled) {
     entries.add(
       _SystemEntry(
@@ -168,6 +184,29 @@ List<_SystemEntry> _buildContextEntries({
     );
   }
   return entries;
+}
+
+List<ChatMessage> _truncateHistoryByTokens(
+  List<ChatMessage> history,
+  int maxTokens, {
+  int tokensPerMessage = 50,
+}) {
+  if (history.isEmpty) return history;
+  var used = 0;
+  final kept = <ChatMessage>[];
+  for (var i = history.length - 1; i >= 0; i--) {
+    final est = _estimateMessageTokens(history[i], tokensPerMessage);
+    if (used + est > maxTokens && kept.isNotEmpty) break;
+    kept.insert(0, history[i]);
+    used += est;
+  }
+  return kept;
+}
+
+int _estimateMessageTokens(ChatMessage msg, int fallback) {
+  if (msg.content.isEmpty) return fallback;
+  final est = (msg.content.length * 0.6).ceil();
+  return est < (fallback ~/ 2) ? fallback ~/ 2 : est;
 }
 
 List<ChatMessage> _truncateHistory(
@@ -192,6 +231,7 @@ List<oai.ChatMessage> buildApiContextMessages({
   String? documentIndex,
   String? memoryContext,
   String? otherChatSummaries,
+  int? maxHistoryTokens,
 }) {
   final entries = _buildContextEntries(
     systemPrompt: systemPrompt,
@@ -211,7 +251,10 @@ List<oai.ChatMessage> buildApiContextMessages({
   for (final entry in entries) {
     messages.add(oai.ChatMessage.system(entry.content));
   }
-  for (final msg in _truncateHistory(history, maxHistoryLength)) {
+  final truncatedHistory = maxHistoryTokens != null && maxHistoryTokens > 0
+      ? _truncateHistoryByTokens(history, maxHistoryTokens)
+      : _truncateHistory(history, maxHistoryLength);
+  for (final msg in truncatedHistory) {
     if (msg.role == MessageRole.user) {
       messages.add(oai.ChatMessage.user(msg.content));
     } else {

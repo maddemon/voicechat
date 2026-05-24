@@ -41,6 +41,19 @@ class ChatToolCallCompletedEvent extends ChatStreamEvent {
   });
 }
 
+class ChatUsageEvent extends ChatStreamEvent {
+  final int promptTokens;
+  final int completionTokens;
+  final int totalTokens;
+  final int? cachedTokens;
+  ChatUsageEvent({
+    required this.promptTokens,
+    required this.completionTokens,
+    required this.totalTokens,
+    this.cachedTokens,
+  });
+}
+
 class ChatStreamMixin {
   LlmClient? _llmClient;
   final SearchService _searchService;
@@ -83,6 +96,7 @@ class ChatStreamMixin {
     String? documentIndex,
     String? memoryContext,
     String? otherChatSummaries,
+    int? maxHistoryTokens,
   }) async {
     final docDisplayNames =
         await _contextBuilder.getDocumentDisplayNames(project);
@@ -98,6 +112,7 @@ class ChatStreamMixin {
       documentIndex: documentIndex,
       memoryContext: memoryContext,
       otherChatSummaries: otherChatSummaries,
+      maxHistoryTokens: maxHistoryTokens,
     );
   }
 
@@ -133,12 +148,17 @@ class ChatStreamMixin {
       temperature: project.temperature,
       deepThinkingEnabled: deepThinkingEnabled,
     )) {
-      if (event is TextTokenEvent) {
-        if (event.isReasoning) {
-          yield '${AppConfig.thinkTag}${event.token}${AppConfig.thinkEndTag}';
-        } else {
-          yield event.token;
-        }
+      switch (event) {
+        case TextTokenEvent(:final token, :final isReasoning):
+          if (isReasoning) {
+            yield '${AppConfig.thinkTag}$token${AppConfig.thinkEndTag}';
+          } else {
+            yield token;
+          }
+        case UsageEvent _:
+          break;
+        case ToolCallsEvent _:
+          break;
       }
     }
   }
@@ -165,6 +185,7 @@ class ChatStreamMixin {
     String? documentIndex;
     String? memoryContext;
     String? otherChatSummaries;
+    int? maxHistoryTokens;
 
     if (contextInjectionEnabled) {
       final injections = await _contextBuilder.buildContextInjections(
@@ -175,8 +196,13 @@ class ChatStreamMixin {
         currentChatId: currentChatId,
       );
       documentIndex = injections.documentIndex;
-      memoryContext = injections.memoryContext;
-      otherChatSummaries = injections.otherChatSummaries;
+      // TODO: memoryContext 和 otherChatSummaries 每次请求内容不同，
+      // 导致 system prompt 前缀变化，DeepSeek 前缀缓存无法命中。
+      // 后续需要将动态内容移到 prompt 末尾（user message 前），
+      // 保持静态前缀不变以利用缓存。暂不注入。
+      // memoryContext = injections.memoryContext;
+      // otherChatSummaries = injections.otherChatSummaries;
+      maxHistoryTokens = injections.maxHistoryTokens;
     }
 
     var currentMessages = await buildContext(
@@ -189,6 +215,7 @@ class ChatStreamMixin {
       documentIndex: documentIndex,
       memoryContext: memoryContext,
       otherChatSummaries: otherChatSummaries,
+      maxHistoryTokens: maxHistoryTokens,
     );
 
     final searchEnabled = _searchService.hasApiKey;
@@ -226,6 +253,18 @@ class ChatStreamMixin {
         switch (event) {
           case TextTokenEvent(:final token, :final isReasoning):
             yield ChatTextEvent(token, isReasoning: isReasoning);
+          case UsageEvent(
+              :final promptTokens,
+              :final completionTokens,
+              :final totalTokens,
+              :final cachedTokens
+            ):
+            yield ChatUsageEvent(
+              promptTokens: promptTokens,
+              completionTokens: completionTokens,
+              totalTokens: totalTokens,
+              cachedTokens: cachedTokens,
+            );
           case ToolCallsEvent(
               :final toolCalls,
               :final reasoningContent,

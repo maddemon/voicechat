@@ -12,6 +12,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/tts_provider.dart';
 import '../../utils/markdown_style_builder.dart';
+import '../../utils/token_format.dart';
 import '../../widgets/document_changes_panel.dart';
 import '../../widgets/empty_chat_view.dart';
 import '../../widgets/optimized_chat_list.dart';
@@ -130,6 +131,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 List<domain.DocumentChange> documentChanges = const [],
                 List<ThinkingStep> thinkingSteps = const [],
                 bool isIncomplete = false,
+                int completionTokens = 0,
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -209,6 +211,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                               .watch<ProjectProvider>()
                               .currentProject
                               .id,
+                          completionTokens: completionTokens,
                         ),
                     ],
                   ),
@@ -275,6 +278,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 documentChanges: domainMsg?.documentChanges ?? [],
                 thinkingSteps: domainMsg?.thinkingSteps ?? [],
                 isIncomplete: domainMsg?.isIncomplete ?? false,
+                completionTokens: domainMsg?.completionTokens ?? 0,
               );
             },
           ),
@@ -289,10 +293,16 @@ class _ChatMessageListState extends State<ChatMessageList> {
 class _AssistantMessageActions extends StatelessWidget {
   final String text;
   final String projectId;
-  const _AssistantMessageActions({required this.text, required this.projectId});
+  final int completionTokens;
+  const _AssistantMessageActions({
+    required this.text,
+    required this.projectId,
+    this.completionTokens = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Consumer<TtsProvider>(
       builder: (context, ttsProvider, _) {
         return Padding(
@@ -312,31 +322,14 @@ class _AssistantMessageActions extends StatelessWidget {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        ttsProvider.isSpeaking
-                            ? Icons.stop_circle_outlined
-                            : Icons.volume_up_outlined,
-                        size: 14,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        ttsProvider.isSpeaking ? '停止' : '朗读',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    ttsProvider.isSpeaking
+                        ? Icons.stop_circle_outlined
+                        : Icons.volume_up_outlined,
+                    size: 14,
+                    color: ttsProvider.isSpeaking
+                        ? colorScheme.primary
+                        : colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -355,29 +348,10 @@ class _AssistantMessageActions extends StatelessWidget {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.copy_outlined,
-                        size: 14,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '复制',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.copy_outlined,
+                    size: 14,
+                    color: colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -403,32 +377,24 @@ class _AssistantMessageActions extends StatelessWidget {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.star_outline,
-                        size: 14,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '收藏',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.star_outline,
+                    size: 14,
+                    color: colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               ),
+              if (completionTokens > 0)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    formatTokens(completionTokens),
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ),
         );

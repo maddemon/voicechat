@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration {
@@ -143,6 +143,32 @@ class AppDatabase extends _$AppDatabase {
           try {
             await customStatement(
               'ALTER TABLE messages ADD COLUMN is_incomplete INTEGER NOT NULL DEFAULT 0',
+            );
+          } catch (_) {}
+        }
+        if (from <= 13) {
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN completion_tokens INTEGER NOT NULL DEFAULT 0',
+            );
+          } catch (_) {}
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN prompt_tokens INTEGER NOT NULL DEFAULT 0',
+            );
+          } catch (_) {}
+        }
+        if (from <= 14) {
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN cached_tokens INTEGER',
+            );
+          } catch (_) {}
+        }
+        if (from <= 15) {
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN total_prompt_tokens INTEGER NOT NULL DEFAULT 0',
             );
           } catch (_) {}
         }

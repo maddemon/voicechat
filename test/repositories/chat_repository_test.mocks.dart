@@ -360,6 +360,30 @@ class MockMessageDao extends _i1.Mock implements _i10.MessageDao {
       ) as _i7.Future<void>);
 
   @override
+  _i7.Future<void> updateTokenUsage({
+    required String? messageId,
+    required int? completionTokens,
+    required int? promptTokens,
+    int? cachedTokens,
+    int? totalPromptTokens = 0,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateTokenUsage,
+          [],
+          {
+            #messageId: messageId,
+            #completionTokens: completionTokens,
+            #promptTokens: promptTokens,
+            #cachedTokens: cachedTokens,
+            #totalPromptTokens: totalPromptTokens,
+          },
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
   _i7.Future<List<_i10.MessageSearchResult>> searchMessagesByKeyword({
     required String? projectId,
     required String? keyword,
@@ -662,6 +686,32 @@ class MockMemoryService extends _i1.Mock implements _i13.MemoryService {
         Invocation.method(
           #forgetById,
           [id],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<List<_i5.MemoryRow>> getAll() => (super.noSuchMethod(
+        Invocation.method(
+          #getAll,
+          [],
+        ),
+        returnValue: _i7.Future<List<_i5.MemoryRow>>.value(<_i5.MemoryRow>[]),
+      ) as _i7.Future<List<_i5.MemoryRow>>);
+
+  @override
+  _i7.Future<void> updateContent(
+    String? id,
+    String? content,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateContent,
+          [
+            id,
+            content,
+          ],
         ),
         returnValue: _i7.Future<void>.value(),
         returnValueForMissingStub: _i7.Future<void>.value(),

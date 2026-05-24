@@ -236,6 +236,22 @@ class ChatRepository {
     await _summaryMixin.updateChatSummary(chatId);
   }
 
+  Future<void> updateMessageTokenUsage({
+    required String messageId,
+    required int completionTokens,
+    required int promptTokens,
+    int? cachedTokens,
+    int totalPromptTokens = 0,
+  }) async {
+    await _messageDao.updateTokenUsage(
+      messageId: messageId,
+      completionTokens: completionTokens,
+      promptTokens: promptTokens,
+      cachedTokens: cachedTokens,
+      totalPromptTokens: totalPromptTokens,
+    );
+  }
+
   Future<String> generateProjectSummary(String projectId) async {
     return await _summaryMixin.generateProjectSummary(projectId);
   }
