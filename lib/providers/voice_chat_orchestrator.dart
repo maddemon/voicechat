@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show sqrt;
 
 import 'package:flutter/foundation.dart';
 
@@ -24,6 +25,20 @@ import 'voice_chat/voice_chat_project_handler.dart';
 import 'voice_chat_service_provider.dart';
 
 export 'voice_chat/voice_chat_llm_handler.dart' show ConversationMode;
+
+class InvalidSpeechNotifier {
+  final StreamController<void> _controller = StreamController<void>.broadcast();
+
+  Stream<void> get stream => _controller.stream;
+
+  void notify() {
+    _controller.add(null);
+  }
+
+  void dispose() {
+    _controller.close();
+  }
+}
 
 enum ConvState {
   idle,
@@ -99,6 +114,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
   final VoiceChatLlmHandler _llmHandler = VoiceChatLlmHandler();
   final VoiceChatMemoryHandler _memoryHandler = VoiceChatMemoryHandler();
   final VoiceChatProjectHandler _projectHandler = VoiceChatProjectHandler();
+  final InvalidSpeechNotifier invalidSpeechNotifier = InvalidSpeechNotifier();
+  final ValueNotifier<double> vadAmplitude = ValueNotifier<double>(0.0);
 
   ChatProvider? _chatProvider;
   TtsProvider? _ttsProvider;
@@ -118,6 +135,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
 
   StreamSubscription? _vadEventSubscription;
   StreamSubscription? _asrResultSubscription;
+  StreamSubscription? _amplitudeSubscription;
   StreamSubscription? _bargeInConfirmationSubscription;
   StreamSubscription? _bargeInAudioSubscription;
   Timer? _memoryGenerationTimer;
@@ -359,6 +377,13 @@ class VoiceChatOrchestrator extends ChangeNotifier {
       _onAsrResult(text);
     });
 
+    _amplitudeSubscription = _vadAsrService.audioChunkStream.listen((chunk) {
+      if (chunk.isEmpty) return;
+      final sum = chunk.map((s) => s * s).reduce((a, b) => a + b);
+      final rms = sqrt(sum / chunk.length);
+      vadAmplitude.value = (rms * 10.0).clamp(0.0, 1.0);
+    });
+
     await _vadAsrService.startListening();
     debugPrint(
         '[Orchestrator] _startVadListening 完成, isListening=${_vadAsrService.isListening}, vadSub=${_vadEventSubscription != null}, asrSub=${_asrResultSubscription != null}');
@@ -420,6 +445,7 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     if (!filterResult.isValid) {
       debugPrint(
           '[Orchestrator] 无语义文本，丢弃: "$asrText" (匹配规则: ${filterResult.matchedRules})');
+      invalidSpeechNotifier.notify();
       _transitionTo(ConvState.listening);
       return;
     }
@@ -648,6 +674,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _vadEventSubscription = null;
     _asrResultSubscription?.cancel();
     _asrResultSubscription = null;
+    _amplitudeSubscription?.cancel();
+    _amplitudeSubscription = null;
   }
 
   void _cancelAllSubscriptions() {
@@ -894,6 +922,8 @@ class VoiceChatOrchestrator extends ChangeNotifier {
     _memoryGenerationTimer?.cancel();
     _cancelAllSubscriptions();
     _vadAsrService.dispose();
+    invalidSpeechNotifier.dispose();
+    vadAmplitude.dispose();
     super.dispose();
   }
 }

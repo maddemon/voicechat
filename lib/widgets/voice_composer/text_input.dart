@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'animated_text_field.dart';
+import 'conversation_mode_icon.dart';
 
 class TextInputWidget extends StatelessWidget {
   final ThemeData theme;
@@ -13,9 +14,7 @@ class TextInputWidget extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onToggleMaximize;
   final VoidCallback onActivateTextField;
-  final VoidCallback onToggleInputMode;
   final Future<void> Function(String) onSubmit;
-  final VoidCallback onStop;
   final VoidCallback onShowPlusMenu;
 
   const TextInputWidget({
@@ -30,9 +29,7 @@ class TextInputWidget extends StatelessWidget {
     required this.focusNode,
     required this.onToggleMaximize,
     required this.onActivateTextField,
-    required this.onToggleInputMode,
     required this.onSubmit,
-    required this.onStop,
     required this.onShowPlusMenu,
   });
 
@@ -43,7 +40,7 @@ class TextInputWidget extends StatelessWidget {
       builder: (context, value, child) {
         final currentLines = value.text.split('\n').length.clamp(1, maxLines);
         final hasText = value.text.isNotEmpty;
-        final showSend = hasText || isStreaming;
+        final showSend = hasText;
         final showExpand = currentLines >= maxLines || isMaximized;
 
         if (isMaximized) {
@@ -116,15 +113,9 @@ class TextInputWidget extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Align(
+            const Align(
               alignment: Alignment.bottomCenter,
-              child: IconButton(
-                icon: const Icon(Icons.mic_outlined, size: 20),
-                onPressed: onToggleInputMode,
-                tooltip: '切换到语音输入',
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
-              ),
+              child: ConversationModeIcon(),
             ),
             Expanded(
               child: AnimatedTextField(
@@ -144,15 +135,11 @@ class TextInputWidget extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: IconButton(
                   icon: Icon(
-                    isStreaming
-                        ? Icons.stop_circle
-                        : Icons.arrow_circle_up_outlined,
-                    color: isStreaming ? Colors.red : theme.colorScheme.primary,
+                    Icons.arrow_circle_up_outlined,
+                    color: theme.colorScheme.primary,
                   ),
-                  onPressed: isStreaming
-                      ? onStop
-                      : () => onSubmit(textController.text),
-                  tooltip: isStreaming ? '停止' : '发送',
+                  onPressed: () => onSubmit(textController.text),
+                  tooltip: '发送',
                   padding: const EdgeInsets.all(6),
                   constraints: const BoxConstraints(),
                 ),
@@ -197,12 +184,11 @@ class TextInputWidget extends StatelessWidget {
         if (showSend)
           IconButton(
             icon: Icon(
-              isStreaming ? Icons.stop_circle : Icons.arrow_circle_up_outlined,
-              color: isStreaming ? Colors.red : theme.colorScheme.primary,
+              Icons.arrow_circle_up_outlined,
+              color: theme.colorScheme.primary,
             ),
-            onPressed:
-                isStreaming ? onStop : () => onSubmit(textController.text),
-            tooltip: isStreaming ? '停止' : '发送',
+            onPressed: () => onSubmit(textController.text),
+            tooltip: '发送',
             padding: const EdgeInsets.all(6),
             constraints: const BoxConstraints(),
           ),

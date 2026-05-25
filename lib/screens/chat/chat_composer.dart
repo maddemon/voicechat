@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/amplitude_bridge.dart';
 import '../../providers/recording_provider.dart';
-import '../../providers/input_mode_provider.dart';
+import '../../providers/voice_chat_orchestrator.dart';
+import '../../widgets/recording_indicator_bar.dart';
 import '../../widgets/voice_composer.dart';
-import '../../widgets/voice_recording_overlay.dart';
 
-/// ChatScreen 底部的输入区域
-/// 包含 VoiceComposer 和录音遮罩
 class ChatComposer extends StatefulWidget {
   final TextEditingController textController;
   final FocusNode focusNode;
@@ -42,81 +44,157 @@ class ChatComposer extends StatefulWidget {
 
 class _ChatComposerState extends State<ChatComposer> {
   bool _isComposerMaximized = false;
+  RecordingIndicatorState _indicatorState = RecordingIndicatorState.hidden;
+  final AmplitudeBridge _amplitudeBridge = AmplitudeBridge();
+  StreamSubscription? _invalidSpeechSub;
+  StreamSubscription? _cancelSub;
+  Timer? _autoHideTimer;
 
-  void _syncInputMode(bool isVoiceMode) {
-    final inputModeProvider = context.read<InputModeProvider>();
-    if (isVoiceMode && inputModeProvider.isKeyboardMode) {
-      inputModeProvider.switchToVoice();
-    } else if (!isVoiceMode && inputModeProvider.isVoiceMode) {
-      inputModeProvider.switchToKeyboard();
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initAmplitudeBridge();
+      _listenToCancelEvents();
+      _listenToInvalidSpeech();
+    });
+  }
+
+  void _initAmplitudeBridge() {
+    if (!mounted) return;
+    final recordingProvider = context.read<RecordingProvider>();
+    final orchestrator = context.read<VoiceChatOrchestrator>();
+    _amplitudeBridge.connectRecordingProvider(recordingProvider);
+    _amplitudeBridge.connectVadOrchestrator(orchestrator);
+  }
+
+  void _listenToCancelEvents() {
+    if (!mounted) return;
+    final recordingProvider = context.read<RecordingProvider>();
+    _cancelSub = recordingProvider.cancelEvent.listen((_) {
+      setState(() {
+        _indicatorState = RecordingIndicatorState.cancelling;
+      });
+      _startAutoHideTimer();
+    });
+  }
+
+  void _listenToInvalidSpeech() {
+    if (!mounted) return;
+    final orchestrator = context.read<VoiceChatOrchestrator>();
+    _invalidSpeechSub = orchestrator.invalidSpeechNotifier.stream.listen((_) {
+      setState(() {
+        _indicatorState = RecordingIndicatorState.invalidSpeech;
+      });
+      _startAutoHideTimer();
+    });
+  }
+
+  void _startAutoHideTimer() {
+    _autoHideTimer?.cancel();
+    _autoHideTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        setState(() {
+          _indicatorState = RecordingIndicatorState.hidden;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoHideTimer?.cancel();
+    _invalidSpeechSub?.cancel();
+    _cancelSub?.cancel();
+    _amplitudeBridge.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final inputModeProvider = context.watch<InputModeProvider>();
-    final composor = Stack(
-      clipBehavior: Clip.none,
+    final recordingProvider = context.watch<RecordingProvider>();
+    final orchestrator = context.watch<VoiceChatOrchestrator>();
+    _syncIndicatorState(recordingProvider, orchestrator);
+
+    final isLongPress = recordingProvider.isRecordingUI;
+    final isVadRecording =
+        !isLongPress && orchestrator.mode == ConversationMode.recording;
+    final hintText = isLongPress
+        ? '松开发送，上滑取消'
+        : isVadRecording
+            ? '录音中'
+            : null;
+
+    final indicatorBar = RecordingIndicatorBar(
+      amplitudeNotifier: _amplitudeBridge.amplitude,
+      state: _indicatorState,
+      hint: hintText,
+    );
+
+    final composor = VoiceComposer(
+      key: widget.composorKey,
+      textController: widget.textController,
+      focusNode: widget.focusNode,
+      isStreaming: widget.isStreaming,
+      hintText: '输入消息或按住说话',
+      onSend: (text) async {
+        widget.onSend(text);
+      },
+      onStop: widget.onStop,
+      onVoiceStart: () async {
+        widget.onVoiceStart();
+      },
+      onVoiceEnd: () async {
+        widget.onVoiceEnd();
+      },
+      onMaximizeChanged: (maximized) {
+        setState(() {
+          _isComposerMaximized = maximized;
+          widget.onMaximizeChanged(maximized);
+        });
+      },
+      deepThinkingEnabled: widget.deepThinkingEnabled,
+      onDeepThinkingChanged: widget.onDeepThinkingChanged,
+    );
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        VoiceComposer(
-          key: widget.composorKey,
-          textController: widget.textController,
-          focusNode: widget.focusNode,
-          isStreaming: widget.isStreaming,
-          hintText: '输入消息或按住说话',
-          onSend: (text) async {
-            _syncInputMode(false);
-            widget.onSend(text);
-          },
-          onStop: widget.onStop,
-          onVoiceStart: () async {
-            _syncInputMode(true);
-            widget.onVoiceStart();
-          },
-          onVoiceEnd: () async {
-            _syncInputMode(false);
-            widget.onVoiceEnd();
-          },
-          onMaximizeChanged: (maximized) {
-            setState(() {
-              _isComposerMaximized = maximized;
-              widget.onMaximizeChanged(maximized);
-            });
-          },
-          deepThinkingEnabled: widget.deepThinkingEnabled,
-          onDeepThinkingChanged: widget.onDeepThinkingChanged,
-          initialVoiceMode: inputModeProvider.isVoiceMode,
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Consumer<RecordingProvider>(
-            builder: (context, recordingProvider, _) {
-              return AnimatedSwitcher(
-                duration: const Duration(milliseconds: 150),
-                reverseDuration: const Duration(milliseconds: 100),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: recordingProvider.isRecordingUI
-                    ? const KeyedSubtree(
-                        key: ValueKey('overlay'),
-                        child: VoiceRecordingOverlay(),
-                      )
-                    : const KeyedSubtree(
-                        key: ValueKey('empty'),
-                        child: SizedBox.shrink(),
-                      ),
-              );
-            },
-          ),
-        ),
+        indicatorBar,
+        composor,
       ],
     );
 
     if (_isComposerMaximized) {
-      return Expanded(child: composor);
+      return Expanded(child: column);
     }
-    return composor;
+    return column;
+  }
+
+  void _syncIndicatorState(
+      RecordingProvider recordingProvider,
+      VoiceChatOrchestrator orchestrator) {
+    if (_indicatorState == RecordingIndicatorState.cancelling ||
+        _indicatorState == RecordingIndicatorState.invalidSpeech) {
+      return;
+    }
+
+    RecordingIndicatorState newState;
+    if (recordingProvider.isCancelling) {
+      newState = RecordingIndicatorState.cancelling;
+    } else if (recordingProvider.isRecordingUI) {
+      newState = RecordingIndicatorState.recording;
+    } else if (orchestrator.mode == ConversationMode.recording) {
+      newState = RecordingIndicatorState.recording;
+    } else {
+      newState = RecordingIndicatorState.hidden;
+    }
+
+    if (newState != _indicatorState) {
+      _indicatorState = newState;
+      if (newState == RecordingIndicatorState.cancelling) {
+        HapticFeedback.lightImpact();
+      }
+    }
   }
 }

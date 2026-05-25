@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../app_scaffold.dart';
 import '../../providers/chat_provider.dart';
-import '../../providers/voice_chat_orchestrator.dart';
 import '../../utils/token_format.dart';
 
 class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -36,7 +35,6 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: true,
       actions: [
         _buildContextProgress(context),
-        _buildBluetoothIcon(context),
         IconButton(
           icon: const Icon(Icons.add),
           onPressed: onNewChat,
@@ -172,42 +170,6 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
       ),
-    );
-  }
-
-  Widget _buildBluetoothIcon(BuildContext context) {
-    return Consumer<VoiceChatOrchestrator>(
-      builder: (context, orchestrator, _) {
-        final mode = orchestrator.mode;
-        final isInConversation = mode != ConversationMode.idle;
-
-        if (!isInConversation) {
-          return const SizedBox.shrink();
-        }
-
-        Color iconColor;
-        switch (mode) {
-          case ConversationMode.recording:
-            iconColor = Colors.green;
-          case ConversationMode.speaking:
-            iconColor = Colors.purple;
-          case ConversationMode.processing:
-            iconColor = Colors.orange;
-          case ConversationMode.listening:
-            iconColor = Colors.blue;
-          default:
-            iconColor = Colors.green;
-        }
-
-        return IconButton(
-          icon: Icon(
-            Icons.headset_mic,
-            color: iconColor,
-          ),
-          onPressed: () => orchestrator.toggleConversationMode(),
-          tooltip: '退出对话模式',
-        );
-      },
     );
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show min, pow;
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -17,6 +18,8 @@ class RecordingProvider extends ChangeNotifier {
   Timer? _amplitudeTimer;
   bool _isStarting = false;
   bool _isRecordingUI = false;
+  final StreamController<void> _cancelController =
+      StreamController<void>.broadcast();
 
   RecordingState get state => _state;
   String? get audioFilePath => _audioFilePath;
@@ -24,10 +27,11 @@ class RecordingProvider extends ChangeNotifier {
   bool get isRecordingUI => _isRecordingUI;
   double get currentAmplitude => amplitudeNotifier.value;
   bool get isCancelling => _isCancelling;
+  Stream<void> get cancelEvent => _cancelController.stream;
 
   void showRecordingUI() {
     _isRecordingUI = true;
-    amplitudeNotifier.value = -20.0;
+    amplitudeNotifier.value = 0.0;
     notifyListeners();
   }
 
@@ -130,6 +134,7 @@ class RecordingProvider extends ChangeNotifier {
 
   Future<void> cancelRecording() async {
     _isStarting = false;
+    _cancelController.add(null);
     _stopAmplitudeMonitoring();
     _state = RecordingState.idle;
     _isCancelling = false;
@@ -156,12 +161,27 @@ class RecordingProvider extends ChangeNotifier {
   }
 
   void _startAmplitudeMonitoring() {
+    _amplitudeTimer?.cancel();
     _amplitudeTimer =
         Timer.periodic(const Duration(milliseconds: 100), (_) async {
       try {
-        final amplitude = await _recorder.getAmplitude();
-        amplitudeNotifier.value = amplitude.current;
-      } catch (_) {}
+        final amp = await _recorder.getAmplitude();
+        final raw = amp.current;
+        final normalized = raw.isFinite
+            ? (raw < 0
+                ? (raw <= -60.0
+                    ? 0.0
+                    : pow(10.0, raw / 20.0).toDouble())
+                : min(raw, 1.0))
+            : 0.0;
+        amplitudeNotifier.value = normalized;
+        if (normalized > 0.01) {
+          debugPrint('amplitude: $raw -> $normalized');
+        }
+      } catch (e) {
+        debugPrint('getAmplitude error: $e');
+        amplitudeNotifier.value = 0.0;
+      }
     });
   }
 
@@ -174,6 +194,7 @@ class RecordingProvider extends ChangeNotifier {
   void dispose() {
     _amplitudeTimer?.cancel();
     amplitudeNotifier.dispose();
+    _cancelController.close();
     _recorder.dispose();
     super.dispose();
   }

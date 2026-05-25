@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/recording_provider.dart';
+import 'voice_composer/conversation_mode_icon.dart';
 import 'voice_composer/plus_menu.dart';
 import 'voice_composer/recording_gesture_controller.dart';
 import 'voice_composer/text_input.dart';
-import 'voice_composer/voice_button.dart';
 
 class VoiceComposer extends StatefulWidget {
   final TextEditingController textController;
@@ -19,7 +19,6 @@ class VoiceComposer extends StatefulWidget {
   final ValueChanged<bool>? onMaximizeChanged;
   final bool deepThinkingEnabled;
   final ValueChanged<bool>? onDeepThinkingChanged;
-  final bool initialVoiceMode;
 
   const VoiceComposer({
     super.key,
@@ -34,7 +33,6 @@ class VoiceComposer extends StatefulWidget {
     this.onMaximizeChanged,
     this.deepThinkingEnabled = false,
     this.onDeepThinkingChanged,
-    this.initialVoiceMode = true,
   });
 
   @override
@@ -47,14 +45,12 @@ class _VoiceComposerState extends State<VoiceComposer>
   final int _maxLines = 5;
   final int _defaultLines = 1;
   bool _isMaximized = false;
-  late bool _isVoiceMode;
   bool _isTextFieldActive = false;
   double _previousKeyboardHeight = 0;
 
   @override
   void initState() {
     super.initState();
-    _isVoiceMode = widget.initialVoiceMode;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -79,7 +75,7 @@ class _VoiceComposerState extends State<VoiceComposer>
     if (widget.focusNode.hasFocus) {
       widget.focusNode.unfocus();
     }
-    if (_isTextFieldActive && !_isVoiceMode) {
+    if (_isTextFieldActive) {
       setState(() {
         _isTextFieldActive = false;
       });
@@ -104,8 +100,6 @@ class _VoiceComposerState extends State<VoiceComposer>
           _isMaximized = false;
         }
         _isTextFieldActive = false;
-        // 发送后切回语音模式
-        _isVoiceMode = true;
       });
       widget.focusNode.unfocus();
     }
@@ -135,23 +129,11 @@ class _VoiceComposerState extends State<VoiceComposer>
     widget.onMaximizeChanged?.call(_isMaximized);
   }
 
-  void _toggleInputMode() {
-    setState(() {
-      _isVoiceMode = !_isVoiceMode;
-      if (_isVoiceMode) {
-        _isTextFieldActive = false;
-        widget.focusNode.unfocus();
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isTextActive = !_isVoiceMode && _isTextFieldActive;
+    Widget child = _buildComposerContent();
 
-    Widget child = _buildNormalMode();
-
-    if (!isTextActive) {
+    if (!_isTextFieldActive) {
       final recordingProvider = context.read<RecordingProvider>();
       final gestureController = RecordingGestureController(
         provider: recordingProvider,
@@ -162,18 +144,14 @@ class _VoiceComposerState extends State<VoiceComposer>
       child = RawGestureDetector(
         gestures: gestureController.gestures,
         behavior: HitTestBehavior.translucent,
-        child: _buildNormalMode(),
+        child: _buildComposerContent(),
       );
     }
 
     return child;
   }
 
-  Widget _buildNormalMode() {
-    final isRecordingUI = context.select<RecordingProvider, bool>(
-      (p) => p.isRecordingUI,
-    );
-
+  Widget _buildComposerContent() {
     final theme = Theme.of(context);
     final borderColor = theme.colorScheme.outlineVariant;
 
@@ -181,52 +159,25 @@ class _VoiceComposerState extends State<VoiceComposer>
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom,
       ).add(const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0)),
-      child: Stack(
-        children: [
-          // 层级 1: 语音模式 - 空闲
-          Opacity(
-            opacity: (!isRecordingUI && _isVoiceMode) ? 1.0 : 0.0,
-            child: IgnorePointer(
-              ignoring: isRecordingUI || !_isVoiceMode,
-              child: VoiceButton(
-                isMaximized: _isMaximized,
-                onMaximizeChanged: widget.onMaximizeChanged,
-                onToggleInputMode: _toggleInputMode,
-                onShowPlusMenu: _showPlusMenu,
-              ),
-            ),
-          ),
-          // 层级 2: 文字模式 - 空闲
-          Opacity(
-            opacity: (!isRecordingUI && !_isVoiceMode) ? 1.0 : 0.0,
-            child: IgnorePointer(
-              ignoring: isRecordingUI || _isVoiceMode,
-              child: _isTextFieldActive
-                  ? TextInputWidget(
-                      theme: theme,
-                      borderColor: borderColor,
-                      maxLines: _maxLines,
-                      defaultLines: _defaultLines,
-                      isMaximized: _isMaximized,
-                      isStreaming: widget.isStreaming,
-                      textController: widget.textController,
-                      focusNode: widget.focusNode,
-                      onToggleMaximize: _toggleMaximize,
-                      onActivateTextField: _activateTextField,
-                      onToggleInputMode: _toggleInputMode,
-                      onSubmit: _handleSubmitted,
-                      onStop: widget.onStop,
-                      onShowPlusMenu: _showPlusMenu,
-                    )
-                  : _buildTextPlaceholder(theme, borderColor),
-            ),
-          ),
-        ],
-      ),
+      child: _isTextFieldActive
+          ? TextInputWidget(
+              theme: theme,
+              borderColor: borderColor,
+              maxLines: _maxLines,
+              defaultLines: _defaultLines,
+              isMaximized: _isMaximized,
+              isStreaming: widget.isStreaming,
+              textController: widget.textController,
+              focusNode: widget.focusNode,
+              onToggleMaximize: _toggleMaximize,
+              onActivateTextField: _activateTextField,
+              onSubmit: _handleSubmitted,
+              onShowPlusMenu: _showPlusMenu,
+            )
+          : _buildTextPlaceholder(theme, borderColor),
     );
   }
 
-  /// 文字模式占位区：无 TextField，点击后激活输入
   Widget _buildTextPlaceholder(ThemeData theme, Color borderColor) {
     return GestureDetector(
       onTap: _activateTextField,
@@ -241,13 +192,7 @@ class _VoiceComposerState extends State<VoiceComposer>
           height: 48,
           child: Row(
             children: [
-              IconButton(
-                icon: const Icon(Icons.mic_outlined),
-                onPressed: _toggleInputMode,
-                tooltip: '切换到语音输入',
-                padding: const EdgeInsets.all(8),
-                constraints: const BoxConstraints(),
-              ),
+              const ConversationModeIcon(),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
