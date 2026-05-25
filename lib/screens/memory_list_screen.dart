@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../database/database.dart';
 import '../domain/models/memory.dart';
 import '../injection.dart';
+import '../providers/project_provider.dart';
 import '../services/memory_service.dart';
 
 class MemoryListScreen extends StatefulWidget {
@@ -17,11 +19,14 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
   bool _loading = true;
   String _searchQuery = '';
   MemoryType? _filterType;
+  String? _selectedProjectId;
   final _searchController = TextEditingController();
+  List<_ProjectOption> _projects = [];
 
   @override
   void initState() {
     super.initState();
+    _loadProjects();
     _loadMemories();
   }
 
@@ -31,14 +36,32 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
     super.dispose();
   }
 
+  void _loadProjects() {
+    final projectProvider = context.read<ProjectProvider>();
+    final projects = projectProvider.projects;
+    setState(() {
+      _projects = [
+        const _ProjectOption(id: null, name: '全部项目'),
+        ...projects.map((p) => _ProjectOption(id: p.id, name: p.name)),
+      ];
+    });
+  }
+
   Future<void> _loadMemories() async {
     setState(() => _loading = true);
     try {
       final memoryService = getIt<MemoryService>();
       var all = await memoryService.getAll();
+      all = all.where((m) => m.source != 'user_favorite').toList();
+
+      if (_selectedProjectId != null) {
+        all = all.where((m) => m.projectId == _selectedProjectId).toList();
+      }
+
       if (_filterType != null) {
         all = all.where((m) => m.type == _filterType!.name).toList();
       }
+
       if (_searchQuery.isNotEmpty) {
         final pattern = _searchQuery.toLowerCase();
         all = all
@@ -132,8 +155,6 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
         return Icons.summarize_outlined;
       case MemoryType.insight:
         return Icons.lightbulb_outline;
-      case MemoryType.favorite:
-        return Icons.star;
       default:
         return Icons.memory;
     }
@@ -152,8 +173,6 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
         return '摘要';
       case MemoryType.insight:
         return '洞察';
-      case MemoryType.favorite:
-        return '收藏';
       default:
         return typeName;
     }
@@ -167,8 +186,6 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
         return '用户笔记';
       case 'document':
         return '文档';
-      case 'user_favorite':
-        return '用户收藏';
       default:
         return sourceName;
     }
@@ -180,7 +197,7 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('记忆管理'),
+        title: const Text('长期记忆'),
       ),
       body: Column(
         children: [
@@ -209,6 +226,31 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
               onSubmitted: (_) => _loadMemories(),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: DropdownButtonFormField<String>(
+              value: _selectedProjectId,
+              decoration: InputDecoration(
+                labelText: '筛选项目',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              items: _projects.map((p) {
+                return DropdownMenuItem(
+                  value: p.id,
+                  child: Text(p.name, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() => _selectedProjectId = value);
+                _loadMemories();
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: SizedBox(
@@ -352,6 +394,13 @@ class _MemoryListScreenState extends State<MemoryListScreen> {
       ),
     );
   }
+}
+
+class _ProjectOption {
+  final String? id;
+  final String name;
+
+  const _ProjectOption({required this.id, required this.name});
 }
 
 class _MemoryDetailPage extends StatelessWidget {

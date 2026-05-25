@@ -172,8 +172,7 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   void _syncIndicatorState(
-      RecordingProvider recordingProvider,
-      VoiceChatOrchestrator orchestrator) {
+      RecordingProvider recordingProvider, VoiceChatOrchestrator orchestrator) {
     if (_indicatorState == RecordingIndicatorState.cancelling ||
         _indicatorState == RecordingIndicatorState.invalidSpeech) {
       return;

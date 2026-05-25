@@ -32,6 +32,8 @@ class ToolDefinitions {
             tools.add(searchMemoryTool);
           case 'add_to_favorites':
             tools.add(addToFavoritesTool);
+          case 'add_to_memory':
+            tools.add(addToMemoryTool);
           case 'ask_question':
             tools.add(askQuestionTool);
         }
@@ -202,17 +204,38 @@ class ToolDefinitions {
 
   static oai.Tool get addToFavoritesTool => oai.Tool.function(
         name: 'add_to_favorites',
-        description: '将重要内容加入收藏（收藏即记忆）。当用户说"收藏"、"记住这个"、"重要"时调用。',
+        description: '将重要内容加入收藏夹。当用户说"收藏这个"、"保存这段回复"时调用。'
+            '收藏是用户个人书签，不用于 AI 长期记忆。',
         parameters: {
           'type': 'object',
           'properties': {
             'content': {
               'type': 'string',
-              'description': '要收藏的内容',
+              'description': '要收藏的完整内容',
             },
             'keywords': {
               'type': 'string',
               'description': '关键词，逗号分隔',
+            },
+          },
+          'required': ['content'],
+        },
+      );
+
+  static oai.Tool get addToMemoryTool => oai.Tool.function(
+        name: 'add_to_memory',
+        description: '记录长期记忆。当用户说"记住这个"、"记住规则"、"我偏好xxx"、"我的习惯是xxx"时，'
+            '将用户明确要求记住的信息写入长期记忆。记忆内容会被 AI 在后续对话中通过 search_memory 检索使用。',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'content': {
+              'type': 'string',
+              'description': '要记住的内容，如"用户偏好简洁的回答风格"',
+            },
+            'keywords': {
+              'type': 'string',
+              'description': '关键词，逗号分隔，便于后续检索',
             },
           },
           'required': ['content'],
@@ -228,6 +251,7 @@ class ToolDefinitions {
     'summarize_to_document': '整理',
     'search_memory': '搜索记忆',
     'add_to_favorites': '收藏',
+    'add_to_memory': '记住',
     'ask_question': '提问',
   };
 
@@ -240,6 +264,7 @@ class ToolDefinitions {
     'summarize_to_document': '📝',
     'search_memory': '🧠',
     'add_to_favorites': '⭐',
+    'add_to_memory': '📝',
     'ask_question': '❓',
   };
 }

@@ -22,6 +22,15 @@ import 'screens/document_viewer_screen.dart';
 import 'screens/project_list_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/settings/settings_llm_screen.dart';
+import 'screens/settings/settings_voice_screen.dart';
+import 'screens/settings/settings_search_screen.dart';
+import 'screens/settings/settings_about_screen.dart';
+import 'screens/settings/settings_privacy_screen.dart';
+import 'screens/settings/settings_user_agreement.dart';
+import 'screens/settings/settings_privacy_policy.dart';
+import 'screens/favorites_screen.dart';
+import 'screens/memory_list_screen.dart';
 import 'services/memory_service.dart';
 import 'services/resource_decompress_service.dart';
 import 'widgets/app_sidebar.dart';
@@ -78,6 +87,60 @@ class VoiceChatApp extends StatelessWidget {
             path: '/settings',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: SettingsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/llm',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsLlmScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/voice',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsVoiceScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/search',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsSearchScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/favorites',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: FavoritesScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/memory',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: MemoryListScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/privacy',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsPrivacyScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/about',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsAboutScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/about/user-agreement',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsUserAgreement(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/about/privacy-policy',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsPrivacyPolicy(),
             ),
           ),
           GoRoute(
@@ -230,17 +293,18 @@ class _AppShellState extends State<_AppShell> {
     }
   }
 
-  static const _swipeDisabledRoutes = {
+  static const _swipeDisabledPrefixes = [
     '/settings',
     '/document-viewer',
     '/diff-viewer',
     '/projects/new',
-  };
+  ];
 
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
-    final swipeEnabled = !_swipeDisabledRoutes.contains(location);
+    final swipeEnabled =
+        !_swipeDisabledPrefixes.any((prefix) => location.startsWith(prefix));
 
     return DualSidebarScaffold(
       key: dualSidebarKey,

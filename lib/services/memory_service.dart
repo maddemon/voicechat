@@ -296,58 +296,6 @@ class MemoryService {
     return await _dao.searchGlobal(query, limit: limit);
   }
 
-  Future<MemoryRow> addFavorite({
-    required String? projectId,
-    required String content,
-    String? keywords,
-  }) async {
-    final now = DateTime.now();
-    final memory = Memory(
-      projectId: projectId,
-      type: MemoryType.favorite,
-      content: content,
-      keywords: keywords,
-      source: MemorySource.userFavorite,
-      importance: 0.8,
-    );
-
-    await _dao.create(MemoriesCompanion.insert(
-      id: memory.id,
-      projectId: Value(memory.projectId),
-      type: memory.type.name,
-      content: memory.content,
-      keywords: Value(memory.keywords),
-      source: memory.source.dbName,
-      sourceId: Value(memory.sourceId),
-      importance: Value(memory.importance),
-      createdAt: memory.createdAt,
-      lastAccessedAt: memory.lastAccessedAt,
-    ));
-
-    final row = MemoryRow(
-      id: memory.id,
-      projectId: memory.projectId,
-      type: memory.type.name,
-      content: memory.content,
-      keywords: memory.keywords,
-      source: memory.source.dbName,
-      sourceId: memory.sourceId,
-      embeddingJson: null,
-      importance: memory.importance,
-      createdAt: now,
-      lastAccessedAt: now,
-    );
-
-    try {
-      final embeddingService = _embeddingService;
-      if (embeddingService.isConfigured) {
-        unawaited(_embedAndSave(memory.id, content, embeddingService));
-      }
-    } catch (_) {}
-
-    return row;
-  }
-
   Future<void> forgetBySource(String source, String sourceId) async {
     await _dao.deleteBySource(source, sourceId);
   }

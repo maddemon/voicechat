@@ -163,8 +163,7 @@ class _BarWaveformPainter extends CustomPainter {
 
     final baseSwing = amplitude * 20.0;
     for (var i = 0; i < barCount; i++) {
-      final barFactor =
-          0.65 + 0.35 * sin(i * 1.414 + amplitude * 8);
+      final barFactor = 0.65 + 0.35 * sin(i * 1.414 + amplitude * 8);
       final barHeight = baseSwing * barFactor + 3.0;
       final x = startX + i * (barWidth + gap);
       final y = size.height - barHeight;

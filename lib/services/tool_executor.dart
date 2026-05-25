@@ -4,7 +4,9 @@ import '../data/repositories/project_repository.dart';
 import '../domain/models/message.dart';
 import '../domain/models/project.dart';
 import '../domain/models/question_option.dart';
+import '../domain/models/memory.dart';
 import '../services/document_service.dart';
+import '../services/favorite_service.dart';
 import '../services/llm_client.dart';
 import '../services/memory_service.dart';
 import '../services/search_service.dart';
@@ -48,6 +50,8 @@ class ToolExecutionResult {
         return '记忆搜索完成$elapsedStr';
       case 'add_to_favorites':
         return '已收藏$elapsedStr';
+      case 'add_to_memory':
+        return '已记住$elapsedStr';
       case 'ask_question':
         return '已提问$elapsedStr';
       default:
@@ -77,16 +81,19 @@ class ToolExecutor implements ToolExecutorBase {
   final DocumentService _documentService;
   final ProjectRepository _projectRepository;
   final MemoryService _memoryService;
+  final FavoriteService _favoriteService;
 
   ToolExecutor({
     required SearchService searchService,
     required DocumentService documentService,
     required ProjectRepository projectRepository,
     required MemoryService memoryService,
+    required FavoriteService favoriteService,
   })  : _searchService = searchService,
         _documentService = documentService,
         _projectRepository = projectRepository,
-        _memoryService = memoryService;
+        _memoryService = memoryService,
+        _favoriteService = favoriteService;
 
   @override
   Future<List<ToolExecutionResult>> execute(
@@ -172,6 +179,8 @@ class ToolExecutor implements ToolExecutorBase {
         return _searchMemory(project, args['query'] as String);
       case 'add_to_favorites':
         return _addToFavorites(project, args);
+      case 'add_to_memory':
+        return _addToMemory(project, args);
       case 'ask_question':
         final text = args['text'] as String;
         return '已向用户提问：$text';
@@ -320,12 +329,34 @@ class ToolExecutor implements ToolExecutorBase {
     Map<String, dynamic> args,
   ) async {
     final content = args['content'] as String;
-    final keywords = args['keywords'] as String?;
-    await _memoryService.addFavorite(
+    final summary = FavoriteService.truncateSummary(content);
+    await _favoriteService.addFavorite(
       projectId: project.id,
+      summary: summary,
       content: content,
-      keywords: keywords,
     );
-    return '已收藏：$content';
+    return '已收藏：$summary';
+  }
+
+  Future<String> _addToMemory(
+    Project project,
+    Map<String, dynamic> args,
+  ) async {
+    final content = args['content'] as String;
+    final keywords = args['keywords'] as String?;
+    await _memoryService.storeMemories(
+      projectId: project.id,
+      memories: [
+        Memory(
+          projectId: project.id,
+          type: MemoryType.preference,
+          content: content,
+          keywords: keywords,
+          source: MemorySource.userNote,
+        ),
+      ],
+      source: MemorySource.userNote,
+    );
+    return '已记住：$content';
   }
 }

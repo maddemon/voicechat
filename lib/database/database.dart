@@ -12,8 +12,15 @@ import '../domain/models/scene_template.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(
-    tables: [Projects, Messages, Chats, FilterRules, DocumentMetas, Memories])
+@DriftDatabase(tables: [
+  Projects,
+  Messages,
+  Chats,
+  FilterRules,
+  DocumentMetas,
+  Memories,
+  Favorites,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -24,7 +31,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration {
@@ -171,6 +178,14 @@ class AppDatabase extends _$AppDatabase {
               'ALTER TABLE messages ADD COLUMN total_prompt_tokens INTEGER NOT NULL DEFAULT 0',
             );
           } catch (_) {}
+        }
+        if (from < 17) {
+          await m.createTable(favorites);
+          await customStatement(
+            'INSERT INTO favorites (id, project_id, summary, content, source_message_id, created_at) '
+            'SELECT id, project_id, content, content, source_id, created_at '
+            'FROM memories WHERE source = \'user_favorite\'',
+          );
         }
       },
     );

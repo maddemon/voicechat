@@ -169,9 +169,7 @@ class RecordingProvider extends ChangeNotifier {
         final raw = amp.current;
         final normalized = raw.isFinite
             ? (raw < 0
-                ? (raw <= -60.0
-                    ? 0.0
-                    : pow(10.0, raw / 20.0).toDouble())
+                ? (raw <= -60.0 ? 0.0 : pow(10.0, raw / 20.0).toDouble())
                 : min(raw, 1.0))
             : 0.0;
         amplitudeNotifier.value = normalized;

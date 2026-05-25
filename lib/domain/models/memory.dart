@@ -5,8 +5,7 @@ enum MemoryType {
   fact,
   preference,
   summary,
-  insight,
-  favorite;
+  insight;
 
   static MemoryType fromString(String value) {
     return MemoryType.values.firstWhere(
@@ -19,8 +18,7 @@ enum MemoryType {
 enum MemorySource {
   chatSummary,
   userNote,
-  document,
-  userFavorite;
+  document;
 
   static MemorySource fromString(String value) {
     return MemorySource.values.firstWhere(
@@ -37,8 +35,6 @@ enum MemorySource {
         return 'user_note';
       case MemorySource.document:
         return 'document';
-      case MemorySource.userFavorite:
-        return 'user_favorite';
     }
   }
 }

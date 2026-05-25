@@ -8,7 +8,7 @@ import '../domain/models/chat.dart';
 import '../domain/models/chat_streaming_state.dart';
 import '../domain/models/message.dart';
 import '../domain/models/settings.dart';
-import '../services/memory_service.dart';
+import '../services/favorite_service.dart';
 import 'chat_provider/chat_messages_mixin.dart';
 import 'chat_provider/chat_streaming_mixin.dart';
 import 'tts_provider.dart';
@@ -18,7 +18,7 @@ enum ChatState { idle, loading, streaming, error }
 class ChatProvider extends ChangeNotifier
     with ChatStreamingMixin, ChatMessagesMixin {
   final ChatRepository _repository;
-  final MemoryService _memoryService;
+  final FavoriteService _favoriteService;
   final TtsProvider? _ttsProvider;
   final _stateController = StreamController<ChatProvider>.broadcast();
 
@@ -36,10 +36,10 @@ class ChatProvider extends ChangeNotifier
 
   ChatProvider({
     required ChatRepository repository,
-    required MemoryService memoryService,
+    required FavoriteService favoriteService,
     TtsProvider? ttsProvider,
   })  : _repository = repository,
-        _memoryService = memoryService,
+        _favoriteService = favoriteService,
         _ttsProvider = ttsProvider;
 
   String? get focusDocument => _focusDocument;
@@ -96,8 +96,14 @@ class ChatProvider extends ChangeNotifier
   Future<void> addFavorite({
     required String projectId,
     required String content,
-  }) =>
-      _memoryService.addFavorite(projectId: projectId, content: content);
+  }) async {
+    final summary = FavoriteService.truncateSummary(content);
+    await _favoriteService.addFavorite(
+      projectId: projectId,
+      summary: summary,
+      content: content,
+    );
+  }
 
   Future<List<MessageSearchResult>> searchMessages({
     required String projectId,

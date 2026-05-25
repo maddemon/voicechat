@@ -10,6 +10,7 @@ import 'database/daos/chat_dao.dart';
 import 'database/daos/filter_rule_dao.dart';
 import 'database/daos/document_meta_dao.dart';
 import 'database/daos/memory_dao.dart';
+import 'database/daos/favorite_dao.dart';
 import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/document_repository.dart';
@@ -18,6 +19,7 @@ import 'services/nonsense_filter_service.dart';
 import 'services/diff_service.dart';
 import 'services/document_service.dart';
 import 'services/memory_service.dart';
+import 'services/favorite_service.dart';
 import 'services/embedding_service.dart';
 import 'services/tool_executor.dart';
 import 'services/search_service.dart';
@@ -47,6 +49,7 @@ Future<void> configureDependencies() async {
   getIt.registerSingleton<DocumentMetaDao>(
       DocumentMetaDao(getIt<AppDatabase>()));
   getIt.registerSingleton<MemoryDao>(MemoryDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<FavoriteDao>(FavoriteDao(getIt<AppDatabase>()));
 
   // ─── Repository 层 ────────────────────────────────────────
   getIt.registerSingleton<ProjectRepository>(
@@ -103,6 +106,10 @@ Future<void> configureDependencies() async {
     ),
   );
 
+  getIt.registerSingleton<FavoriteService>(
+    FavoriteService(dao: getIt<FavoriteDao>()),
+  );
+
   final savedSettings = settingsProvider.settings;
   getIt.registerSingleton<SearchService>(SearchService(
     engine: savedSettings.searchEngine,
@@ -115,6 +122,7 @@ Future<void> configureDependencies() async {
       documentService: getIt<DocumentService>(),
       projectRepository: getIt<ProjectRepository>(),
       memoryService: getIt<MemoryService>(),
+      favoriteService: getIt<FavoriteService>(),
     ),
   );
 
@@ -147,7 +155,7 @@ Future<void> configureDependencies() async {
   getIt.registerFactory<ChatProvider>(
     () => ChatProvider(
       repository: getIt<ChatRepository>(),
-      memoryService: getIt<MemoryService>(),
+      favoriteService: getIt<FavoriteService>(),
       ttsProvider: getIt<TtsProvider>(),
     ),
   );

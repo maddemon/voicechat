@@ -158,6 +158,25 @@ class Memories extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('FavoriteRow')
+class Favorites extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get projectId => text().named('project_id').nullable()();
+
+  TextColumn get summary => text()();
+
+  TextColumn get content => text()();
+
+  TextColumn get sourceMessageId =>
+      text().named('source_message_id').nullable()();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 enum FilterRuleCategory {
   fillerWord,
   physiological,

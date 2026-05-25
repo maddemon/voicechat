@@ -37,6 +37,7 @@ dependencies:
   sherpa_onnx: ^1.13.2
   audioplayers: ^6.6.0
   flutter_markdown: ^0.7.7+1
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_test:
