@@ -45,6 +45,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   final TextEditingController textController = TextEditingController();
   final FocusNode focusNode = FocusNode();
   final GlobalKey composerKey = GlobalKey();
+  List<MediaAttachment> _pendingMedia = [];
 
   @override
   ChatState previousState = ChatState.idle;
@@ -161,7 +162,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
   }
 
   Future<void> sendMessage(String text) async {
-    if (text.trim().isEmpty) return;
+    if (text.trim().isEmpty && _pendingMedia.isEmpty) return;
 
     context.read<TtsProvider>().stop();
 
@@ -177,6 +178,12 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
 
     textController.clear();
 
+    // 获取暂存的媒体并清空
+    final media = List<MediaAttachment>.from(_pendingMedia);
+    setState(() {
+      _pendingMedia.clear();
+    });
+
     try {
       final settingsProvider = context.read<SettingsProvider>();
       final deepThinkingEnabled = settingsProvider.settings.deepThinkingEnabled;
@@ -184,13 +191,19 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       dev.log(
           '[ChatScreen] Sending message with model: $model, deepThinking: $deepThinkingEnabled',
           name: 'Debug');
-      await chatProvider.sendMessage(
-        project: projectProvider.currentProject,
-        content: text.trim(),
-        deepThinkingEnabled: deepThinkingEnabled,
-        settings: settingsProvider.settings,
-        focusDocument: chatProvider.focusDocument,
-      );
+
+      // 如果有媒体，使用多模态发送
+      if (media.isNotEmpty) {
+        await sendMultimodalMessage(text: text.trim(), media: media);
+      } else {
+        await chatProvider.sendMessage(
+          project: projectProvider.currentProject,
+          content: text.trim(),
+          deepThinkingEnabled: deepThinkingEnabled,
+          settings: settingsProvider.settings,
+          focusDocument: chatProvider.focusDocument,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -372,18 +385,19 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     final extension = image.path.split('.').last.toLowerCase();
     final mediaType = extension == 'png' ? 'image/png' : 'image/jpeg';
 
-    await sendMultimodalMessage(
-      text: '',
-      media: [
+    setState(() {
+      _pendingMedia.add(
         MediaAttachment(
           type: 'image',
           data: base64Data,
           mediaType: mediaType,
           filename: image.name,
         ),
-      ],
-    );
-    loadCurrentMessages();
+      );
+    });
+
+    // 聚焦到输入框，让用户输入文字
+    focusNode.requestFocus();
   }
 
   Future<void> _pickFile() async {
@@ -398,9 +412,8 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
       }
       if (bytes != null) {
         final base64Data = base64Encode(bytes);
-        await sendMultimodalMessage(
-          text: '',
-          media: [
+        setState(() {
+          _pendingMedia.add(
             MediaAttachment(
               type: 'file',
               data: base64Data,
@@ -409,9 +422,11 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
                   : 'application/octet-stream',
               filename: file.name,
             ),
-          ],
-        );
-        loadCurrentMessages();
+          );
+        });
+
+        // 聚焦到输入框，让用户输入文字
+        focusNode.requestFocus();
       }
     }
   }
@@ -493,6 +508,85 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
     super.dispose();
   }
 
+  Widget _buildMediaPreview() {
+    if (_pendingMedia.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: _pendingMedia.asMap().entries.map((entry) {
+            final index = entry.key;
+            final media = entry.value;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Stack(
+                children: [
+                  if (media.type == 'image')
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        base64Decode(media.data),
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.insert_drive_file, size: 32),
+                          const SizedBox(height: 4),
+                          Text(
+                            media.filename ?? '文件',
+                            style: const TextStyle(fontSize: 10),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  Positioned(
+                    top: -4,
+                    right: -4,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _pendingMedia.removeAt(index);
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isStreaming =
@@ -521,6 +615,7 @@ class _ChatScreenState extends State<ChatScreen> with ChatStreamingMixin {
                 onOptionSelected: (label) => sendMessage(label),
               ),
             ),
+            _buildMediaPreview(),
             ChatComposer(
               textController: textController,
               focusNode: focusNode,
