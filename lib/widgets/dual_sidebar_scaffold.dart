@@ -39,15 +39,16 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
   static const double _dragSensitivity = 1.0;
   static const double _commitThreshold = 0.3;
 
+  static double _easeInCubic(double t) => t * t * t;
+
   late AnimationController _leftController;
   late AnimationController _rightController;
 
   int _selectedSidebarSegment = 0; // 0=聊天, 1=文档
-
+  bool _isDragging = false;
   double _dragStartX = 0.0;
   double _leftDragStartValue = 0.0;
   double _rightDragStartValue = 0.0;
-  bool _isDragging = false;
 
   int get selectedSidebarSegment => _selectedSidebarSegment;
   set selectedSidebarSegment(int value) {
@@ -100,28 +101,53 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
   void openLeftSidebar() {
     _rightController.reverse();
-    _leftController.forward();
+    _animateLeftTo(1.0, duration: widget.animationDuration);
   }
 
   void closeLeftSidebar() {
-    _leftController.reverse();
+    _animateLeftTo(0.0, duration: widget.reverseDuration);
   }
 
   void openRightSidebar() {
     if (!widget.enableRightSidebar) return;
     _leftController.reverse();
-    _rightController.forward();
+    _animateRightTo(1.0, duration: widget.animationDuration);
   }
 
   void closeRightSidebar() {
-    _rightController.reverse();
+    _animateRightTo(0.0, duration: widget.reverseDuration);
   }
 
   void closeAll() {
-    _leftController.reverse();
+    _animateLeftTo(0.0, duration: widget.reverseDuration);
     if (widget.enableRightSidebar) {
-      _rightController.reverse();
+      _animateRightTo(0.0, duration: widget.reverseDuration);
     }
+  }
+
+  void _animateLeftTo(double target, {required Duration duration}) {
+    final remaining = (target - _leftController.value).abs();
+    if (remaining <= 0.001) return;
+    final adjustedMs = (duration.inMilliseconds * remaining).round();
+    _leftController.animateTo(
+      target,
+      duration:
+          Duration(milliseconds: adjustedMs.clamp(50, duration.inMilliseconds)),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _animateRightTo(double target, {required Duration duration}) {
+    if (!widget.enableRightSidebar) return;
+    final remaining = (target - _rightController.value).abs();
+    if (remaining <= 0.001) return;
+    final adjustedMs = (duration.inMilliseconds * remaining).round();
+    _rightController.animateTo(
+      target,
+      duration:
+          Duration(milliseconds: adjustedMs.clamp(50, duration.inMilliseconds)),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _onHorizontalDragStart(DragStartDetails details) {
@@ -183,25 +209,25 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
     if (_leftController.value > 0) {
       if (velocity < -50 || _leftController.value < _commitThreshold) {
-        _leftController.reverse();
+        _animateLeftTo(0.0, duration: widget.reverseDuration);
       } else {
-        _leftController.forward();
+        _animateLeftTo(1.0, duration: widget.animationDuration);
       }
       return;
     }
 
     if (widget.enableRightSidebar && _rightController.value > 0) {
       if (velocity > 50 || _rightController.value < _commitThreshold) {
-        _rightController.reverse();
+        _animateRightTo(0.0, duration: widget.reverseDuration);
       } else {
-        _rightController.forward();
+        _animateRightTo(1.0, duration: widget.animationDuration);
       }
       return;
     }
 
-    _leftController.reverse();
+    _animateLeftTo(0.0, duration: widget.reverseDuration);
     if (widget.enableRightSidebar) {
-      _rightController.reverse();
+      _animateRightTo(0.0, duration: widget.reverseDuration);
     }
   }
 
@@ -228,116 +254,74 @@ class DualSidebarScaffoldState extends State<DualSidebarScaffold>
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final overlayColor = isLight ? Colors.white : Colors.black;
+
     return Stack(
-      clipBehavior: Clip.hardEdge,
+      clipBehavior: Clip.antiAlias,
       children: [
         AnimatedBuilder(
-          animation: _leftController,
-          builder: (context, _) {
-            if (_leftController.value <= 0) return const SizedBox.shrink();
-            final scaleX = 0.97 + 0.03 * _leftController.value;
-            return Positioned(
-              left: -widget.leftSidebarWidth,
-              top: 0,
-              bottom: 0,
-              width: widget.leftSidebarWidth,
-              child: Transform.scale(
-                scaleX: scaleX,
-                alignment: Alignment.centerRight,
-                child: Transform.translate(
-                  offset: Offset(
-                      _leftController.value * widget.leftSidebarWidth, 0),
-                  child: widget.leftSidebar,
-                ),
-              ),
-            );
-          },
-        ),
-        AnimatedBuilder(
-          animation: _rightController,
-          builder: (context, _) {
-            if (_rightController.value <= 0) return const SizedBox.shrink();
-            final scaleX = 0.97 + 0.03 * _rightController.value;
-            return Positioned(
-              right: -widget.rightSidebarWidth,
-              top: 0,
-              bottom: 0,
-              width: widget.rightSidebarWidth,
-              child: Transform.scale(
-                scaleX: scaleX,
-                alignment: Alignment.centerLeft,
-                child: Transform.translate(
-                  offset: Offset(
-                      -_rightController.value * widget.rightSidebarWidth, 0),
-                  child: widget.rightSidebar,
-                ),
-              ),
-            );
-          },
-        ),
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_leftController, _rightController]),
-            builder: (context, _) {
-              final bodyOffset =
-                  _leftController.value * widget.leftSidebarWidth -
-                      _rightController.value * widget.rightSidebarWidth;
-              return Transform.translate(
-                offset: Offset(bodyOffset, 0),
-                child: widget.body,
-              );
-            },
-          ),
-        ),
-        AnimatedBuilder(
           animation: Listenable.merge([_leftController, _rightController]),
           builder: (context, _) {
-            final total = _leftController.value + _rightController.value;
-            if (total <= 0) return const SizedBox.shrink();
-            final leftOffset = _leftController.value * widget.leftSidebarWidth;
-            final rightOffset =
-                _rightController.value * widget.rightSidebarWidth;
-            return Positioned(
-              left: leftOffset,
-              right: rightOffset,
-              top: 0,
-              bottom: 0,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 16.0,
+            final leftProgress = _leftController.value;
+            final rightProgress = _rightController.value;
+            final bodyOffset = leftProgress * widget.leftSidebarWidth -
+                rightProgress * widget.rightSidebarWidth;
+            final total = leftProgress + rightProgress;
+
+            return Stack(
+              children: [
+                Positioned(
+                  left: (leftProgress - 1) * widget.leftSidebarWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: widget.leftSidebarWidth + 1,
+                  child: RepaintBoundary(child: widget.leftSidebar),
+                ),
+                Positioned(
+                  right: (rightProgress - 1) * widget.rightSidebarWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: widget.rightSidebarWidth + 1,
+                  child: RepaintBoundary(child: widget.rightSidebar),
+                ),
+                Positioned(
+                  left: bodyOffset,
+                  top: 0,
+                  right: -bodyOffset,
+                  bottom: 0,
+                  child: RepaintBoundary(child: widget.body),
+                ),
+                if (total > 0)
+                  Positioned(
+                    left: bodyOffset,
+                    top: 0,
+                    right: -bodyOffset,
+                    bottom: 0,
+                    child: RepaintBoundary(
+                      child: GestureDetector(
+                        onTap: closeAll,
+                        behavior: HitTestBehavior.opaque,
+                        child: Opacity(
+                          opacity: _easeInCubic(total.clamp(0.0, 1.0)) * 0.4,
+                          child: Container(
+                            color: overlayColor,
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color.fromARGB(38, 0, 0, 0),
+                                    blurRadius: 16.0,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                child: const SizedBox.expand(),
-              ),
-            );
-          },
-        ),
-        AnimatedBuilder(
-          animation: Listenable.merge([_leftController, _rightController]),
-          builder: (context, _) {
-            final total = _leftController.value + _rightController.value;
-            if (total <= 0) return const SizedBox.shrink();
-            final leftInset = _leftController.value * widget.leftSidebarWidth;
-            final rightInset =
-                _rightController.value * widget.rightSidebarWidth;
-            return Positioned(
-              left: leftInset,
-              right: rightInset,
-              top: 0,
-              bottom: 0,
-              child: GestureDetector(
-                onTap: closeAll,
-                behavior: HitTestBehavior.opaque,
-                child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: total.clamp(0.0, 1.0) * 0.4,
                   ),
-                ),
-              ),
+              ],
             );
           },
         ),
