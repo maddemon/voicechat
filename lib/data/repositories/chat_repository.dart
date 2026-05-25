@@ -2,7 +2,9 @@ import 'package:openai_dart/openai_dart.dart' as oai;
 
 import '../../database/daos/chat_dao.dart';
 import '../../database/daos/message_dao.dart';
+import '../../database/daos/provider_config_dao.dart';
 import '../../domain/models/chat.dart';
+import '../../domain/models/media_attachment.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/question_option.dart';
@@ -26,6 +28,7 @@ class ChatRepository {
   late final ChatStreamMixin _streamMixin;
   late final ChatSummaryMixin _summaryMixin;
   final MessageDao _messageDao;
+  final ProviderConfigDao _providerConfigDao;
 
   ChatRepository({
     String apiKey = '',
@@ -36,8 +39,10 @@ class ChatRepository {
     required SearchService searchService,
     required DocumentService documentService,
     required MemoryService memoryService,
+    required ProviderConfigDao providerConfigDao,
   })  : _asrService = asrService ?? AsrService(),
-        _messageDao = messageDao {
+        _messageDao = messageDao,
+        _providerConfigDao = providerConfigDao {
     if (apiKey.isNotEmpty) {
       _llmClient = LlmClient(apiKey: apiKey);
     }
@@ -59,11 +64,19 @@ class ChatRepository {
     );
   }
 
-  void setApiKey(String apiKey) {
+  void setApiKey(String apiKey, {String? baseUrl}) {
     _llmClient?.close();
-    _llmClient = apiKey.isNotEmpty ? LlmClient(apiKey: apiKey) : null;
+    _llmClient =
+        apiKey.isNotEmpty ? LlmClient(apiKey: apiKey, baseUrl: baseUrl) : null;
     _streamMixin.setLlmClient(_llmClient);
     _summaryMixin.setLlmClient(_llmClient);
+  }
+
+  Future<void> configureForModel(String modelId) async {
+    final config = await _providerConfigDao.getByModelId(modelId);
+    if (config != null) {
+      setApiKey(config.apiKey, baseUrl: config.baseUrl);
+    }
   }
 
   bool get isLlmAvailable => _llmClient != null;
@@ -144,11 +157,13 @@ class ChatRepository {
     required String chatId,
     required String content,
     String? audioPath,
+    List<MediaAttachment> media = const [],
   }) async {
     return await _crudMixin.saveUserMessage(
       chatId: chatId,
       content: content,
       audioPath: audioPath,
+      media: media,
     );
   }
 
@@ -288,6 +303,7 @@ class ChatRepository {
     String? focusDocument,
     bool contextInjectionEnabled = true,
     String? currentChatId,
+    List<MediaAttachment> currentUserMedia = const [],
   }) {
     return _streamMixin.chatStreamWithTools(
       project: project,
@@ -300,6 +316,7 @@ class ChatRepository {
       focusDocument: focusDocument,
       contextInjectionEnabled: contextInjectionEnabled,
       currentChatId: currentChatId,
+      currentUserMedia: currentUserMedia,
     );
   }
 }

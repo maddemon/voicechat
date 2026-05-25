@@ -22,6 +22,10 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback onVoiceEnd;
   final bool deepThinkingEnabled;
   final ValueChanged<bool> onDeepThinkingChanged;
+  final bool supportsMultimodal;
+  final VoidCallback? onCameraCapture;
+  final VoidCallback? onImagePicker;
+  final VoidCallback? onFilePicker;
 
   const ChatComposer({
     super.key,
@@ -36,6 +40,10 @@ class ChatComposer extends StatefulWidget {
     required this.onVoiceEnd,
     required this.deepThinkingEnabled,
     required this.onDeepThinkingChanged,
+    this.supportsMultimodal = false,
+    this.onCameraCapture,
+    this.onImagePicker,
+    this.onFilePicker,
   });
 
   @override
@@ -155,6 +163,10 @@ class _ChatComposerState extends State<ChatComposer> {
       },
       deepThinkingEnabled: widget.deepThinkingEnabled,
       onDeepThinkingChanged: widget.onDeepThinkingChanged,
+      supportsMultimodal: widget.supportsMultimodal,
+      onCameraCapture: widget.onCameraCapture,
+      onImagePicker: widget.onImagePicker,
+      onFilePicker: widget.onFilePicker,
     );
 
     final column = Column(

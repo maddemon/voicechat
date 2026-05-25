@@ -3,6 +3,7 @@ import 'dart:developer' as dev;
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:voicechat_app/config/app_config.dart';
 
+import '../../../domain/models/media_attachment.dart';
 import '../../../domain/models/message.dart';
 import '../../../domain/models/project.dart';
 import '../../../domain/models/question_option.dart';
@@ -97,6 +98,7 @@ class ChatStreamMixin {
     String? memoryContext,
     String? otherChatSummaries,
     int? maxHistoryTokens,
+    List<MediaAttachment> currentUserMedia = const [],
   }) async {
     final docDisplayNames =
         await _contextBuilder.getDocumentDisplayNames(project);
@@ -113,6 +115,7 @@ class ChatStreamMixin {
       memoryContext: memoryContext,
       otherChatSummaries: otherChatSummaries,
       maxHistoryTokens: maxHistoryTokens,
+      currentUserMedia: currentUserMedia,
     );
   }
 
@@ -174,6 +177,7 @@ class ChatStreamMixin {
     String? focusDocument,
     bool contextInjectionEnabled = true,
     String? currentChatId,
+    List<MediaAttachment> currentUserMedia = const [],
   }) async* {
     if (_llmClient == null) {
       throw Exception('API Key 未设置，请在设置中配置');
@@ -216,6 +220,7 @@ class ChatStreamMixin {
       memoryContext: memoryContext,
       otherChatSummaries: otherChatSummaries,
       maxHistoryTokens: maxHistoryTokens,
+      currentUserMedia: currentUserMedia,
     );
 
     final searchEnabled = _searchService.hasApiKey;

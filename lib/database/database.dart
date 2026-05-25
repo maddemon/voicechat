@@ -20,6 +20,7 @@ part 'database.g.dart';
   DocumentMetas,
   Memories,
   Favorites,
+  ProviderConfigs,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -31,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration {
@@ -186,6 +187,16 @@ class AppDatabase extends _$AppDatabase {
             'SELECT id, project_id, content, content, source_id, created_at '
             'FROM memories WHERE source = \'user_favorite\'',
           );
+        }
+        if (from < 18) {
+          await m.createTable(providerConfigs);
+        }
+        if (from < 19) {
+          try {
+            await customStatement(
+              'ALTER TABLE messages ADD COLUMN media_json TEXT',
+            );
+          } catch (_) {}
         }
       },
     );

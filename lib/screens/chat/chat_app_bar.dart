@@ -5,10 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_scaffold.dart';
+import '../../config/model_registry.dart';
+import '../../injection.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../database/daos/provider_config_dao.dart';
 import '../../utils/token_format.dart';
 
-class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
+class ChatAppBar extends StatefulWidget implements PreferredSizeWidget {
   final VoidCallback onNewChat;
 
   const ChatAppBar({
@@ -17,7 +21,34 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  State<ChatAppBar> createState() => _ChatAppBarState();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 20);
+}
+
+class _ChatAppBarState extends State<ChatAppBar> {
+  List<String> _availableModels = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAvailableModels();
+  }
+
+  Future<void> _loadAvailableModels() async {
+    final dao = getIt<ProviderConfigDao>();
+    final providers = await dao.getAll();
+    final providerIds =
+        providers.map((p) => p.name.trim().toLowerCase()).toList();
+    if (mounted) {
+      setState(() {
+        _availableModels = ModelRegistry.getAvailableModels(providerIds)
+            .map((m) => m.id)
+            .toList();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +68,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         _buildContextProgress(context),
         IconButton(
           icon: const Icon(Icons.add),
-          onPressed: onNewChat,
+          onPressed: widget.onNewChat,
           tooltip: '新对话',
         ),
       ],
@@ -180,9 +211,73 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         if (chat == null) {
           return const SizedBox.shrink();
         }
-        return Text(chat.title);
+
+        return GestureDetector(
+          onTap: () => _showModelSelector(context),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                chat.title,
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Consumer<SettingsProvider>(
+                builder: (context, settingsProvider, _) {
+                  final currentModel = settingsProvider.currentModel;
+                  final modelInfo = ModelRegistry.get(currentModel);
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        modelInfo.displayName,
+                        style:
+                            const TextStyle(fontSize: 11, color: Colors.blue),
+                      ),
+                      const Icon(Icons.arrow_drop_down,
+                          size: 16, color: Colors.blue),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          behavior: HitTestBehavior.opaque,
+        );
       },
     );
+  }
+
+  void _showModelSelector(BuildContext context) {
+    if (_availableModels.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先添加厂商和 API Key')),
+      );
+      return;
+    }
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+          100, kToolbarHeight + 40, 100, kToolbarHeight + 40),
+      items: _availableModels.map((modelId) {
+        final modelInfo = ModelRegistry.get(modelId);
+        return PopupMenuItem<String>(
+          value: modelId,
+          child: Text(modelInfo.displayName),
+        );
+      }).toList(),
+    ).then((selectedModel) async {
+      if (selectedModel != null) {
+        final settingsProvider = context.read<SettingsProvider>();
+        await settingsProvider.setCurrentModel(selectedModel);
+        final dao = getIt<ProviderConfigDao>();
+        final config = await dao.getByModelId(selectedModel);
+        if (config != null) {
+          context.read<ChatProvider>().updateApiKey(config.apiKey);
+        }
+      }
+    });
   }
 }
 

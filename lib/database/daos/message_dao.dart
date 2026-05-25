@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../../domain/models/message.dart';
+import '../../domain/models/media_attachment.dart';
 import '../../domain/models/question_option.dart';
 import '../../domain/models/thinking_step.dart';
 
@@ -35,6 +36,9 @@ class MessageDao {
       content: message.content,
       timestamp: message.timestamp,
       audioPath: message.audioPath,
+      mediaJson: message.media.isNotEmpty
+          ? jsonEncode(message.media.map((m) => m.toJson()).toList())
+          : null,
       documentChangesJson: message.documentChanges.isNotEmpty
           ? jsonEncode(message.documentChanges.map((c) => c.toJson()).toList())
           : null,
@@ -60,6 +64,9 @@ class MessageDao {
             timestamp: row.timestamp,
             audioPath: row.audioPath != null
                 ? Value(row.audioPath)
+                : const Value.absent(),
+            mediaJson: row.mediaJson != null
+                ? Value(row.mediaJson!)
                 : const Value.absent(),
             documentChangesJson: row.documentChangesJson != null
                 ? Value(row.documentChangesJson!)
@@ -182,6 +189,16 @@ class MessageDao {
     final reasoning = _extractReasoning(row.content);
     final content = _extractContent(row.content);
 
+    List<MediaAttachment> media = [];
+    if (row.mediaJson != null && row.mediaJson!.isNotEmpty) {
+      try {
+        final list = jsonDecode(row.mediaJson!) as List<dynamic>;
+        media = list
+            .map((e) => MediaAttachment.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+
     List<DocumentChange> docChanges = [];
     if (row.documentChangesJson != null &&
         row.documentChangesJson!.isNotEmpty) {
@@ -222,6 +239,7 @@ class MessageDao {
       timestamp: row.timestamp,
       audioPath: row.audioPath,
       reasoningContent: reasoning.isNotEmpty ? reasoning : null,
+      media: media,
       documentChanges: docChanges,
       questionOptions: questionOptions,
       thinkingSteps: thinkingSteps,

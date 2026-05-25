@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import 'question_option.dart';
 import 'thinking_step.dart';
+import 'media_attachment.dart';
 
 enum MessageRole { user, assistant }
 
@@ -59,6 +60,7 @@ class ChatMessage {
   final int promptTokens;
   final int? cachedTokens;
   final int totalPromptTokens;
+  final List<MediaAttachment> media;
 
   ChatMessage({
     String? id,
@@ -76,6 +78,7 @@ class ChatMessage {
     this.promptTokens = 0,
     this.cachedTokens,
     this.totalPromptTokens = 0,
+    this.media = const [],
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -102,6 +105,7 @@ class ChatMessage {
     int? promptTokens,
     int? cachedTokens,
     int? totalPromptTokens,
+    List<MediaAttachment>? media,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -119,6 +123,7 @@ class ChatMessage {
       promptTokens: promptTokens ?? this.promptTokens,
       cachedTokens: cachedTokens ?? this.cachedTokens,
       totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
+      media: media ?? this.media,
     );
   }
 }
@@ -232,6 +237,7 @@ List<oai.ChatMessage> buildApiContextMessages({
   String? memoryContext,
   String? otherChatSummaries,
   int? maxHistoryTokens,
+  List<MediaAttachment> currentUserMedia = const [],
 }) {
   final entries = _buildContextEntries(
     systemPrompt: systemPrompt,
@@ -256,7 +262,23 @@ List<oai.ChatMessage> buildApiContextMessages({
       : _truncateHistory(history, maxHistoryLength);
   for (final msg in truncatedHistory) {
     if (msg.role == MessageRole.user) {
-      messages.add(oai.ChatMessage.user(msg.content));
+      if (msg.media.isNotEmpty) {
+        final parts = <oai.ContentPart>[
+          oai.ContentPart.text(msg.content),
+          for (final m in msg.media)
+            if (m.type == 'image')
+              oai.ContentPart.imageBase64(data: m.data, mediaType: m.mediaType!)
+            else if (m.type == 'file')
+              oai.ContentPart.fileData(
+                data: m.data,
+                mediaType: m.mediaType!,
+                filename: m.filename,
+              ),
+        ];
+        messages.add(oai.ChatMessage.user(parts));
+      } else {
+        messages.add(oai.ChatMessage.user(msg.content));
+      }
     } else {
       messages.add(oai.ChatMessage.assistant(content: msg.content));
     }
@@ -265,7 +287,23 @@ List<oai.ChatMessage> buildApiContextMessages({
       .cast<ChatMessage?>()
       .firstWhere((m) => m!.role == MessageRole.user, orElse: () => null);
   if (lastUserMsg?.content != currentUserMessage) {
-    messages.add(oai.ChatMessage.user(currentUserMessage));
+    if (currentUserMedia.isNotEmpty) {
+      final parts = <oai.ContentPart>[
+        oai.ContentPart.text(currentUserMessage),
+        for (final m in currentUserMedia)
+          if (m.type == 'image')
+            oai.ContentPart.imageBase64(data: m.data, mediaType: m.mediaType!)
+          else if (m.type == 'file')
+            oai.ContentPart.fileData(
+              data: m.data,
+              mediaType: m.mediaType!,
+              filename: m.filename,
+            ),
+      ];
+      messages.add(oai.ChatMessage.user(parts));
+    } else {
+      messages.add(oai.ChatMessage.user(currentUserMessage));
+    }
   }
   return messages;
 }

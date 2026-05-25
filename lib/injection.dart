@@ -11,6 +11,7 @@ import 'database/daos/filter_rule_dao.dart';
 import 'database/daos/document_meta_dao.dart';
 import 'database/daos/memory_dao.dart';
 import 'database/daos/favorite_dao.dart';
+import 'database/daos/provider_config_dao.dart';
 import 'data/repositories/project_repository.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/repositories/document_repository.dart';
@@ -50,6 +51,8 @@ Future<void> configureDependencies() async {
       DocumentMetaDao(getIt<AppDatabase>()));
   getIt.registerSingleton<MemoryDao>(MemoryDao(getIt<AppDatabase>()));
   getIt.registerSingleton<FavoriteDao>(FavoriteDao(getIt<AppDatabase>()));
+  getIt.registerSingleton<ProviderConfigDao>(
+      ProviderConfigDao(getIt<AppDatabase>()));
 
   // ─── Repository 层 ────────────────────────────────────────
   getIt.registerSingleton<ProjectRepository>(
@@ -134,6 +137,7 @@ Future<void> configureDependencies() async {
       searchService: getIt<SearchService>(),
       documentService: getIt<DocumentService>(),
       memoryService: getIt<MemoryService>(),
+      providerConfigDao: getIt<ProviderConfigDao>(),
     ),
   );
   getIt.registerSingleton<NonsenseFilterRepository>(

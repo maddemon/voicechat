@@ -19,6 +19,10 @@ class VoiceComposer extends StatefulWidget {
   final ValueChanged<bool>? onMaximizeChanged;
   final bool deepThinkingEnabled;
   final ValueChanged<bool>? onDeepThinkingChanged;
+  final bool supportsMultimodal;
+  final VoidCallback? onCameraCapture;
+  final VoidCallback? onImagePicker;
+  final VoidCallback? onFilePicker;
 
   const VoiceComposer({
     super.key,
@@ -33,6 +37,10 @@ class VoiceComposer extends StatefulWidget {
     this.onMaximizeChanged,
     this.deepThinkingEnabled = false,
     this.onDeepThinkingChanged,
+    this.supportsMultimodal = false,
+    this.onCameraCapture,
+    this.onImagePicker,
+    this.onFilePicker,
   });
 
   @override
@@ -117,6 +125,10 @@ class _VoiceComposerState extends State<VoiceComposer>
             widget.onDeepThinkingChanged!(value);
           }
         },
+        supportsMultimodal: widget.supportsMultimodal,
+        onCameraCapture: widget.onCameraCapture,
+        onImagePicker: widget.onImagePicker,
+        onFilePicker: widget.onFilePicker,
       ),
     );
   }

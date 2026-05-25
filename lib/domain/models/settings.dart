@@ -48,7 +48,6 @@ enum EmbeddingProvider {
 }
 
 class AppSettings {
-  final String deepseekApiKey;
   final String model;
   final bool ttsEnabled;
   final double ttsSpeed;
@@ -74,7 +73,6 @@ class AppSettings {
   final String embeddingEndpoint;
 
   AppSettings({
-    this.deepseekApiKey = '',
     this.model = 'deepseek-v4-flash',
     this.ttsEnabled = true,
     this.ttsSpeed = 1.0,
@@ -101,7 +99,6 @@ class AppSettings {
   });
 
   AppSettings copyWith({
-    String? deepseekApiKey,
     String? model,
     bool? ttsEnabled,
     double? ttsSpeed,
@@ -127,7 +124,6 @@ class AppSettings {
     String? embeddingEndpoint,
   }) {
     return AppSettings(
-      deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
       model: model ?? this.model,
       ttsEnabled: ttsEnabled ?? this.ttsEnabled,
       ttsSpeed: ttsSpeed ?? this.ttsSpeed,
@@ -159,7 +155,6 @@ class AppSettings {
 
   Map<String, String> toMap() {
     return {
-      'deepseekApiKey': deepseekApiKey,
       'model': model,
       'ttsEnabled': ttsEnabled.toString(),
       'ttsSpeed': ttsSpeed.toString(),
@@ -188,7 +183,6 @@ class AppSettings {
 
   factory AppSettings.fromMap(Map<String, String> map) {
     return AppSettings(
-      deepseekApiKey: map['deepseekApiKey'] ?? '',
       model: map['model'] ?? 'deepseek-v4-flash',
       ttsEnabled: map['ttsEnabled'] == 'true',
       ttsSpeed: double.tryParse(map['ttsSpeed'] ?? '') ?? 1.0,

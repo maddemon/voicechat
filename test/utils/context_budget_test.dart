@@ -44,6 +44,8 @@ void main() {
         modelInfo: const ModelInfo(
           id: 'small',
           displayName: 'Small',
+          providerId: 'test',
+          baseUrl: 'https://api.test.com/v1',
           maxContextTokens: 32000,
           maxOutputTokens: 4096,
           supportsCache: false,

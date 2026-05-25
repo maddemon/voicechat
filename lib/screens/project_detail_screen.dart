@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../config/scene_templates.dart';
+import '../database/daos/provider_config_dao.dart';
 import '../domain/models/project.dart';
 import '../domain/models/scene_template.dart';
+import '../injection.dart';
 import '../providers/project_provider.dart';
-import '../providers/settings_provider.dart';
 import '../services/prompt_polish_service.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
@@ -60,7 +61,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Future<void> _polishPrompt() async {
     setState(() => _isPolishing = true);
     try {
-      final apiKey = context.read<SettingsProvider>().apiKey;
+      final dao = getIt<ProviderConfigDao>();
+      final config = await dao.getAll();
+      String apiKey = '';
+      if (config.isNotEmpty) {
+        apiKey = config.first.apiKey;
+      }
       final service = PromptPolishService(apiKey: apiKey);
       final polished = await service.polish(_promptController.text);
       if (mounted) {

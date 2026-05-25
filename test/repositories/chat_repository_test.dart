@@ -7,6 +7,7 @@ import 'package:voicechat_app/database/daos/chat_dao.dart';
 import 'package:voicechat_app/database/daos/document_meta_dao.dart';
 import 'package:voicechat_app/database/daos/message_dao.dart';
 import 'package:voicechat_app/database/daos/project_dao.dart';
+import 'package:voicechat_app/database/daos/provider_config_dao.dart';
 import 'package:voicechat_app/database/database.dart';
 import 'package:voicechat_app/services/asr_service.dart';
 import 'package:voicechat_app/services/diff_service.dart';
@@ -36,6 +37,7 @@ void main() {
     late ChatRepository repository;
 
     setUp(() {
+      final testDb = AppDatabase();
       mockAsrService = MockAsrService();
       mockChatDao = MockChatDao();
       mockMessageDao = MockMessageDao();
@@ -60,6 +62,7 @@ void main() {
         searchService: searchService,
         documentService: documentService,
         memoryService: MockMemoryService(),
+        providerConfigDao: ProviderConfigDao(testDb),
       );
     });
 

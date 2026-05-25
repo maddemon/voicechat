@@ -142,8 +142,8 @@ class ChatProvider extends ChangeNotifier
     }
   }
 
-  void updateApiKey(String apiKey) {
-    _repository.setApiKey(apiKey);
+  void updateApiKey(String apiKey, {String? baseUrl}) {
+    _repository.setApiKey(apiKey, baseUrl: baseUrl);
   }
 
   void updateSearchConfig(AppSettings settings) {

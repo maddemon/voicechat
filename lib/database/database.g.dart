@@ -676,6 +676,12 @@ class $MessagesTable extends Messages
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _mediaJsonMeta =
+      const VerificationMeta('mediaJson');
+  @override
+  late final GeneratedColumn<String> mediaJson = GeneratedColumn<String>(
+      'media_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -691,7 +697,8 @@ class $MessagesTable extends Messages
         completionTokens,
         promptTokens,
         cachedTokens,
-        totalPromptTokens
+        totalPromptTokens,
+        mediaJson
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -784,6 +791,10 @@ class $MessagesTable extends Messages
           totalPromptTokens.isAcceptableOrUnknown(
               data['total_prompt_tokens']!, _totalPromptTokensMeta));
     }
+    if (data.containsKey('media_json')) {
+      context.handle(_mediaJsonMeta,
+          mediaJson.isAcceptableOrUnknown(data['media_json']!, _mediaJsonMeta));
+    }
     return context;
   }
 
@@ -821,6 +832,8 @@ class $MessagesTable extends Messages
           .read(DriftSqlType.int, data['${effectivePrefix}cached_tokens']),
       totalPromptTokens: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}total_prompt_tokens'])!,
+      mediaJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}media_json']),
     );
   }
 
@@ -845,6 +858,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final int promptTokens;
   final int? cachedTokens;
   final int totalPromptTokens;
+  final String? mediaJson;
   const MessageRow(
       {required this.id,
       required this.chatId,
@@ -859,7 +873,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       required this.completionTokens,
       required this.promptTokens,
       this.cachedTokens,
-      required this.totalPromptTokens});
+      required this.totalPromptTokens,
+      this.mediaJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -887,6 +902,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       map['cached_tokens'] = Variable<int>(cachedTokens);
     }
     map['total_prompt_tokens'] = Variable<int>(totalPromptTokens);
+    if (!nullToAbsent || mediaJson != null) {
+      map['media_json'] = Variable<String>(mediaJson);
+    }
     return map;
   }
 
@@ -916,6 +934,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ? const Value.absent()
           : Value(cachedTokens),
       totalPromptTokens: Value(totalPromptTokens),
+      mediaJson: mediaJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaJson),
     );
   }
 
@@ -940,6 +961,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       promptTokens: serializer.fromJson<int>(json['promptTokens']),
       cachedTokens: serializer.fromJson<int?>(json['cachedTokens']),
       totalPromptTokens: serializer.fromJson<int>(json['totalPromptTokens']),
+      mediaJson: serializer.fromJson<String?>(json['mediaJson']),
     );
   }
   @override
@@ -960,6 +982,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'promptTokens': serializer.toJson<int>(promptTokens),
       'cachedTokens': serializer.toJson<int?>(cachedTokens),
       'totalPromptTokens': serializer.toJson<int>(totalPromptTokens),
+      'mediaJson': serializer.toJson<String?>(mediaJson),
     };
   }
 
@@ -977,7 +1000,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           int? completionTokens,
           int? promptTokens,
           Value<int?> cachedTokens = const Value.absent(),
-          int? totalPromptTokens}) =>
+          int? totalPromptTokens,
+          Value<String?> mediaJson = const Value.absent()}) =>
       MessageRow(
         id: id ?? this.id,
         chatId: chatId ?? this.chatId,
@@ -1000,6 +1024,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
         cachedTokens:
             cachedTokens.present ? cachedTokens.value : this.cachedTokens,
         totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
+        mediaJson: mediaJson.present ? mediaJson.value : this.mediaJson,
       );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -1033,6 +1058,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       totalPromptTokens: data.totalPromptTokens.present
           ? data.totalPromptTokens.value
           : this.totalPromptTokens,
+      mediaJson: data.mediaJson.present ? data.mediaJson.value : this.mediaJson,
     );
   }
 
@@ -1052,7 +1078,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('completionTokens: $completionTokens, ')
           ..write('promptTokens: $promptTokens, ')
           ..write('cachedTokens: $cachedTokens, ')
-          ..write('totalPromptTokens: $totalPromptTokens')
+          ..write('totalPromptTokens: $totalPromptTokens, ')
+          ..write('mediaJson: $mediaJson')
           ..write(')'))
         .toString();
   }
@@ -1072,7 +1099,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       completionTokens,
       promptTokens,
       cachedTokens,
-      totalPromptTokens);
+      totalPromptTokens,
+      mediaJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1090,7 +1118,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.completionTokens == this.completionTokens &&
           other.promptTokens == this.promptTokens &&
           other.cachedTokens == this.cachedTokens &&
-          other.totalPromptTokens == this.totalPromptTokens);
+          other.totalPromptTokens == this.totalPromptTokens &&
+          other.mediaJson == this.mediaJson);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -1108,6 +1137,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<int> promptTokens;
   final Value<int?> cachedTokens;
   final Value<int> totalPromptTokens;
+  final Value<String?> mediaJson;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -1124,6 +1154,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.promptTokens = const Value.absent(),
     this.cachedTokens = const Value.absent(),
     this.totalPromptTokens = const Value.absent(),
+    this.mediaJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -1141,6 +1172,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.promptTokens = const Value.absent(),
     this.cachedTokens = const Value.absent(),
     this.totalPromptTokens = const Value.absent(),
+    this.mediaJson = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         chatId = Value(chatId),
@@ -1162,6 +1194,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<int>? promptTokens,
     Expression<int>? cachedTokens,
     Expression<int>? totalPromptTokens,
+    Expression<String>? mediaJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1181,6 +1214,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (promptTokens != null) 'prompt_tokens': promptTokens,
       if (cachedTokens != null) 'cached_tokens': cachedTokens,
       if (totalPromptTokens != null) 'total_prompt_tokens': totalPromptTokens,
+      if (mediaJson != null) 'media_json': mediaJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1200,6 +1234,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       Value<int>? promptTokens,
       Value<int?>? cachedTokens,
       Value<int>? totalPromptTokens,
+      Value<String?>? mediaJson,
       Value<int>? rowid}) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -1216,6 +1251,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       promptTokens: promptTokens ?? this.promptTokens,
       cachedTokens: cachedTokens ?? this.cachedTokens,
       totalPromptTokens: totalPromptTokens ?? this.totalPromptTokens,
+      mediaJson: mediaJson ?? this.mediaJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1267,6 +1303,9 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (totalPromptTokens.present) {
       map['total_prompt_tokens'] = Variable<int>(totalPromptTokens.value);
     }
+    if (mediaJson.present) {
+      map['media_json'] = Variable<String>(mediaJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1290,6 +1329,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('promptTokens: $promptTokens, ')
           ..write('cachedTokens: $cachedTokens, ')
           ..write('totalPromptTokens: $totalPromptTokens, ')
+          ..write('mediaJson: $mediaJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3301,6 +3341,356 @@ class FavoritesCompanion extends UpdateCompanion<FavoriteRow> {
   }
 }
 
+class $ProviderConfigsTable extends ProviderConfigs
+    with TableInfo<$ProviderConfigsTable, ProviderConfigRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProviderConfigsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _baseUrlMeta =
+      const VerificationMeta('baseUrl');
+  @override
+  late final GeneratedColumn<String> baseUrl = GeneratedColumn<String>(
+      'base_url', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _apiKeyMeta = const VerificationMeta('apiKey');
+  @override
+  late final GeneratedColumn<String> apiKey = GeneratedColumn<String>(
+      'api_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _modelIdsJsonMeta =
+      const VerificationMeta('modelIdsJson');
+  @override
+  late final GeneratedColumn<String> modelIdsJson = GeneratedColumn<String>(
+      'model_ids_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, name, baseUrl, apiKey, modelIdsJson, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'provider_configs';
+  @override
+  VerificationContext validateIntegrity(Insertable<ProviderConfigRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('base_url')) {
+      context.handle(_baseUrlMeta,
+          baseUrl.isAcceptableOrUnknown(data['base_url']!, _baseUrlMeta));
+    } else if (isInserting) {
+      context.missing(_baseUrlMeta);
+    }
+    if (data.containsKey('api_key')) {
+      context.handle(_apiKeyMeta,
+          apiKey.isAcceptableOrUnknown(data['api_key']!, _apiKeyMeta));
+    } else if (isInserting) {
+      context.missing(_apiKeyMeta);
+    }
+    if (data.containsKey('model_ids_json')) {
+      context.handle(
+          _modelIdsJsonMeta,
+          modelIdsJson.isAcceptableOrUnknown(
+              data['model_ids_json']!, _modelIdsJsonMeta));
+    } else if (isInserting) {
+      context.missing(_modelIdsJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProviderConfigRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProviderConfigRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      baseUrl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}base_url'])!,
+      apiKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}api_key'])!,
+      modelIdsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}model_ids_json'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $ProviderConfigsTable createAlias(String alias) {
+    return $ProviderConfigsTable(attachedDatabase, alias);
+  }
+}
+
+class ProviderConfigRow extends DataClass
+    implements Insertable<ProviderConfigRow> {
+  final String id;
+  final String name;
+  final String baseUrl;
+  final String apiKey;
+  final String modelIdsJson;
+  final DateTime createdAt;
+  const ProviderConfigRow(
+      {required this.id,
+      required this.name,
+      required this.baseUrl,
+      required this.apiKey,
+      required this.modelIdsJson,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['base_url'] = Variable<String>(baseUrl);
+    map['api_key'] = Variable<String>(apiKey);
+    map['model_ids_json'] = Variable<String>(modelIdsJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ProviderConfigsCompanion toCompanion(bool nullToAbsent) {
+    return ProviderConfigsCompanion(
+      id: Value(id),
+      name: Value(name),
+      baseUrl: Value(baseUrl),
+      apiKey: Value(apiKey),
+      modelIdsJson: Value(modelIdsJson),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ProviderConfigRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProviderConfigRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      baseUrl: serializer.fromJson<String>(json['baseUrl']),
+      apiKey: serializer.fromJson<String>(json['apiKey']),
+      modelIdsJson: serializer.fromJson<String>(json['modelIdsJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'baseUrl': serializer.toJson<String>(baseUrl),
+      'apiKey': serializer.toJson<String>(apiKey),
+      'modelIdsJson': serializer.toJson<String>(modelIdsJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ProviderConfigRow copyWith(
+          {String? id,
+          String? name,
+          String? baseUrl,
+          String? apiKey,
+          String? modelIdsJson,
+          DateTime? createdAt}) =>
+      ProviderConfigRow(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        baseUrl: baseUrl ?? this.baseUrl,
+        apiKey: apiKey ?? this.apiKey,
+        modelIdsJson: modelIdsJson ?? this.modelIdsJson,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  ProviderConfigRow copyWithCompanion(ProviderConfigsCompanion data) {
+    return ProviderConfigRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      baseUrl: data.baseUrl.present ? data.baseUrl.value : this.baseUrl,
+      apiKey: data.apiKey.present ? data.apiKey.value : this.apiKey,
+      modelIdsJson: data.modelIdsJson.present
+          ? data.modelIdsJson.value
+          : this.modelIdsJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderConfigRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('baseUrl: $baseUrl, ')
+          ..write('apiKey: $apiKey, ')
+          ..write('modelIdsJson: $modelIdsJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, baseUrl, apiKey, modelIdsJson, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProviderConfigRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.baseUrl == this.baseUrl &&
+          other.apiKey == this.apiKey &&
+          other.modelIdsJson == this.modelIdsJson &&
+          other.createdAt == this.createdAt);
+}
+
+class ProviderConfigsCompanion extends UpdateCompanion<ProviderConfigRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> baseUrl;
+  final Value<String> apiKey;
+  final Value<String> modelIdsJson;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ProviderConfigsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.baseUrl = const Value.absent(),
+    this.apiKey = const Value.absent(),
+    this.modelIdsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProviderConfigsCompanion.insert({
+    required String id,
+    required String name,
+    required String baseUrl,
+    required String apiKey,
+    required String modelIdsJson,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        baseUrl = Value(baseUrl),
+        apiKey = Value(apiKey),
+        modelIdsJson = Value(modelIdsJson),
+        createdAt = Value(createdAt);
+  static Insertable<ProviderConfigRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? baseUrl,
+    Expression<String>? apiKey,
+    Expression<String>? modelIdsJson,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (baseUrl != null) 'base_url': baseUrl,
+      if (apiKey != null) 'api_key': apiKey,
+      if (modelIdsJson != null) 'model_ids_json': modelIdsJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProviderConfigsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String>? baseUrl,
+      Value<String>? apiKey,
+      Value<String>? modelIdsJson,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return ProviderConfigsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      baseUrl: baseUrl ?? this.baseUrl,
+      apiKey: apiKey ?? this.apiKey,
+      modelIdsJson: modelIdsJson ?? this.modelIdsJson,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (baseUrl.present) {
+      map['base_url'] = Variable<String>(baseUrl.value);
+    }
+    if (apiKey.present) {
+      map['api_key'] = Variable<String>(apiKey.value);
+    }
+    if (modelIdsJson.present) {
+      map['model_ids_json'] = Variable<String>(modelIdsJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderConfigsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('baseUrl: $baseUrl, ')
+          ..write('apiKey: $apiKey, ')
+          ..write('modelIdsJson: $modelIdsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3311,6 +3701,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DocumentMetasTable documentMetas = $DocumentMetasTable(this);
   late final $MemoriesTable memories = $MemoriesTable(this);
   late final $FavoritesTable favorites = $FavoritesTable(this);
+  late final $ProviderConfigsTable providerConfigs =
+      $ProviderConfigsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3322,7 +3714,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         filterRules,
         documentMetas,
         memories,
-        favorites
+        favorites,
+        providerConfigs
       ];
 }
 
@@ -3602,6 +3995,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   Value<int> promptTokens,
   Value<int?> cachedTokens,
   Value<int> totalPromptTokens,
+  Value<String?> mediaJson,
   Value<int> rowid,
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
@@ -3619,6 +4013,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<int> promptTokens,
   Value<int?> cachedTokens,
   Value<int> totalPromptTokens,
+  Value<String?> mediaJson,
   Value<int> rowid,
 });
 
@@ -3677,6 +4072,9 @@ class $$MessagesTableFilterComposer
   ColumnFilters<int> get totalPromptTokens => $composableBuilder(
       column: $table.totalPromptTokens,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mediaJson => $composableBuilder(
+      column: $table.mediaJson, builder: (column) => ColumnFilters(column));
 }
 
 class $$MessagesTableOrderingComposer
@@ -3737,6 +4135,9 @@ class $$MessagesTableOrderingComposer
   ColumnOrderings<int> get totalPromptTokens => $composableBuilder(
       column: $table.totalPromptTokens,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mediaJson => $composableBuilder(
+      column: $table.mediaJson, builder: (column) => ColumnOrderings(column));
 }
 
 class $$MessagesTableAnnotationComposer
@@ -3789,6 +4190,9 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<int> get totalPromptTokens => $composableBuilder(
       column: $table.totalPromptTokens, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaJson =>
+      $composableBuilder(column: $table.mediaJson, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager extends RootTableManager<
@@ -3828,6 +4232,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<int> promptTokens = const Value.absent(),
             Value<int?> cachedTokens = const Value.absent(),
             Value<int> totalPromptTokens = const Value.absent(),
+            Value<String?> mediaJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion(
@@ -3845,6 +4250,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             promptTokens: promptTokens,
             cachedTokens: cachedTokens,
             totalPromptTokens: totalPromptTokens,
+            mediaJson: mediaJson,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3862,6 +4268,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             Value<int> promptTokens = const Value.absent(),
             Value<int?> cachedTokens = const Value.absent(),
             Value<int> totalPromptTokens = const Value.absent(),
+            Value<String?> mediaJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MessagesCompanion.insert(
@@ -3879,6 +4286,7 @@ class $$MessagesTableTableManager extends RootTableManager<
             promptTokens: promptTokens,
             cachedTokens: cachedTokens,
             totalPromptTokens: totalPromptTokens,
+            mediaJson: mediaJson,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -4913,6 +5321,196 @@ typedef $$FavoritesTableProcessedTableManager = ProcessedTableManager<
     (FavoriteRow, BaseReferences<_$AppDatabase, $FavoritesTable, FavoriteRow>),
     FavoriteRow,
     PrefetchHooks Function()>;
+typedef $$ProviderConfigsTableCreateCompanionBuilder = ProviderConfigsCompanion
+    Function({
+  required String id,
+  required String name,
+  required String baseUrl,
+  required String apiKey,
+  required String modelIdsJson,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$ProviderConfigsTableUpdateCompanionBuilder = ProviderConfigsCompanion
+    Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> baseUrl,
+  Value<String> apiKey,
+  Value<String> modelIdsJson,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$ProviderConfigsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProviderConfigsTable> {
+  $$ProviderConfigsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get baseUrl => $composableBuilder(
+      column: $table.baseUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get apiKey => $composableBuilder(
+      column: $table.apiKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get modelIdsJson => $composableBuilder(
+      column: $table.modelIdsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ProviderConfigsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProviderConfigsTable> {
+  $$ProviderConfigsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get baseUrl => $composableBuilder(
+      column: $table.baseUrl, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get apiKey => $composableBuilder(
+      column: $table.apiKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get modelIdsJson => $composableBuilder(
+      column: $table.modelIdsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ProviderConfigsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProviderConfigsTable> {
+  $$ProviderConfigsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get baseUrl =>
+      $composableBuilder(column: $table.baseUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get apiKey =>
+      $composableBuilder(column: $table.apiKey, builder: (column) => column);
+
+  GeneratedColumn<String> get modelIdsJson => $composableBuilder(
+      column: $table.modelIdsJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ProviderConfigsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ProviderConfigsTable,
+    ProviderConfigRow,
+    $$ProviderConfigsTableFilterComposer,
+    $$ProviderConfigsTableOrderingComposer,
+    $$ProviderConfigsTableAnnotationComposer,
+    $$ProviderConfigsTableCreateCompanionBuilder,
+    $$ProviderConfigsTableUpdateCompanionBuilder,
+    (
+      ProviderConfigRow,
+      BaseReferences<_$AppDatabase, $ProviderConfigsTable, ProviderConfigRow>
+    ),
+    ProviderConfigRow,
+    PrefetchHooks Function()> {
+  $$ProviderConfigsTableTableManager(
+      _$AppDatabase db, $ProviderConfigsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProviderConfigsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProviderConfigsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProviderConfigsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> baseUrl = const Value.absent(),
+            Value<String> apiKey = const Value.absent(),
+            Value<String> modelIdsJson = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ProviderConfigsCompanion(
+            id: id,
+            name: name,
+            baseUrl: baseUrl,
+            apiKey: apiKey,
+            modelIdsJson: modelIdsJson,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            required String baseUrl,
+            required String apiKey,
+            required String modelIdsJson,
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ProviderConfigsCompanion.insert(
+            id: id,
+            name: name,
+            baseUrl: baseUrl,
+            apiKey: apiKey,
+            modelIdsJson: modelIdsJson,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ProviderConfigsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ProviderConfigsTable,
+    ProviderConfigRow,
+    $$ProviderConfigsTableFilterComposer,
+    $$ProviderConfigsTableOrderingComposer,
+    $$ProviderConfigsTableAnnotationComposer,
+    $$ProviderConfigsTableCreateCompanionBuilder,
+    $$ProviderConfigsTableUpdateCompanionBuilder,
+    (
+      ProviderConfigRow,
+      BaseReferences<_$AppDatabase, $ProviderConfigsTable, ProviderConfigRow>
+    ),
+    ProviderConfigRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4931,4 +5529,6 @@ class $AppDatabaseManager {
       $$MemoriesTableTableManager(_db, _db.memories);
   $$FavoritesTableTableManager get favorites =>
       $$FavoritesTableTableManager(_db, _db.favorites);
+  $$ProviderConfigsTableTableManager get providerConfigs =>
+      $$ProviderConfigsTableTableManager(_db, _db.providerConfigs);
 }

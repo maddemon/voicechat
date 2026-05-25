@@ -6,6 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/models/message.dart' as domain;
+import '../../domain/models/media_attachment.dart';
 import '../../domain/models/thinking_step.dart';
 import '../../domain/models/tool_call_status.dart';
 import '../../providers/chat_provider.dart';
@@ -132,6 +133,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 List<ThinkingStep> thinkingSteps = const [],
                 bool isIncomplete = false,
                 int completionTokens = 0,
+                List<MediaAttachment> media = const [],
               }) {
                 final baseTextStyle = TextStyle(
                   color: isSentByMe
@@ -155,6 +157,34 @@ class _ChatMessageListState extends State<ChatMessageList> {
                     data: displayText,
                     styleSheet: markdownStyle,
                     selectable: true,
+                  );
+                }
+
+                Widget buildMediaWidget() {
+                  final images = media.where((m) => m.type == 'image').toList();
+                  if (images.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: isSentByMe
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    children: [
+                      for (final img in images)
+                        if (img.bytes != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                img.bytes!,
+                                width: 200,
+                                height: 200,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const Icon(Icons.broken_image, size: 48),
+                              ),
+                            ),
+                          ),
+                    ],
                   );
                 }
 
@@ -185,6 +215,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                         messageId: messageId,
                         onOptionSelected: widget.onOptionSelected,
                       ),
+                      buildMediaWidget(),
                       contentWidget,
                       if (!isStreaming && documentChanges.isNotEmpty)
                         DocumentChangesPanel(documentChanges: documentChanges),
@@ -252,6 +283,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
               }
 
               if (isPendingAudioMessage) {
+                final pendingDomainMsg = chatProvider.messages
+                    .where((m) => m.id == message.id)
+                    .firstOrNull;
                 return buildMessageContent(
                   context: context,
                   theme: theme,
@@ -260,6 +294,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                   displayText: message.text,
                   isStreaming: true,
                   messageId: message.id,
+                  media: pendingDomainMsg?.media ?? [],
                 );
               }
 
@@ -279,6 +314,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 thinkingSteps: domainMsg?.thinkingSteps ?? [],
                 isIncomplete: domainMsg?.isIncomplete ?? false,
                 completionTokens: domainMsg?.completionTokens ?? 0,
+                media: domainMsg?.media ?? [],
               );
             },
           ),

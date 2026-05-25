@@ -4,13 +4,15 @@ import 'package:provider/provider.dart';
 import '../../domain/models/settings.dart';
 import '../../providers/settings_provider.dart';
 
-/// 更多菜单（联网搜索 + 深度思考）
-/// 提取自 voice_composer.dart 的 _showPlusMenu 方法
 class PlusMenu extends StatelessWidget {
   final bool searchEnabled;
   final ValueChanged<bool> onSearchChanged;
   final bool deepThinkingEnabled;
   final ValueChanged<bool> onDeepThinkingChanged;
+  final bool supportsMultimodal;
+  final VoidCallback? onCameraCapture;
+  final VoidCallback? onImagePicker;
+  final VoidCallback? onFilePicker;
 
   const PlusMenu({
     super.key,
@@ -18,6 +20,10 @@ class PlusMenu extends StatelessWidget {
     required this.onSearchChanged,
     required this.deepThinkingEnabled,
     required this.onDeepThinkingChanged,
+    this.supportsMultimodal = false,
+    this.onCameraCapture,
+    this.onImagePicker,
+    this.onFilePicker,
   });
 
   @override
@@ -31,6 +37,33 @@ class PlusMenu extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (supportsMultimodal) ...[
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('拍照'),
+              onTap: () {
+                Navigator.pop(context);
+                onCameraCapture?.call();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('相册'),
+              onTap: () {
+                Navigator.pop(context);
+                onImagePicker?.call();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: const Text('文件'),
+              onTap: () {
+                Navigator.pop(context);
+                onFilePicker?.call();
+              },
+            ),
+            const Divider(),
+          ],
           ListTile(
             leading: Icon(
               Icons.language,

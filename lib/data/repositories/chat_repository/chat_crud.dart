@@ -2,6 +2,7 @@ import '../../../database/daos/chat_dao.dart';
 import '../../../database/daos/message_dao.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/message.dart';
+import '../../../domain/models/media_attachment.dart';
 import '../../../domain/models/question_option.dart';
 import '../../../domain/models/thinking_step.dart';
 
@@ -24,12 +25,14 @@ class ChatCrudMixin {
     required String chatId,
     required String content,
     String? audioPath,
+    List<MediaAttachment> media = const [],
   }) async {
     final message = ChatMessage(
       chatId: chatId,
       role: MessageRole.user,
       content: content,
       audioPath: audioPath,
+      media: media,
     );
     return await _messageDao.insert(message);
   }

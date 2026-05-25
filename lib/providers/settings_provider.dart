@@ -11,12 +11,17 @@ class SettingsProvider extends ChangeNotifier {
   VoidCallback? onEmbeddingConfigChanged;
 
   AppSettings get settings => _settings;
-  String get apiKey => _settings.deepseekApiKey;
-  bool get hasApiKey => _settings.deepseekApiKey.isNotEmpty;
+  bool get hasApiKey => _settings.model.isNotEmpty;
   bool get hasXunfeiCredentials =>
       _settings.xunfeiAppId.isNotEmpty &&
       _settings.xunfeiApiKey.isNotEmpty &&
       _settings.xunfeiApiSecret.isNotEmpty;
+
+  String get currentModel => _settings.model;
+
+  Future<void> setCurrentModel(String modelId) async {
+    await _updateField(_settings.copyWith(model: modelId));
+  }
 
   Future<void> loadSettings() async {
     try {
@@ -39,9 +44,6 @@ class SettingsProvider extends ChangeNotifier {
     await _persistSettings();
     notifyListeners();
   }
-
-  Future<void> setApiKey(String apiKey) async =>
-      _updateField(_settings.copyWith(deepseekApiKey: apiKey));
 
   Future<void> updateDeepThinkingEnabled(bool enabled) async =>
       _updateField(_settings.copyWith(deepThinkingEnabled: enabled));

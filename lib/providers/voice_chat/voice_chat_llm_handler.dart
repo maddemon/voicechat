@@ -5,10 +5,12 @@ import 'package:voicechat_app/config/app_config.dart';
 
 import '../../data/repositories/chat_repository/chat_stream.dart';
 import '../../data/repositories/project_repository.dart';
+import '../../database/daos/provider_config_dao.dart';
 import '../../domain/models/chat.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/sound_alert_type.dart';
 import '../../domain/models/thinking_step.dart';
+import '../../injection.dart';
 import '../chat_provider.dart' show ChatProvider, ChatState;
 import '../settings_provider.dart';
 import '../sound_alert_provider.dart';
@@ -68,9 +70,13 @@ class VoiceChatLlmHandler {
       final chatProvider = _chatProvider;
       if (chatProvider == null) return;
 
-      final apiKey = _settingsProvider?.settings.deepseekApiKey ?? '';
-      if (apiKey.isNotEmpty) {
-        chatProvider.updateApiKey(apiKey);
+      final model = _settingsProvider?.settings.model ?? '';
+      if (model.isNotEmpty) {
+        final dao = getIt<ProviderConfigDao>();
+        final config = await dao.getByModelId(model);
+        if (config != null) {
+          chatProvider.updateApiKey(config.apiKey, baseUrl: config.baseUrl);
+        }
       }
 
       if (chatProvider.currentChat == null) {

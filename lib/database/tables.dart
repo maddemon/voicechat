@@ -88,6 +88,8 @@ class Messages extends Table {
   IntColumn get totalPromptTokens =>
       integer().named('total_prompt_tokens').withDefault(const Constant(0))();
 
+  TextColumn get mediaJson => text().named('media_json').nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -170,6 +172,24 @@ class Favorites extends Table {
 
   TextColumn get sourceMessageId =>
       text().named('source_message_id').nullable()();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ProviderConfigRow')
+class ProviderConfigs extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  TextColumn get baseUrl => text().named('base_url')();
+
+  TextColumn get apiKey => text().named('api_key')();
+
+  TextColumn get modelIdsJson => text().named('model_ids_json')();
 
   DateTimeColumn get createdAt => dateTime().named('created_at')();
 
